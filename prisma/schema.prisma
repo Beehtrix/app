@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -17,10 +16,10 @@ model User {
   image         String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
-  role          String       @default("creator")
   banned        Boolean?     @default(false)
   banReason     String?
   banExpires    DateTime?
+  role          String?
   sessions      Session[]
   accounts      Account[]
   members       Member[]
@@ -80,13 +79,19 @@ model Verification {
   @@map("verification")
 }
 
+enum OrganizationType {
+  brand
+  creator
+}
+
 model Organization {
-  id          String       @id @map("_id")
+  id          String           @id @map("_id")
   name        String
   slug        String
   logo        String?
   createdAt   DateTime
   metadata    String?
+  type        OrganizationType @default(creator)
   members     Member[]
   invitations Invitation[]
 
