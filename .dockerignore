@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+docs
+
+.agents
+.agent
+.claude
+.kilocode
