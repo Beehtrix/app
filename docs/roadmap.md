@@ -7,7 +7,7 @@
 - Tech stack determined
   - Nextjs, RSC, Server Actions, Prisma, MongoDB, Shadcn UI, TailwindCSS, Stripe, Moneybird
   - Github Actions for CI/CD and Docker, VPS and Coolify (TBD) for deployment
-  - See: [Configuration](./tech/configuration.md), [Database](./tech/database.md), [Docker](./tech/docker.md), [UI Components](./tech/ui-components.md)
+  - See: [Config](./tech-stack/config.md), [Database](./tech-stack/database.md), [Docker](./tech-stack/docker.md), [UI Components](./tech-stack/ui.md)
 - Authentication (BetterAuth)
   - We need admin access to manage users, organizations and campaigns
   - Creators are invite-only
