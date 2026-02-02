@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "biome check",
+    "test": "vitest",
     "format": "biome format --write",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
@@ -15,6 +16,7 @@
     "auth:generate": "pnpm dlx @better-auth/cli@latest generate"
   },
   "dependencies": {
+    "@base-ui/react": "^1.1.0",
     "@prisma/client": "~6.19.2",
     "better-auth": "^1.4.18",
     "class-variance-authority": "^0.7.1",
@@ -38,6 +40,8 @@
     "babel-plugin-react-compiler": "1.0.0",
     "prisma": "~6.19.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.0.18",
+    "vitest-mock-extended": "^3.1.0"
   }
 }
