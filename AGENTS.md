@@ -18,16 +18,18 @@ pnpm db:push          # Push schema changes to MongoDB
 pnpm db:migrate       # Run Prisma migrations
 pnpm db:studio        # Open Prisma Studio GUI
 pnpm auth:generate    # Generate BetterAuth CLI files
+pnpm test             # Run tests with vitest
 ```
 
 Docker:
+
 ```bash
 docker compose up -d       # Start app + MongoDB with replica set
 docker compose down        # Stop services
 docker compose down -v     # Stop and remove volumes
 ```
 
-No test framework is configured yet.
+Test framework: **Vitest** is configured for testing.
 
 ## Architecture
 
@@ -39,6 +41,8 @@ No test framework is configured yet.
 - **BetterAuth** for authentication (email/password, admin plugin, organization plugin)
 - **Tailwind CSS v4** with Shadcn UI (radix-vega style, Lucide icons)
 - **Biome** for linting and formatting (replaces ESLint + Prettier)
+- **Vitest** for testing (unit & integration)
+- **Pino** for logging (client & server)
 - **pnpm** as package manager
 - **Docker Compose** for local development (MongoDB 7 with replica set)
 
@@ -51,7 +55,7 @@ No test framework is configured yet.
 
 - `src/app/` — Next.js App Router pages and API routes
 - `src/components/ui/` — Shadcn UI components (do not edit directly; add new ones via `pnpm dlx shadcn@latest add <component>`)
-- `src/lib/` — Core utilities: `auth.ts` (server auth config), `auth-client.ts` (client hooks), `prisma.ts` (DB client), `utils.ts` (cn helper)
+- `src/lib/` — Core utilities: `auth.ts` (server auth config), `auth-client.ts` (client hooks), `prisma.ts` (DB client), `logger.ts` (Pino logger), `utils.ts` (cn helper)
 - `src/hooks/` — React hooks
 - `prisma/schema.prisma` — Database schema (MongoDB)
 - `generated/prisma/` — Generated Prisma client (gitignored)
@@ -61,6 +65,7 @@ No test framework is configured yet.
 BetterAuth is configured in `src/lib/auth.ts` (server) and `src/lib/auth-client.ts` (client). The API catch-all route is at `src/app/api/auth/[...all]/route.ts`.
 
 Key design decisions:
+
 - Organizations represent both brands and creators, distinguished by a `type` field (`brand` | `creator` enum)
 - Users cannot create organizations themselves (`allowUserToCreateOrganization: false`)
 - Sessions track `activeOrganizationId` for multi-org support
@@ -73,6 +78,7 @@ Prisma schema uses MongoDB with `@map` directives for collection naming. Current
 ### Environment Variables
 
 Required (see `env.example`):
+
 - `DATABASE_URL` — MongoDB connection string (must include `replicaSet=rs0&directConnection=true`)
 - `BETTER_AUTH_SECRET` — Min 32 characters (generate with `openssl rand -base64 32`)
 - `BETTER_AUTH_URL` — App URL (e.g., `http://localhost:3000`)

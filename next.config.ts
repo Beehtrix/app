@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     typedEnv: true,
   },
   output: "standalone",
+  serverExternalPackages: ["pino", "pino-pretty"],
 };
 
 export default nextConfig;
