@@ -2,12 +2,15 @@ import pino from "pino";
 
 export const pinoOptions = {
   level: process.env.LOG_LEVEL || "info",
-  transport: {
-    target: "pino-pretty",
-    options: {
-      colorize: true,
-    },
-  },
+  transport:
+    typeof window === "undefined"
+      ? {
+          target: "pino-pretty",
+          options: {
+            colorize: true,
+          },
+        }
+      : undefined,
   browser: {
     asObject: true,
   },
