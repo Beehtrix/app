@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Eggflame App",
+  title: { default: "Eggflame", template: "%s | Eggflame" },
   description:
     "Eggflame is a marketing agency that organizes influencer marketing campaigns for brands.",
 };
