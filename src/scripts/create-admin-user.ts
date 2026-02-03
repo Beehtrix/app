@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { logger } from "@/lib/logger";
 
 async function createAdminUser({
   name,
@@ -22,9 +23,15 @@ async function createAdminUser({
 }
 
 (async () => {
-  await createAdminUser({
-    name: "Admin User",
-    password: "123456",
-    email: "admin@eggflame.com",
-  });
+  logger.info("Creating admin user");
+  try {
+    await createAdminUser({
+      name: "Admin User",
+      password: "123456",
+      email: "admin@eggflame.com",
+    });
+    logger.info("Admin user created successfully");
+  } catch (error) {
+    logger.error(error);
+  }
 })();
