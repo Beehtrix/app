@@ -1,6 +1,6 @@
-import { LoginForm } from "@/components/auth/login-form";
 import { Flame } from "lucide-react";
 import Image from "next/image";
+import { LoginForm } from "@/components/auth/login-form";
 
 function LoginPage() {
   return (
