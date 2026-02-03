@@ -1,6 +1,12 @@
 "use client";
 
-import { Building2, LayoutDashboard, Settings2, Workflow } from "lucide-react";
+import {
+  Building2,
+  LayoutDashboard,
+  Settings2,
+  User,
+  Workflow,
+} from "lucide-react";
 import type * as React from "react";
 import {
   Sidebar,
@@ -26,21 +32,27 @@ const data = {
       items: [],
     },
     {
+      title: "Users",
+      url: "/admin/users",
+      icon: User,
+      items: [],
+    },
+    {
       title: "Organizations",
       url: "/admin/organizations",
       icon: Building2,
-      isActive: true,
       items: [
         {
           title: "Brands",
-          url: "/admin/organizations/brands",
+          url: "/admin/organizations?type=brands",
         },
         {
           title: "Creators",
-          url: "/admin/organizations/creators",
+          url: "/admin/organizations?type=creators",
         },
       ],
     },
+
     {
       title: "Campaigns",
       url: "/admin/campaigns",
@@ -48,34 +60,34 @@ const data = {
       items: [
         {
           title: "All",
-          url: "#",
+          url: "/admin/campaigns?type=all",
         },
         {
           title: "Draft",
-          url: "#",
+          url: "/admin/campaigns?type=draft",
         },
         {
           title: "Active",
-          url: "#",
+          url: "/admin/campaigns?type=active",
         },
         {
           title: "Completed",
-          url: "#",
+          url: "/admin/campaigns?type=completed",
         },
       ],
     },
     {
       title: "Settings",
-      url: "#",
+      url: "/admin/settings",
       icon: Settings2,
       items: [
         {
           title: "General",
-          url: "#",
+          url: "/admin/settings#general",
         },
         {
           title: "Team",
-          url: "#",
+          url: "/admin/settings#team",
         },
       ],
     },
