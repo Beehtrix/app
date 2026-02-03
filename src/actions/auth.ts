@@ -8,12 +8,13 @@ import { ActionError, actionClient } from "./client";
 const inputSchema = z.object({
   email: z.email(),
   password: z.string().min(6),
+  rememberMe: z.boolean().default(false),
 });
 
 export const loginAction = actionClient
   .inputSchema(inputSchema)
   .action(async ({ parsedInput }) => {
-    const { email, password } = parsedInput;
+    const { email, password, rememberMe } = parsedInput;
 
     const session = await auth.api.getSession({
       headers: await headers(),
@@ -27,6 +28,7 @@ export const loginAction = actionClient
       body: {
         email,
         password,
+        rememberMe,
       },
     });
 

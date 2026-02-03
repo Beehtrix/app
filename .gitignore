@@ -47,5 +47,6 @@ next-env.d.ts
 .kilocode
 .opencode
 CLAUDE.md
+GEMINI.md
 
 /generated/prisma

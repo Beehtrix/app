@@ -2,6 +2,7 @@
 
 import { loginAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldError,
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
+import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -20,24 +22,29 @@ import { z } from "zod";
 const formSchema = z.object({
   email: z.email("Enter a valid email address"),
   password: z.string().min(6, "Password must be at least 6 characters long"),
+  rememberMe: z.boolean(),
 });
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
+  const router = useRouter();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    mode: "onBlur",
+    mode: "onSubmit",
     defaultValues: {
       email: "",
       password: "",
+      rememberMe: false,
     },
   });
 
   const { executeAsync, isPending } = useAction(loginAction, {
     onSuccess: () => {
       toast.success("Logged in successfully");
+      router.push("/admin");
     },
     onError: () => {
       toast.error("Something went wrong while logging in");
@@ -98,6 +105,26 @@ export function LoginForm({
             </Field>
           )}
         />
+        <FieldGroup>
+          <Controller
+            name="rememberMe"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field orientation="horizontal" data-invalid={fieldState.invalid}>
+                <Checkbox
+                  id="rememberMe"
+                  name="rememberMe"
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
+                <FieldLabel htmlFor="rememberMe">Remember me</FieldLabel>
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          />
+        </FieldGroup>
         <Field>
           <Button type="submit" disabled={isPending}>
             {isPending ? (

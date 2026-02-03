@@ -2,7 +2,7 @@ import { LoginForm } from "@/components/auth/login-form";
 import { Flame } from "lucide-react";
 import Image from "next/image";
 
-const Page = () => {
+function LoginPage() {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">
@@ -31,6 +31,6 @@ const Page = () => {
       </div>
     </div>
   );
-};
+}
 
-export default Page;
+export default LoginPage;
