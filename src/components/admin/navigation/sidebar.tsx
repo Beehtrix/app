@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Settings2, Workflow } from "lucide-react";
+import { Building2, LayoutDashboard, Settings2, Workflow } from "lucide-react";
 import type * as React from "react";
 import {
   Sidebar,
@@ -19,6 +19,12 @@ import { NavUser } from "./nav-user";
 
 const data = {
   navMain: [
+    {
+      title: "Dashboard",
+      url: "/admin",
+      icon: LayoutDashboard,
+      items: [],
+    },
     {
       title: "Organizations",
       url: "/admin/organizations",
