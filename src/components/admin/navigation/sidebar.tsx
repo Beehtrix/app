@@ -1,14 +1,6 @@
 "use client";
 
 import {
-  Building2,
-  LayoutDashboard,
-  Settings2,
-  User,
-  Workflow,
-} from "lucide-react";
-import type * as React from "react";
-import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -19,8 +11,17 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
+import {
+  Building2,
+  LayoutDashboard,
+  Search,
+  Settings2,
+  Workflow,
+} from "lucide-react";
+import type * as React from "react";
 import { Brand } from "./brand";
 import { NavMain } from "./nav-main";
+import { NavSecondary } from "./nav-secondary";
 import { NavUser } from "./nav-user";
 
 const data = {
@@ -32,23 +33,17 @@ const data = {
       items: [],
     },
     {
-      title: "Users",
-      url: "/admin/users",
-      icon: User,
-      items: [],
-    },
-    {
       title: "Organizations",
       url: "/admin/organizations",
       icon: Building2,
       items: [
         {
           title: "Brands",
-          url: "/admin/organizations?type=brands",
+          url: "/admin/organizations?type=brand",
         },
         {
           title: "Creators",
-          url: "/admin/organizations?type=creators",
+          url: "/admin/organizations?type=creator",
         },
       ],
     },
@@ -76,20 +71,17 @@ const data = {
         },
       ],
     },
+  ],
+  navSecondary: [
     {
       title: "Settings",
       url: "/admin/settings",
       icon: Settings2,
-      items: [
-        {
-          title: "General",
-          url: "/admin/settings#general",
-        },
-        {
-          title: "Team",
-          url: "/admin/settings#team",
-        },
-      ],
+    },
+    {
+      title: "Search",
+      url: "/admin/search",
+      icon: Search,
     },
   ],
 };
@@ -116,6 +108,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={data.navMain} />
+        <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

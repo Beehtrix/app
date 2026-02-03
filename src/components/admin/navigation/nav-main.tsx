@@ -1,8 +1,5 @@
 "use client";
 
-import { ChevronRight, type LucideIcon } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   Collapsible,
   CollapsibleContent,
@@ -17,6 +14,9 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 
 export function NavMain({
   items,
@@ -32,6 +32,36 @@ export function NavMain({
   }[];
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  function checkIsActive(url: string) {
+    const [path, queryString] = url.split("?");
+    const params = new URLSearchParams(queryString);
+
+    // If paths don't match, it's definitely not active
+    if (path !== pathname) {
+      return false;
+    }
+
+    // If the link has no query params, it's active ONLY if the current URL also has no query params
+    if (Array.from(params.keys()).length === 0) {
+      return Array.from(searchParams.keys()).length === 0;
+    }
+
+    // If the link has query params, they must match the current search params
+    for (const [key, value] of params.entries()) {
+      if (searchParams.get(key) !== value) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // Loose check for groups to stay open if path matches
+  function checkIsGroupActive(url: string) {
+    return url.split("?")[0] === pathname;
+  }
 
   return (
     <SidebarGroup>
@@ -42,7 +72,7 @@ export function NavMain({
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
                   tooltip={item.title}
-                  isActive={item.url === pathname}
+                  isActive={checkIsActive(item.url)}
                   asChild
                 >
                   <Link href={item.url}>
@@ -58,14 +88,14 @@ export function NavMain({
             <Collapsible
               key={item.title}
               asChild
-              defaultOpen={item.url === pathname}
+              defaultOpen={checkIsGroupActive(item.url)}
               className="group/collapsible"
             >
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
                   <SidebarMenuButton
                     tooltip={item.title}
-                    isActive={item.url === pathname}
+                    isActive={checkIsActive(item.url)}
                   >
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>
@@ -76,7 +106,10 @@ export function NavMain({
                   <SidebarMenuSub>
                     {item.items?.map((subItem) => (
                       <SidebarMenuSubItem key={subItem.title}>
-                        <SidebarMenuSubButton asChild>
+                        <SidebarMenuSubButton
+                          isActive={checkIsActive(subItem.url)}
+                          asChild
+                        >
                           <Link href={subItem.url}>
                             <span>{subItem.title}</span>
                           </Link>
