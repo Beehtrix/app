@@ -3,7 +3,7 @@ import { DataTable } from "@/components/admin/organizations/data-table";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 
-export default async function DemoPage() {
+export default async function OrganizationsPage() {
   return (
     <div className="container mx-auto space-y-4">
       <Heading

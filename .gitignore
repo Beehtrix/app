@@ -42,7 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 # agent skills
-.agent
 .claude
 .kilocode
 .opencode
