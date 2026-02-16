@@ -1,0 +1,94 @@
+import { OtpEmail } from "@/emails/otp-email";
+import { pretty, render } from "@react-email/render";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
+import { admin, emailOTP, organization } from "better-auth/plugins";
+import { ObjectId } from "bson";
+import { email } from "../email";
+import { prisma } from "../prisma";
+
+export const auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "mongodb",
+  }),
+  advanced: {
+    cookiePrefix: "egflm",
+    database: {
+      generateId: () => new ObjectId().toString(),
+    },
+  },
+  appName: "Eggflame",
+  emailAndPassword: {
+    enabled: true,
+  },
+  plugins: [
+    admin(),
+    organization({
+      allowUserToCreateOrganization: false,
+      schema: {
+        organization: {
+          additionalFields: {
+            type: {
+              type: ["brand", "creator"],
+              required: true,
+              defaultValue: "creator",
+            },
+            onboardingComplete: {
+              type: "boolean",
+              required: false,
+            },
+          },
+        },
+      },
+    }),
+    emailOTP({
+      sendVerificationOTP: async ({ email: to, otp, type }) => {
+        const baseUrl =
+          process.env.BETTER_AUTH_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          "http://localhost:3000";
+        const url = new URL(`${baseUrl}/verify-otp`);
+        url.searchParams.set("email", to);
+        url.searchParams.set("otp", otp);
+        const validationLink = url.toString();
+        const html = await pretty(
+          await render(OtpEmail({ otp, type, validationLink })),
+        );
+
+        const subjects = {
+          "sign-in": "You have been invited to Eggflame",
+          "email-verification": "Verify your email",
+          "forget-password": "Reset your password",
+        };
+
+        await email.send({
+          to,
+          subject: subjects[type],
+          html,
+        });
+      },
+      disableSignUp: true,
+    }),
+    nextCookies(),
+  ],
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // 1 day
+  },
+  rateLimit: {
+    enabled: true,
+    window: 60, // 1 minute
+    max: 10, // 10 requests per minute
+  },
+  user: {
+    additionalFields: {
+      onboardingComplete: {
+        type: "boolean",
+        required: false,
+      },
+    },
+  },
+});
+
+export type Auth = typeof auth;
