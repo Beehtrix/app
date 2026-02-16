@@ -33,14 +33,14 @@ export function CreatePasswordForm() {
   const router = useRouter();
 
   const { executeAsync, isPending } = useAction(setPasswordAction, {
+    onSuccess: () => {
+      logger.info("Password set successfully");
+      router.push("/onboarding/organization");
+    },
     onError: ({ error }) => {
       logger.error(
         error.serverError || "Something went wrong setting password",
       );
-    },
-    onSuccess: () => {
-      logger.info("Password set successfully");
-      router.push("/onboarding/organization");
     },
   });
 

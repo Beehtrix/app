@@ -87,8 +87,7 @@ BETTER_AUTH_URL=http://localhost:3000
 
 ## What's Pending
 
-- [ ] UI components (login, signup forms)
-- [ ] Invite system for creators
-- [ ] Hidden brand signup page
-- [ ] Onboarding flows
-- [ ] Email verification setup
+- [x] UI components (login, signup forms)
+- [x] Invite system for creators
+- [x] Onboarding flows
+- [x] Email verification setup

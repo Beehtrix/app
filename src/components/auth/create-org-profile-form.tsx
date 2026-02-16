@@ -49,12 +49,12 @@ export function CreateOrgProfileForm({
   const { executeAsync, isPending } = useAction(
     updateOrganizationProfileAction,
     {
-      onError: ({ error }) => {
-        logger.error(error.serverError || "Failed to update profile");
-      },
       onSuccess: () => {
         logger.info("Profile updated successfully");
         router.push("/dashboard");
+      },
+      onError: ({ error }) => {
+        logger.error(error.serverError || "Failed to update profile");
       },
     },
   );

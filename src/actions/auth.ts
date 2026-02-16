@@ -24,13 +24,19 @@ export const loginAction = actionClient
       throw new ActionError("You are already logged in");
     }
 
-    await auth.api.signInEmail({
-      body: {
-        email,
-        password,
-        rememberMe,
-      },
-    });
+    try {
+      await auth.api.signInEmail({
+        body: {
+          email,
+          password,
+          rememberMe,
+        },
+      });
+    } catch (error: any) {
+      throw new ActionError(
+        error.message || "Something went wrong while logging in",
+      );
+    }
 
     logger.info("User logged in successfully");
   });
@@ -45,15 +51,21 @@ export const verifyOtpAction = actionClient
   .action(async ({ parsedInput }) => {
     const { email, otp } = parsedInput;
 
-    const result = await auth.api.signInEmailOTP({
-      body: {
-        email,
-        otp,
-      },
-      headers: await headers(),
-    });
+    try {
+      const result = await auth.api.signInEmailOTP({
+        body: {
+          email,
+          otp,
+        },
+        headers: await headers(),
+      });
 
-    return result;
+      return result;
+    } catch (error: any) {
+      throw new ActionError(
+        error.message || "Something went wrong while verifying OTP",
+      );
+    }
   });
 
 const setPasswordSchema = z
@@ -71,19 +83,31 @@ export const setPasswordAction = authActionClient
   .action(async ({ parsedInput }) => {
     const { password } = parsedInput;
 
-    await auth.api.setPassword({
-      body: {
-        newPassword: password,
-      },
-      headers: await headers(),
-    });
+    try {
+      await auth.api.setPassword({
+        body: {
+          newPassword: password,
+        },
+        headers: await headers(),
+      });
+    } catch (error: any) {
+      throw new ActionError(
+        error.message || "Something went wrong while setting password",
+      );
+    }
 
-    await auth.api.updateUser({
-      body: {
-        onboardingComplete: true,
-      },
-      headers: await headers(),
-    });
+    try {
+      await auth.api.updateUser({
+        body: {
+          onboardingComplete: true,
+        },
+        headers: await headers(),
+      });
+    } catch (error: any) {
+      throw new ActionError(
+        error.message || "Something went wrong while updating user",
+      );
+    }
 
     logger.info("Password set successfully");
   });
@@ -123,22 +147,28 @@ export const updateOrganizationProfileAction = authActionClient
       );
     }
 
-    await auth.api.updateOrganization({
-      body: {
-        organizationId,
-        data: {
-          name,
-          slug,
-          type,
-          onboardingComplete: true,
-          metadata: {
-            ...rest,
+    try {
+      await auth.api.updateOrganization({
+        body: {
+          organizationId,
+          data: {
+            name,
+            slug,
+            type,
+            onboardingComplete: true,
+            metadata: {
+              ...rest,
+            },
           },
         },
-      },
-      headers: await headers(),
-    });
-
+        headers: await headers(),
+      });
+    } catch (error: any) {
+      throw new ActionError(
+        error.message ||
+          "Something went wrong while updating organization profile",
+      );
+    }
     logger.info("Organization profile updated successfully");
   });
 
@@ -151,13 +181,19 @@ export const resendInvitationAction = actionClient
   .action(async ({ parsedInput }) => {
     const { email } = parsedInput;
 
-    await auth.api.sendVerificationOTP({
-      body: {
-        email,
-        type: "sign-in",
-      },
-      headers: await headers(),
-    });
+    try {
+      await auth.api.sendVerificationOTP({
+        body: {
+          email,
+          type: "sign-in",
+        },
+        headers: await headers(),
+      });
+    } catch (error: any) {
+      throw new ActionError(
+        error.message || "Something went wrong while resending invitation",
+      );
+    }
 
     logger.info(`Invitation resent to ${email}`);
 
