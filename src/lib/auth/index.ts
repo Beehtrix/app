@@ -52,9 +52,7 @@ export const auth = betterAuth({
     emailOTP({
       sendVerificationOTP: async ({ email: to, otp, type }) => {
         const baseUrl =
-          process.env.BETTER_AUTH_URL ||
-          process.env.NEXT_PUBLIC_APP_URL ||
-          "http://localhost:3000";
+          process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
         const url = new URL(`${baseUrl}/verify-otp`);
         url.searchParams.set("email", to);
         url.searchParams.set("otp", otp);
