@@ -114,7 +114,7 @@ export function ChannelsCard({ channels, organizationId }: ChannelsCardProps) {
     (p) => values[p.key] !== originalValues[p.key],
   );
 
-  const { execute: createChannel, isPending: isCreating } = useAction(
+  const { executeAsync: createChannel, isPending: isCreating } = useAction(
     adminCreateChannelAction,
     {
       onError: ({ error }) =>
@@ -122,7 +122,7 @@ export function ChannelsCard({ channels, organizationId }: ChannelsCardProps) {
     },
   );
 
-  const { execute: deleteChannel, isPending: isDeleting } = useAction(
+  const { executeAsync: deleteChannel, isPending: isDeleting } = useAction(
     adminDeleteChannelAction,
     {
       onError: ({ error }) =>
@@ -133,7 +133,7 @@ export function ChannelsCard({ channels, organizationId }: ChannelsCardProps) {
   const isSaving = isCreating || isDeleting;
 
   async function handleSave() {
-    const promises: Promise<void>[] = [];
+    const promises: Promise<unknown>[] = [];
 
     for (const platform of platforms) {
       const newValue = values[platform.key].trim();
@@ -143,32 +143,20 @@ export function ChannelsCard({ channels, organizationId }: ChannelsCardProps) {
         // Create new channel
         const isUrl = newValue.includes(".");
         promises.push(
-          new Promise<void>((resolve) => {
-            createChannel(
-              {
-                organizationId,
-                platform: platform.key,
-                handle: isUrl ? platform.key : newValue,
-                url: isUrl
-                  ? newValue.startsWith("http")
-                    ? newValue
-                    : `https://${newValue}`
-                  : undefined,
-              },
-              { onSuccess: () => resolve(), onError: () => resolve() },
-            );
+          createChannel({
+            organizationId,
+            platform: platform.key,
+            handle: isUrl ? platform.key : newValue,
+            url: isUrl
+              ? newValue.startsWith("http")
+                ? newValue
+                : `https://${newValue}`
+              : undefined,
           }),
         );
       } else if (!newValue && existing) {
         // Delete existing channel
-        promises.push(
-          new Promise<void>((resolve) => {
-            deleteChannel(
-              { id: existing.id, organizationId },
-              { onSuccess: () => resolve(), onError: () => resolve() },
-            );
-          }),
-        );
+        promises.push(deleteChannel({ id: existing.id, organizationId }));
       }
       // TODO: Update existing channel if value changed but still non-empty
     }

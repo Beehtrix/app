@@ -43,7 +43,7 @@ FROM base AS runner
 WORKDIR /app
 RUN apk add --no-cache openssl
 
-ENV NODE_ENV production
+ENV NODE_ENV=production
 # Uncomment the following line in case you want to disable telemetry during runtime.
 # ENV NEXT_TELEMETRY_DISABLED 1
 
@@ -61,7 +61,6 @@ RUN chown nextjs:nodejs .next
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --chown=nextjs:nodejs prisma ./prisma/
-COPY --from=builder --chown=nextjs:nodejs /app/src/content ./src/content
 
 USER nextjs
 
