@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Heading } from "@/components/admin/navigation/heading";
 import { DataTable } from "@/components/admin/organizations/data-table";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,14 @@ export default async function OrganizationsPage() {
     redirect("/login");
   }
 
+  if (result.user.role !== "admin") {
+    notFound();
+  }
+
   const organizations = await db.organization.findMany({
     where: {
       type: {
-        not: "admin",
+        equals: "brand",
       },
     },
     include: {
@@ -41,18 +45,18 @@ export default async function OrganizationsPage() {
   return (
     <div className="container mx-auto space-y-4">
       <Heading
-        title="Organizations"
-        description="Manage your organizations and users."
+        title="Brands"
+        description="Manage your brands and users."
         action={
           <Button size="lg" asChild>
-            <Link href="/admin/organizations/new">
+            <Link href="/admin/brands/new">
               <Plus className="mr-2 h-4 w-4" />
-              Add Organization
+              Add Brand
             </Link>
           </Button>
         }
       />
-      <DataTable data={formattedOrganizations || []} />
+      <DataTable data={formattedOrganizations || []} basePath="/admin/brands" />
     </div>
   );
 }
