@@ -1,24 +1,13 @@
-import { CreatePasswordForm } from "@/components/auth/create-password-form";
-import { getActiveOrganization, isAuthenticated } from "@/lib/auth/helpers";
 import { redirect } from "next/navigation";
+import { CreatePasswordForm } from "@/components/auth/create-password-form";
+import { requireAuth, requireOrgOnboarded } from "@/lib/auth/helpers";
 
 async function SetPasswordPage() {
-  const result = await isAuthenticated();
+  const session = await requireAuth();
 
-  if (!result?.user) {
-    redirect("/login");
-  }
-
-  const { user } = result;
-
-  const organization = await getActiveOrganization();
-
-  if (user.onboardingComplete && organization?.onboardingComplete) {
+  if (session.user.onboardingComplete) {
+    await requireOrgOnboarded();
     redirect("/dashboard");
-  }
-
-  if (user.onboardingComplete && !organization?.onboardingComplete) {
-    redirect("/onboarding/organization");
   }
 
   return (

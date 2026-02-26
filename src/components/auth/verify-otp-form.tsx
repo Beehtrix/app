@@ -1,5 +1,13 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, RefreshCwIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import { useEffect } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 import { resendInvitationAction, verifyOtpAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,14 +25,6 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { cn } from "@/lib/utils";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, RefreshCwIcon } from "lucide-react";
-import { useAction } from "next-safe-action/hooks";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 
 const formSchema = z.object({
   email: z.email("Enter a valid email address"),
@@ -40,15 +40,9 @@ export function VerifyOtpForm({ className, email, otp, ...props }: Props) {
   const router = useRouter();
 
   const { execute, isPending } = useAction(verifyOtpAction, {
-    onSuccess: ({ data }) => {
+    onSuccess: () => {
       toast.success("Signed in successfully");
-      const user = data?.user as { onboardingComplete?: boolean } | undefined;
-
-      if (!user?.onboardingComplete) {
-        router.push("/onboarding/user");
-      } else {
-        router.push("/dashboard");
-      }
+      router.push("/");
     },
     onError: ({ error }) => {
       toast.error(error.serverError || "Invalid OTP");
@@ -80,7 +74,7 @@ export function VerifyOtpForm({ className, email, otp, ...props }: Props) {
     if (email && otp) {
       execute({ email, otp });
     }
-  }, []);
+  }, [email, otp, execute]);
 
   function onSubmit(data: z.infer<typeof formSchema>) {
     execute(data);

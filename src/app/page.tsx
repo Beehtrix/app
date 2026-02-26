@@ -1,13 +1,8 @@
 import { redirect } from "next/navigation";
-import { isAuthenticated } from "@/lib/auth/helpers";
+import { requireOrgOnboarded } from "@/lib/auth/helpers";
 
 async function Homepage() {
-  const result = await isAuthenticated();
-
-  if (!result?.user) {
-    redirect("/login");
-  }
-
+  await requireOrgOnboarded();
   redirect("/dashboard");
 }
 

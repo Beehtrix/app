@@ -2,33 +2,20 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CreateOrgProfileForm } from "@/components/auth/create-org-profile-form";
 import { auth } from "@/lib/auth";
-import { getActiveOrganization, isAuthenticated } from "@/lib/auth/helpers";
+import {
+  getActiveOrganization,
+  requireUserOnboarded,
+} from "@/lib/auth/helpers";
 import { logger } from "@/lib/logger";
 
 async function OrganizationSetupPage() {
-  const result = await isAuthenticated();
-
-  if (!result?.user) {
-    redirect("/login");
-  }
-
-  const { user } = result;
-
-  if (!user.onboardingComplete) {
-    redirect("/onboarding/user");
-  }
+  await requireUserOnboarded();
 
   const organization = await getActiveOrganization();
 
   if (!organization) {
-    logger.warn(
-      `User ${user.id} does not have an active organization. Logging out.`,
-    );
-
-    await auth.api.signOut({
-      headers: await headers(),
-    });
-
+    logger.warn("User has no active organization. Logging out.");
+    await auth.api.signOut({ headers: await headers() });
     redirect("/login");
   }
 

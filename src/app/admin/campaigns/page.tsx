@@ -1,10 +1,9 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
 import { DataTable } from "@/components/admin/campaigns/data-table";
 import { Heading } from "@/components/admin/navigation/heading";
 import { Button } from "@/components/ui/button";
-import { isAuthenticated } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/prisma";
 
 export default async function CampaignsPage({
@@ -12,15 +11,7 @@ export default async function CampaignsPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const result = await isAuthenticated();
-
-  if (!result?.user) {
-    redirect("/login");
-  }
-
-  if (result.user.role !== "admin") {
-    notFound();
-  }
+  await requireAdmin();
 
   const { q } = await searchParams;
 

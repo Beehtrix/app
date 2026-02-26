@@ -1,8 +1,8 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { EditCampaignForm } from "@/components/admin/campaigns/edit-campaign-form";
 import { BreadcrumbOverride } from "@/components/admin/navigation/breadcrumb-context";
 import { Heading } from "@/components/admin/navigation/heading";
-import { isAuthenticated } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/prisma";
 
 export default async function EditCampaignPage({
@@ -10,15 +10,7 @@ export default async function EditCampaignPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const result = await isAuthenticated();
-
-  if (!result?.user) {
-    redirect("/login");
-  }
-
-  if (result.user.role !== "admin") {
-    notFound();
-  }
+  await requireAdmin();
 
   const { id } = await params;
 

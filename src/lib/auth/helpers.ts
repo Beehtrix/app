@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from ".";
 
@@ -53,3 +54,32 @@ export const setActiveOrganization = async () => {
   });
   return data ?? null;
 };
+
+/** Ensures the user is logged in. Redirects to /login if not. */
+export async function requireAuth() {
+  const session = await isAuthenticated();
+  if (!session?.user) redirect("/login");
+  return session;
+}
+
+/** Ensures user onboarding is complete. Redirects to /onboarding/user if not. */
+export async function requireUserOnboarded() {
+  const session = await requireAuth();
+  if (!session.user.onboardingComplete) redirect("/onboarding/user");
+  return session;
+}
+
+/** Ensures both user and org onboarding are complete. */
+export async function requireOrgOnboarded() {
+  const session = await requireUserOnboarded();
+  const org = await getActiveOrganization();
+  if (!org?.onboardingComplete) redirect("/onboarding/organization");
+  return { session, organization: org as NonNullable<typeof org> };
+}
+
+/** Ensures the user is an admin. Returns 404 for non-admins. */
+export async function requireAdmin() {
+  const session = await requireAuth();
+  if (session.user.role !== "admin") notFound();
+  return session;
+}

@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { ChannelsCard } from "@/components/admin/organizations/channels-card";
 import { EditOrganizationForm } from "@/components/admin/organizations/edit-organization-form";
 import { InviteMemberDialog } from "@/components/admin/organizations/invite-member-dialog";
@@ -16,7 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { isAuthenticated } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth/helpers";
 import { db } from "@/lib/prisma";
 
 export default async function CreatorDetailPage({
@@ -24,15 +24,7 @@ export default async function CreatorDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const result = await isAuthenticated();
-
-  if (!result?.user) {
-    redirect("/login");
-  }
-
-  if (result.user.role !== "admin") {
-    notFound();
-  }
+  await requireAdmin();
 
   const { id } = await params;
 

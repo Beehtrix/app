@@ -1,22 +1,7 @@
-import { redirect } from "next/navigation";
-import { getActiveOrganization, isAuthenticated } from "@/lib/auth/helpers";
+import { requireOrgOnboarded } from "@/lib/auth/helpers";
 
 async function DashboardPage() {
-  const result = await isAuthenticated();
-
-  if (!result?.user) {
-    redirect("/login");
-  }
-
-  if (!result?.user.onboardingComplete) {
-    redirect("/onboarding/user");
-  }
-
-  const organization = await getActiveOrganization();
-
-  if (!organization?.onboardingComplete) {
-    redirect("/onboarding/organization");
-  }
+  await requireOrgOnboarded();
   return <div>DashboardPage</div>;
 }
 

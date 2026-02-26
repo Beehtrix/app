@@ -44,7 +44,7 @@ export function LoginForm({
   const { executeAsync, isPending } = useAction(loginAction, {
     onSuccess: () => {
       toast.success("Logged in successfully");
-      router.push("/dashboard");
+      router.push("/");
     },
     onError: ({ error }) => {
       toast.error(error.serverError || "Something went wrong while logging in");
