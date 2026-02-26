@@ -1,5 +1,5 @@
-import { getActiveOrganization, isAuthenticated } from "@/lib/auth/helpers";
 import { redirect } from "next/navigation";
+import { getActiveOrganization, isAuthenticated } from "@/lib/auth/helpers";
 
 async function DashboardPage() {
   const result = await isAuthenticated();

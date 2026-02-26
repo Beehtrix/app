@@ -7,7 +7,7 @@ on:
 
 env:
     SCW_NAMESPACE: eggflame-app
-    SCW_CONTAINER_NAME: app
+    SCW_CONTAINER_NAME: eggflame-app
     SCW_REGION: nl-ams
 
 jobs:
