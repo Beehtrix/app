@@ -7,7 +7,7 @@ on:
 
 env:
     SCW_NAMESPACE: eggflame-app
-    SCW_CONTAINER_NAME: eggflame-app
+    SCW_CONTAINER_NAME: app
     SCW_REGION: nl-ams
 
 jobs:
@@ -52,4 +52,4 @@ jobs:
                       -H "Content-Type: application/json" \
                       -d "$PAYLOAD" \
                       -X PATCH \
-                      "https://api.scaleway.com/containers/v1beta1/regions/${{env.SCW_REGION}}/containers/${{env.SCW_CONTAINER_NAME}}"
+                      "https://api.scaleway.com/containers/v1beta1/regions/${{env.SCW_REGION}}/containers/${{secrets.SCW_CONTAINER_ID}}"
