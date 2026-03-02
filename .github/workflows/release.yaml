@@ -47,3 +47,7 @@ jobs:
                   access_key: ${{ secrets.SCW_ACCESS_KEY }}
                   secret_key: ${{ secrets.SCW_SECRET_KEY }}
                   image_name: ${{ needs.build.outputs.IMAGE_NAME_DEPLOY }}
+                  env_vars: >-
+                      {}
+                  secrets: >-
+                      {}

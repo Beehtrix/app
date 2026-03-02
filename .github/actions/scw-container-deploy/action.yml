@@ -36,6 +36,14 @@ runs:
       with:
         go-version: "1.22"
 
+    - name: Cache Go Modules
+      uses: actions/cache@v5
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles(format('{0}/go.sum', github.action_path)) }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
     - name: Run Deploy Script (Go)
       shell: bash
       env:
@@ -49,8 +57,10 @@ runs:
         INPUT_SECRETS: ${{ inputs.secrets }}
       run: |
         cd ${{ github.action_path }}
-        go mod init deploy || true
-        go get github.com/scaleway/scaleway-sdk-go@latest
-        go get github.com/scaleway/scaleway-sdk-go/api/container/v1beta1@latest
-        go get github.com/scaleway/scaleway-sdk-go/api/secret/v1beta1@latest
+        if [ ! -f go.mod ]; then
+          go mod init deploy
+          go get github.com/scaleway/scaleway-sdk-go@latest
+          go get github.com/scaleway/scaleway-sdk-go/api/container/v1beta1@latest
+          go get github.com/scaleway/scaleway-sdk-go/api/secret/v1beta1@latest
+        fi
         go run main.go
