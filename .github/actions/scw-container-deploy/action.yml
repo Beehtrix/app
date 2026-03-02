@@ -1,0 +1,56 @@
+name: "Scaleway Container Deploy"
+description: "Deploys a container image to Scaleway Serverless Containers"
+inputs:
+  region:
+    description: "Scaleway region (e.g., nl-ams)"
+    required: true
+  project_id:
+    description: "Scaleway Project ID"
+    required: true
+  container_id:
+    description: "Scaleway Container ID to update"
+    required: true
+  access_key:
+    description: "Scaleway Access Key"
+    required: true
+  secret_key:
+    description: "Scaleway Secret Key"
+    required: true
+  image_name:
+    description: "The tagged Docker image name to deploy"
+    required: true
+  env_vars:
+    description: "JSON object of plain-text environment variables"
+    required: false
+    default: "{}"
+  secrets:
+    description: "JSON object mapping env var keys to Scaleway Secret Manager IDs"
+    required: false
+    default: "{}"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.22"
+
+    - name: Run Deploy Script (Go)
+      shell: bash
+      env:
+        INPUT_REGION: ${{ inputs.region }}
+        INPUT_PROJECT_ID: ${{ inputs.project_id }}
+        INPUT_CONTAINER_ID: ${{ inputs.container_id }}
+        INPUT_ACCESS_KEY: ${{ inputs.access_key }}
+        INPUT_SECRET_KEY: ${{ inputs.secret_key }}
+        INPUT_IMAGE_NAME: ${{ inputs.image_name }}
+        INPUT_ENV_VARS: ${{ inputs.env_vars }}
+        INPUT_SECRETS: ${{ inputs.secrets }}
+      run: |
+        cd ${{ github.action_path }}
+        go mod init deploy || true
+        go get github.com/scaleway/scaleway-sdk-go@latest
+        go get github.com/scaleway/scaleway-sdk-go/api/container/v1beta1@latest
+        go get github.com/scaleway/scaleway-sdk-go/api/secret/v1beta1@latest
+        go run main.go
