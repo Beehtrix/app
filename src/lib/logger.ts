@@ -3,7 +3,7 @@ import pino from "pino";
 export const pinoOptions = {
   level: process.env.LOG_LEVEL || "info",
   transport:
-    typeof window === "undefined"
+    typeof window === "undefined" && process.env.NODE_ENV !== "production"
       ? {
           target: "pino-pretty",
           options: {
