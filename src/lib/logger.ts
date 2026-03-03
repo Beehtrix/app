@@ -1,7 +1,17 @@
 import pino from "pino";
 
-export const pinoOptions = {
+export const pinoOptions: pino.LoggerOptions = {
   level: process.env.LOG_LEVEL || "info",
+  // 1. Remove unnecessary noisy properties like "pid" and "hostname"
+  base: undefined,
+
+  // 2. Output ISO time instead of Epoch milliseconds
+  timestamp: pino.stdTimeFunctions.isoTime,
+  // 3. Format the log level string so it outputs "level":"INFO" instead of "level":30
+  formatters: {
+    level: (label) => ({ level: label.toUpperCase() }),
+  },
+
   transport:
     typeof window === "undefined" && process.env.NODE_ENV !== "production"
       ? {

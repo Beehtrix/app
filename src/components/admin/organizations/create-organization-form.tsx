@@ -1,5 +1,11 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 import { createOrganizationWithOwner } from "@/actions/admin";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useAction } from "next-safe-action/hooks";
-import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 
 const createOrganizationSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -50,7 +50,7 @@ export function CreateOrganizationForm() {
   const { execute, status } = useAction(createOrganizationWithOwner, {
     onSuccess: () => {
       toast.success("Organization created successfully");
-      router.push("/admin/organizations");
+      router.push(`/admin/${form.watch("type")}s`);
     },
     onError: ({ error }) => {
       toast.error(error.serverError || "Failed to create organization");
