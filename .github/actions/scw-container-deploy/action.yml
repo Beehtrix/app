@@ -20,47 +20,28 @@ inputs:
     description: "The tagged Docker image name to deploy"
     required: true
   env_vars:
-    description: "JSON object of plain-text environment variables"
+    description: "Key value pairs of environment variables"
     required: false
-    default: "{}"
   secrets:
-    description: "JSON object mapping env var keys to Scaleway Secret Manager IDs"
+    description: "Key value pairs of secrets (Fetched from Scaleway Secret Manager: ENV_VAR_TO_BE_USED=projects/{project_id}/secrets/{secret_id})"
     required: false
-    default: "{}"
 
 runs:
   using: "composite"
   steps:
-    - name: Setup Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: "1.22"
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
 
-    - name: Cache Go Modules
-      uses: actions/cache@v5
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles(format('{0}/go.sum', github.action_path)) }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: Run Deploy Script (Go)
+    - name: Deploy to Scaleway Serverless Container
       shell: bash
       env:
+        SCW_ACCESS_KEY: ${{ inputs.access_key }}
+        SCW_SECRET_KEY: ${{ inputs.secret_key }}
         INPUT_REGION: ${{ inputs.region }}
         INPUT_PROJECT_ID: ${{ inputs.project_id }}
         INPUT_CONTAINER_ID: ${{ inputs.container_id }}
-        INPUT_ACCESS_KEY: ${{ inputs.access_key }}
-        INPUT_SECRET_KEY: ${{ inputs.secret_key }}
         INPUT_IMAGE_NAME: ${{ inputs.image_name }}
         INPUT_ENV_VARS: ${{ inputs.env_vars }}
         INPUT_SECRETS: ${{ inputs.secrets }}
       run: |
-        cd ${{ github.action_path }}
-        if [ ! -f go.mod ]; then
-          go mod init deploy
-          go get github.com/scaleway/scaleway-sdk-go@latest
-          go get github.com/scaleway/scaleway-sdk-go/api/container/v1beta1@latest
-          go get github.com/scaleway/scaleway-sdk-go/api/secret/v1beta1@latest
-        fi
-        go run main.go
+        uv run --python 3.12 --with scaleway "${{ github.action_path }}/deploy.py"
