@@ -1,7 +1,10 @@
 import { Plus } from "lucide-react";
 import { notFound } from "next/navigation";
+import { OrgApiKeysTable } from "@/components/admin/organizations/apikeys-table";
 import { ChannelsCard } from "@/components/admin/organizations/channels-card";
+import { DeleteOrganizationCard } from "@/components/admin/organizations/delete-organization-card";
 import { EditOrganizationForm } from "@/components/admin/organizations/edit-organization-form";
+import { InvitationsTable } from "@/components/admin/organizations/invitations-table";
 import { InviteMemberDialog } from "@/components/admin/organizations/invite-member-dialog";
 import { MembersTable } from "@/components/admin/organizations/members-table";
 import { AddCampaignDialog } from "@/components/admin/shared/add-campaign-dialog";
@@ -16,8 +19,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getApiKeysByUserIds } from "@/db/apikeys";
+import {
+  getAllOrganizationsByType,
+  getOrganizationWithRelationsForCreator,
+} from "@/db/organizations";
 import { requireAdmin } from "@/lib/auth/helpers";
-import { db } from "@/lib/prisma";
 
 export default async function CreatorDetailPage({
   params,
@@ -28,34 +35,19 @@ export default async function CreatorDetailPage({
 
   const { id } = await params;
 
-  const organization = await db.organization.findFirst({
-    where: { id, type: "creator" },
-    include: {
-      members: {
-        include: { user: { select: { id: true, name: true, email: true } } },
-      },
-      channels: {
-        orderBy: { createdAt: "desc" },
-      },
-      assignedCampaigns: {
-        include: {
-          brand: { select: { name: true } },
-        },
-        orderBy: { createdAt: "desc" },
-      },
-    },
-  });
+  const organization = await getOrganizationWithRelationsForCreator(id);
 
   if (!organization) {
     notFound();
   }
 
+  const memberUserIds = organization.members.map((m) => m.user.id);
+  const orgApiKeys = memberUserIds.length
+    ? await getApiKeysByUserIds(memberUserIds)
+    : [];
+
   // Fetch available brands for the campaign dialog
-  const brands = await db.organization.findMany({
-    where: { type: "brand" },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
+  const brands = await getAllOrganizationsByType("brand");
 
   return (
     <div className="container mx-auto space-y-6">
@@ -74,6 +66,8 @@ export default async function CreatorDetailPage({
         >
           <TabsTrigger value="overview">Profile</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
+          <TabsTrigger value="invitations">Invitations</TabsTrigger>
+          <TabsTrigger value="apikeys">API Keys</TabsTrigger>
           <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
         </TabsList>
 
@@ -90,6 +84,11 @@ export default async function CreatorDetailPage({
             <ChannelsCard
               organizationId={organization.id}
               channels={organization.channels}
+            />
+            <DeleteOrganizationCard
+              organizationId={organization.id}
+              organizationName={organization.name}
+              type={organization.type}
             />
           </div>
         </TabsContent>
@@ -116,6 +115,39 @@ export default async function CreatorDetailPage({
                 members={organization.members}
                 organizationId={organization.id}
               />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="invitations">
+          <Card>
+            <CardHeader>
+              <CardTitle>Invitations</CardTitle>
+              <CardDescription>
+                {organization.invitations.length}{" "}
+                {organization.invitations.length === 1
+                  ? "invitation"
+                  : "invitations"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <InvitationsTable invitations={organization.invitations} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="apikeys">
+          <Card>
+            <CardHeader>
+              <CardTitle>API Keys</CardTitle>
+              <CardDescription>
+                {orgApiKeys.length} API{" "}
+                {orgApiKeys.length === 1 ? "key" : "keys"} from organization
+                members
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <OrgApiKeysTable apiKeys={orgApiKeys} />
             </CardContent>
           </Card>
         </TabsContent>
