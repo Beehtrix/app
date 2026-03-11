@@ -11,7 +11,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BanUserCard } from "@/features/auth/components/admin/users/ban-user-card";
 import { DeleteUserCard } from "@/features/auth/components/admin/users/delete-user-card";
 import { EditUserForm } from "@/features/auth/components/admin/users/edit-user-form";
 import { ImpersonateButton } from "@/features/auth/components/admin/users/impersonate-button";
@@ -83,12 +82,6 @@ export default async function UserDetailPage({
               }}
             />
             <div className="space-y-6">
-              <BanUserCard
-                userId={user.id}
-                banned={user.banned}
-                banReason={user.banReason}
-                banExpires={user.banExpires}
-              />
               <DeleteUserCard
                 userId={user.id}
                 userName={user.name || user.email}

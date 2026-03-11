@@ -28,10 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  adminBanUserAction,
-  adminDeleteUserAction,
-} from "@/features/auth/actions/admin/users";
+import { adminDeleteUserAction } from "@/features/auth/actions/admin/users";
 import { authClient } from "@/lib/auth/client";
 
 export const schema = z.object({
@@ -139,18 +136,6 @@ function CellAction({ row }: { row: { original: User } }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const { execute: banUser, isPending: isBanning } = useAction(
-    adminBanUserAction,
-    {
-      onSuccess: () => {
-        toast.success("User banned");
-        router.refresh();
-      },
-      onError: ({ error }) =>
-        toast.error(error.serverError || "Failed to ban user"),
-    },
-  );
-
   const { execute: deleteUser, isPending: isDeleting } = useAction(
     adminDeleteUserAction,
     {
@@ -175,7 +160,7 @@ function CellAction({ row }: { row: { original: User } }) {
     }
   };
 
-  const disabled = isBanning || isDeleting;
+  const disabled = isDeleting;
 
   return (
     <>
@@ -221,14 +206,6 @@ function CellAction({ row }: { row: { original: User } }) {
           <DropdownMenuItem onClick={handleImpersonate} disabled={disabled}>
             Impersonate
           </DropdownMenuItem>
-          {!row.original.banned && (
-            <DropdownMenuItem
-              onClick={() => banUser({ userId: row.original.id })}
-              disabled={disabled}
-            >
-              Ban
-            </DropdownMenuItem>
-          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
