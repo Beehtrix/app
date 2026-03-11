@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import { updateUser } from "@/features/auth/db";
 import { updateUserSchema } from "@/features/auth/schemas/admin";
@@ -15,7 +16,7 @@ export const adminUpdateUserAction = adminActionClient
 
     await auth.api.setRole({
       body: { userId, role },
-      headers: {},
+      headers: await headers(),
     });
 
     return { success: true };
@@ -26,6 +27,7 @@ export const adminDeleteUserAction = adminActionClient
   .action(async ({ parsedInput }) => {
     await auth.api.removeUser({
       body: { userId: parsedInput.userId },
+      headers: await headers(),
     });
 
     return { success: true };

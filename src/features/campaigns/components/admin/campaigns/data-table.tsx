@@ -263,7 +263,7 @@ export function DataTable({
             {/* Creator */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" disabled={!creatorCount}>
                   Creator
                   {creatorCount > 0 && (
                     <Badge variant="secondary" className="ml-1.5 px-1.5">
@@ -289,7 +289,7 @@ export function DataTable({
             {/* Brand */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" disabled={!brandCount}>
                   Brand
                   {brandCount > 0 && (
                     <Badge variant="secondary" className="ml-1.5 px-1.5">
