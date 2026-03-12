@@ -1,12 +1,19 @@
 import { redirect } from "next/navigation";
+import { hasPassword } from "@/features/auth/db";
 import { CreatePasswordForm } from "@/features/auth/components/ui/create-password-form";
-import { requireAuth, requireOrgOnboarded } from "@/lib/auth/helpers";
+import { requireAuth } from "@/lib/auth/helpers";
 
 async function SetPasswordPage() {
   const session = await requireAuth();
 
-  if (session.user.onboardingComplete) {
-    await requireOrgOnboarded();
+  if (
+    !session.organization?.onboardingComplete ||
+    session.user.role === "admin"
+  ) {
+    redirect("/onboarding");
+  }
+
+  if (await hasPassword(session.user.id)) {
     redirect("/dashboard");
   }
 
