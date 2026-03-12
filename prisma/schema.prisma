@@ -85,7 +85,12 @@ model Verification {
 enum OrganizationType {
   brand
   creator
-  admin
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
 }
 
 type Address {
@@ -114,6 +119,7 @@ model Organization {
   deliverables      Deliverable[]
 
   onboardingComplete Boolean?
+  approvalStatus     ApprovalStatus?
 
   stripeCustomerId String?
   stripeAccountId  String?
