@@ -44,6 +44,7 @@ export function CreatorOnboardingStepper({
         <div className="flex gap-1.5">
           {Array.from({ length: stepper.totalSteps }).map((_, i) => (
             <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: we create an array and there is no other way to get a key
               key={i}
               className={`h-1.5 flex-1 rounded-full transition-colors ${
                 i <= stepper.currentStep ? "bg-primary" : "bg-muted"
@@ -75,9 +76,7 @@ export function CreatorOnboardingStepper({
               <span
                 className={`flex size-5 items-center justify-center rounded-full text-xs ${
                   i < stepper.currentStep
-                    ? i === 0
-                      ? "bg-muted-foreground/30 text-muted-foreground" // Disabled look for step 0
-                      : "bg-primary text-primary-foreground"
+                    ? "bg-primary text-primary-foreground"
                     : i === stepper.currentStep
                       ? "border-primary border-2"
                       : "border-muted-foreground/30 border"
@@ -120,9 +119,7 @@ export function CreatorOnboardingStepper({
         />
       )}
 
-      {stepper.currentStep === 3 && (
-        <PayoutSetupStep onBack={stepper.back} />
-      )}
+      {stepper.currentStep === 3 && <PayoutSetupStep onBack={stepper.back} />}
 
       {stepper.currentStep === 4 && <CompletedStep onBack={stepper.back} />}
     </div>

@@ -4,6 +4,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "sonner";
 import { ImpersonationBanner } from "@/features/auth/components/admin/impersonation-banner";
 import "./globals.css";
+import { ThemeProvider } from "@/components/providers/theme";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -22,11 +23,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} antialiased`}>
         <NuqsAdapter>
-          <ImpersonationBanner />
-          {children}
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <ImpersonationBanner />
+            {children}
+          </ThemeProvider>
           <Toaster />
         </NuqsAdapter>
       </body>

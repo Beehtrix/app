@@ -23,12 +23,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { updateCreatorIdentityAction } from "@/features/creators/actions/onboarding";
 import {
   CREATIVE_NICHES,
   type CreatorIdentityData,
   creatorIdentitySchema,
 } from "@/features/creators/schemas/onboarding";
-import { updateCreatorIdentityAction } from "@/features/creators/actions/onboarding";
 
 const NICHE_LABELS: Record<string, string> = {
   "artificial-intelligence": "Artificial Intelligence",
@@ -84,7 +84,10 @@ export function CreatorIdentityStep({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+    <form
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex flex-col gap-6"
+    >
       <Card className="p-6">
         <FieldGroup>
           <div className="flex items-center gap-4">
@@ -97,8 +100,7 @@ export function CreatorIdentityStep({
             <div>
               <h3 className="font-semibold">Profile Portrait</h3>
               <FieldDescription>
-                Upload a high-quality professional headshot. This will be
-                visible to potential network partners.
+                Upload the logo of your organization/brand.
               </FieldDescription>
               <div className="mt-1 flex gap-2">
                 <span className="bg-muted rounded px-2 py-0.5 text-xs font-medium">
@@ -142,7 +144,7 @@ export function CreatorIdentityStep({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <div className="flex items-center justify-between">
-                  <FieldLabel htmlFor="bio">Professional Bio</FieldLabel>
+                  <FieldLabel htmlFor="bio">Bio</FieldLabel>
                   <span className="text-muted-foreground text-sm">
                     {bioValue.length} / 300 characters
                   </span>
@@ -150,7 +152,7 @@ export function CreatorIdentityStep({
                 <Textarea
                   {...field}
                   id="bio"
-                  placeholder="Briefly describe your creative journey and what you bring to the network..."
+                  placeholder="Briefly describe who you are as an organization/brand..."
                   maxLength={300}
                   rows={4}
                 />
@@ -166,9 +168,7 @@ export function CreatorIdentityStep({
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="websiteUrl">
-                  Personal Website or Portfolio Link
-                </FieldLabel>
+                <FieldLabel htmlFor="websiteUrl">Website</FieldLabel>
                 <Input
                   {...field}
                   id="websiteUrl"
