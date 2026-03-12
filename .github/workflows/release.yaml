@@ -4,6 +4,10 @@ on:
     push:
         branches:
             - main
+        paths-ignore:
+            - "docs/**"
+            - "tests/**"
+            - "./AGENTS.md"
 
 env:
     SCW_NAMESPACE: eggflame-app
