@@ -71,8 +71,6 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 **Documentation drives development.**
 
 - **Docs First**: Before creating a feature/improvement, always create a md file in `docs/features`.
-- **Branch Naming**: Use the name of this file in the git branch name like `feat/{slug}`.
-- **Git Commit**: After finishing a task, always immediately do a git commit (unless requesting review). NEVER push. The user will review and push.
 
 ## 2. Tech-Specific Rules
 

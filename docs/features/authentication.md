@@ -61,31 +61,28 @@ All auth endpoints available at `/api/auth/*`
 
 Three composable server-side guards that chain together. Each builds on the previous one and calls `redirect()` if the user doesn't meet the requirement:
 
-| Guard                    | Requirement                      | Redirects to               |
-| ------------------------ | -------------------------------- | -------------------------- |
-| `requireAuth()`          | User is logged in                | `/login`                   |
-| `requireUserOnboarded()` | Above + user onboarding complete | `/onboarding/user`         |
-| `requireOrgOnboarded()`  | Above + org onboarding complete  | `/onboarding/organization` |
-| `requireAdmin()`         | Above + user role is `admin`     | 404 Not Found              |
+| Guard            | Requirement                  | Redirects to  |
+| ---------------- | ---------------------------- | ------------- |
+| `requireAuth()`  | User is logged in            | `/login`      |
+| `requireAdmin()` | Above + user role is `admin` | 404 Not Found |
 
 **Auth Flow:**
 
 ```
 Not logged in → /login
-Logged in, no password set → /onboarding/user
-Password set, org not complete → /onboarding/organization
+Logged in, Brand, Org not complete → /onboarding
+Logged in, Creator, Org not complete → /onboarding
 Everything complete → /dashboard
 ```
 
 **Usage in pages:**
 
-| Page                       | Guard used                   |
-| -------------------------- | ---------------------------- |
-| `/` (root)                 | `requireOrgOnboarded()`      |
-| `/dashboard`               | `requireOrgOnboarded()`      |
-| `/onboarding/user`         | `requireAuth()`              |
-| `/onboarding/organization` | `requireUserOnboarded()`     |
-| `/admin/*`                 | `requireAdmin()` (in layout) |
+| Page          | Guard used                   |
+| ------------- | ---------------------------- |
+| `/` (root)    | `requireOrgOnboarded()`      |
+| `/dashboard`  | `requireOrgOnboarded()`      |
+| `/onboarding` | `requireAuth()`              |
+| `/admin/*`    | `requireAdmin()` (in layout) |
 
 Client-side forms (`login-form`, `verify-otp-form`) redirect to `/` on success and let the server resolve the correct destination.
 
