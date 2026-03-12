@@ -9,9 +9,11 @@ import {
   Wallpaper,
   Workflow,
 } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
 import { Suspense, useMemo } from "react";
+import Brand from "@/components/navigation/brand";
 import {
   Sidebar,
   SidebarContent,
@@ -19,7 +21,6 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { Brand } from "./brand";
 import { useBreadcrumbOverrides } from "./breadcrumb-context";
 import { NavMain } from "./nav-main";
 import { NavSecondary } from "./nav-secondary";
@@ -105,7 +106,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <Brand />
+        <Link href="/admin">
+          <Brand className="p-2" />
+        </Link>
       </SidebarHeader>
       <SidebarContent>
         <Suspense fallback={null}>

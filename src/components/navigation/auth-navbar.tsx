@@ -8,7 +8,7 @@ export function AuthNavbar() {
   return (
     <header>
       <div className="mx-auto flex h-14 container items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 font-medium">
+        <Link href="/">
           <Brand />
         </Link>
         <ModeToggle />

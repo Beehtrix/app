@@ -1,5 +1,8 @@
 "use client";
 
+import { ChevronsUpDown, LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,9 +30,6 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth/client";
-import { ChevronsUpDown, LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 export function NavUser() {
   const { data: session } = authClient.useSession();
@@ -65,7 +65,7 @@ export function NavUser() {
             >
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage src={user.image || ""} alt={user.name} />
-                <AvatarFallback className="rounded-lg">
+                <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
                   {user.name.split(" ")[0][0].toUpperCase() +
                     user.name.split(" ")[1][0].toUpperCase()}
                 </AvatarFallback>
@@ -87,7 +87,7 @@ export function NavUser() {
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage src={user.image || ""} alt={user.name} />
-                  <AvatarFallback className="rounded-lg">
+                  <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
                     {user.name.split(" ")[0][0].toUpperCase() +
                       user.name.split(" ")[1][0].toUpperCase()}
                   </AvatarFallback>

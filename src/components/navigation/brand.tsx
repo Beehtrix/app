@@ -1,12 +1,12 @@
-import { useTheme } from "next-themes";
 import LogoDark from "@/components/brand/logo_dark.svg";
 import LogoLight from "@/components/brand/logo_light.svg";
+import { cn } from "@/lib/utils";
 
-export default function Brand() {
-  const { theme } = useTheme();
+export default function Brand(props: { className?: string }) {
   return (
-    <div className="flex items-center gap-2 w-32 h-auto">
-      {theme === "dark" ? <LogoDark /> : <LogoLight />}
+    <div className={cn("flex items-center gap-2 w-32 h-auto", props.className)}>
+      <LogoDark className="hidden dark:block" />
+      <LogoLight className="block dark:hidden" />
     </div>
   );
 }
