@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -48,8 +49,8 @@ export function BillingInfoStep({
     onSuccess: () => {
       onNext(form.getValues());
     },
-    onError: ({ error }) => {
-      toast.error(error.serverError || "Failed to save billing info.");
+    onError: () => {
+      toast.error("Failed to save billing info.");
     },
   });
 
@@ -58,7 +59,10 @@ export function BillingInfoStep({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+    <form
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex flex-col gap-6"
+    >
       <Card className="p-6">
         <FieldGroup>
           <div>
@@ -150,7 +154,7 @@ export function BillingInfoStep({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel>Tax ID</FieldLabel>
-                <Input {...field} placeholder="EU VAT number" />
+                <Input {...field} placeholder="Tax ID" />
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
@@ -165,7 +169,11 @@ export function BillingInfoStep({
           </Button>
         )}
         <Button type="submit" className="flex-1" disabled={isPending}>
-          {isPending ? "Saving..." : "Continue"}
+          {isPending ? (
+            <Loader2 className="mr-2 size-4 animate-spin" />
+          ) : (
+            "Continue"
+          )}
         </Button>
       </div>
     </form>

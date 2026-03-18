@@ -1,7 +1,6 @@
 import { format } from "date-fns";
 import { notFound } from "next/navigation";
 import { BreadcrumbOverride } from "@/components/admin/navigation/breadcrumb-context";
-import { StatusBadge } from "@/components/admin/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -13,7 +12,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeleteUserCard } from "@/features/auth/components/admin/users/delete-user-card";
 import { EditUserForm } from "@/features/auth/components/admin/users/edit-user-form";
-import { ImpersonateButton } from "@/features/auth/components/admin/users/impersonate-button";
 import { UserOrgsTable } from "@/features/auth/components/admin/users/user-orgs-table";
 import { UserSessionsTable } from "@/features/auth/components/admin/users/user-sessions-table";
 import { getAdminUserWithRelations } from "@/features/auth/db";
@@ -45,7 +43,7 @@ export default async function UserDetailPage({
             <h1 className="text-xl font-semibold tracking-tight">
               {user.name || "—"}
             </h1>
-            <StatusBadge status={user.role || "user"} />
+            <Badge variant="outline">{user.role || "user"}</Badge>
             {user.banned && <Badge variant="destructive">Banned</Badge>}
           </div>
           <p className="text-muted-foreground text-sm mt-1">
@@ -53,14 +51,10 @@ export default async function UserDetailPage({
             {format(new Date(user.createdAt), "MMM d, yyyy")}
           </p>
         </div>
-        <ImpersonateButton userId={user.id} />
       </div>
 
       <Tabs defaultValue="profile" className="w-full space-y-6">
-        <TabsList
-          variant="line"
-          className="w-full justify-start border-b border-border p-0"
-        >
+        <TabsList className="justify-start" variant="line">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="organizations">Organizations</TabsTrigger>
           <TabsTrigger value="sessions">
@@ -69,25 +63,18 @@ export default async function UserDetailPage({
           <TabsTrigger value="apikeys">
             API Keys ({user.apikeys.length})
           </TabsTrigger>
+          <TabsTrigger value="danger">Danger Zone</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <EditUserForm
-              user={{
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                role: user.role,
-              }}
-            />
-            <div className="space-y-6">
-              <DeleteUserCard
-                userId={user.id}
-                userName={user.name || user.email}
-              />
-            </div>
-          </div>
+          <EditUserForm
+            user={{
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              role: user.role,
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="organizations">
@@ -133,6 +120,10 @@ export default async function UserDetailPage({
               <UserApiKeysTable apiKeys={user.apikeys} />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="danger">
+          <DeleteUserCard userId={user.id} userName={user.name || user.email} />
         </TabsContent>
       </Tabs>
     </div>

@@ -4,7 +4,6 @@ import { format } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/admin/shared/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -53,8 +53,7 @@ export function InvitationsTable({ invitations }: InvitationsTableProps) {
       toast.success("Invitation canceled");
       router.refresh();
     },
-    onError: ({ error }) =>
-      toast.error(error.serverError || "Failed to cancel invitation"),
+    onError: () => toast.error("Failed to cancel invitation"),
   });
 
   return (
@@ -76,10 +75,10 @@ export function InvitationsTable({ invitations }: InvitationsTableProps) {
             <TableRow key={invitation.id}>
               <TableCell className="font-medium">{invitation.email}</TableCell>
               <TableCell>
-                <StatusBadge status={invitation.role || "member"} />
+                <Badge variant="outline">{invitation.role || "member"}</Badge>
               </TableCell>
               <TableCell>
-                <StatusBadge status={invitation.status} />
+                <Badge variant="outline">{invitation.status}</Badge>
               </TableCell>
               <TableCell className="text-muted-foreground text-sm">
                 {invitation.user.name || invitation.user.email}

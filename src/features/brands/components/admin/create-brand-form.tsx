@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
@@ -39,8 +40,8 @@ export function CreateBrandForm() {
       toast.success("Brand created successfully");
       router.push("/admin/brands");
     },
-    onError: ({ error }) => {
-      toast.error(error.serverError || "Failed to create brand");
+    onError: () => {
+      toast.error("Failed to create brand");
     },
   });
 
@@ -49,7 +50,7 @@ export function CreateBrandForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-2xl">
+    <form onSubmit={form.handleSubmit(onSubmit)}>
       <FieldSet>
         <FieldGroup>
           <div className="grid grid-cols-2 gap-4">
@@ -116,7 +117,7 @@ export function CreateBrandForm() {
           </div>
 
           <hr className="my-2" />
-          <h3 className="text-sm font-medium">Billing (Optional)</h3>
+          <h3 className="text-sm font-medium">Billing Information</h3>
 
           <Controller
             control={form.control}
@@ -200,14 +201,23 @@ export function CreateBrandForm() {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel>Tax ID</FieldLabel>
-                <Input {...field} placeholder="EU VAT number" />
+                <Input {...field} placeholder="Tax ID" />
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
           />
 
-          <Button type="submit" disabled={status === "executing"}>
-            {status === "executing" ? "Creating..." : "Create Brand"}
+          <Button
+            type="submit"
+            disabled={status === "executing"}
+            className="w-fit"
+            size="lg"
+          >
+            {status === "executing" ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              "Add Brand"
+            )}
           </Button>
         </FieldGroup>
       </FieldSet>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { toast } from "sonner";
@@ -42,14 +43,13 @@ export function DeleteOrganizationCard({
       toast.success("Organization deleted");
       router.push(data?.type === "brand" ? "/admin/brands" : "/admin/creators");
     },
-    onError: ({ error }) =>
-      toast.error(error.serverError || "Failed to delete organization"),
+    onError: () => toast.error("Failed to delete organization"),
   });
 
   return (
-    <Card className="border-destructive/50">
+    <Card className="border-destructive">
       <CardHeader>
-        <CardTitle className="text-destructive">Danger Zone</CardTitle>
+        <CardTitle>Danger Zone</CardTitle>
         <CardDescription>
           Permanently delete this organization and all related data. This action
           cannot be undone.
@@ -59,7 +59,11 @@ export function DeleteOrganizationCard({
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="destructive" disabled={isPending}>
-              {isPending ? "Deleting..." : "Delete Organization"}
+              {isPending ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : (
+                "Delete Organization"
+              )}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>

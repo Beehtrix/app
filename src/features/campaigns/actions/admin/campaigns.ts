@@ -4,17 +4,15 @@ import { z } from "zod";
 import {
   createCampaign,
   deleteCampaign,
-  updateCampaign,
-} from "@/features/campaigns/db";
-import {
   getCampaignById,
   getCampaignsByOrganization,
+  updateCampaign,
 } from "@/features/campaigns/db";
 import {
   createCampaignSchema,
   getCampaignsSchema,
   updateCampaignSchema,
-} from "@/features/campaigns/schemas/campaigns";
+} from "@/features/campaigns/schemas";
 import { ActionError, adminActionClient } from "@/lib/server-actions";
 
 export const adminGetCampaignsAction = adminActionClient
@@ -56,13 +54,13 @@ export const adminGetCampaignAction = adminActionClient
 export const adminCreateCampaignAction = adminActionClient
   .inputSchema(
     createCampaignSchema.extend({
-      organizationId: z.string(),
+      brandId: z.string(),
     }),
   )
   .action(async ({ parsedInput }) => {
-    const { organizationId, ...data } = parsedInput;
+    const { brandId, ...data } = parsedInput;
 
-    const campaign = await createCampaign(organizationId, data);
+    const campaign = await createCampaign(brandId, data);
 
     return campaign;
   });

@@ -1,9 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { adminCreateCampaignAction } from "@/features/campaigns/actions/admin/campaigns";
-import { createCampaignSchema } from "@/features/campaigns/schemas/campaigns";
+import { createCampaignSchema } from "@/features/campaigns/schemas";
 
-// Extend the schema to include organizationId selection
+// Extend the schema to include brandId selection
 const schema = createCampaignSchema.extend({
-  organizationId: z.string().min(1, "Brand is required"),
+  brandId: z.string().min(1, "Brand is required"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -44,12 +45,12 @@ export function CreateCampaignForm({
 }: CreateCampaignFormProps) {
   const router = useRouter();
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema) as any,
+    resolver: zodResolver(schema) as Resolver<FormValues>,
     defaultValues: {
       name: "",
       brief: "",
       status: "draft",
-      organizationId: "",
+      brandId: "",
       creatorId: "",
     },
   });
@@ -59,8 +60,8 @@ export function CreateCampaignForm({
       toast.success("Campaign created successfully");
       router.push("/admin/campaigns");
     },
-    onError: ({ error }) => {
-      toast.error(error.serverError || "Failed to create campaign");
+    onError: () => {
+      toast.error("Failed to create campaign");
     },
   });
 
@@ -69,13 +70,13 @@ export function CreateCampaignForm({
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-2xl">
+    <form onSubmit={form.handleSubmit(onSubmit)}>
       <FieldSet>
         <FieldGroup>
           <div className="grid grid-cols-2 gap-4">
             <Controller
               control={form.control}
-              name="organizationId"
+              name="brandId"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Brand</FieldLabel>
@@ -240,8 +241,17 @@ export function CreateCampaignForm({
             />
           </div>
 
-          <Button type="submit" disabled={status === "executing"}>
-            {status === "executing" ? "Creating..." : "Create Campaign"}
+          <Button
+            type="submit"
+            disabled={status === "executing"}
+            className="w-fit"
+            size="lg"
+          >
+            {status === "executing" ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              "Create Campaign"
+            )}
           </Button>
         </FieldGroup>
       </FieldSet>

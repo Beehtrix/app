@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
@@ -37,8 +38,8 @@ export function CreateCreatorForm() {
       toast.success("Creator created successfully");
       router.push("/admin/creators");
     },
-    onError: ({ error }) => {
-      toast.error(error.serverError || "Failed to create creator");
+    onError: () => {
+      toast.error("Failed to create creator");
     },
   });
 
@@ -47,7 +48,7 @@ export function CreateCreatorForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-2xl">
+    <form onSubmit={form.handleSubmit(onSubmit)}>
       <FieldSet>
         <FieldGroup>
           <div className="grid grid-cols-2 gap-4">
@@ -113,8 +114,17 @@ export function CreateCreatorForm() {
             />
           </div>
 
-          <Button type="submit" disabled={status === "executing"}>
-            {status === "executing" ? "Creating..." : "Create Creator"}
+          <Button
+            type="submit"
+            disabled={status === "executing"}
+            className="w-fit"
+            size="lg"
+          >
+            {status === "executing" ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              "Add Creator"
+            )}
           </Button>
         </FieldGroup>
       </FieldSet>

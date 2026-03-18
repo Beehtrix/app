@@ -1,9 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -23,19 +24,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { Campaign } from "@/generated/prisma/client";
 import { adminUpdateCampaignAction } from "@/features/campaigns/actions/admin/campaigns";
-import { updateCampaignSchema } from "@/features/campaigns/schemas/campaigns";
+import { updateCampaignSchema } from "@/features/campaigns/schemas";
 
-// We need id and organizationId for the action
+// We need id and brandId for the action
 const schema = updateCampaignSchema.extend({
-  organizationId: z.string(),
+  brandId: z.string(),
   id: z.string(),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 interface EditCampaignFormProps {
-  initialData: any; // Using any to avoid complex Prisma include types for now, but should be typed
+  initialData: Campaign;
   brands: { id: string; name: string }[];
   creators: { id: string; name: string }[];
 }
@@ -47,13 +49,13 @@ export function EditCampaignForm({
 }: EditCampaignFormProps) {
   const router = useRouter();
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema) as any,
+    resolver: zodResolver(schema) as Resolver<FormValues>,
     defaultValues: {
       id: initialData.id,
-      organizationId: initialData.brandId, // Assumes brandId is the organizationId
+      brandId: initialData.brandId,
       name: initialData.name,
       brief: initialData.brief || "",
-      status: initialData.status,
+      status: initialData.status as FormValues["status"],
       creatorId: initialData.creatorId || "none",
       budget: initialData.budget || undefined,
       startDate: initialData.startDate
@@ -69,17 +71,17 @@ export function EditCampaignForm({
       router.refresh(); // Refresh to show updated data
       router.push("/admin/campaigns");
     },
-    onError: ({ error }) => {
-      toast.error(error.serverError || "Failed to update campaign");
+    onError: () => {
+      toast.error("Failed to update campaign");
     },
   });
 
   function onSubmit(values: FormValues) {
-    const { id, organizationId, ...data } = values;
+    const { id, brandId, ...data } = values;
 
     execute({
       id,
-      organizationId,
+      organizationId: brandId,
       data: {
         ...data,
         creatorId: data.creatorId === "none" ? null : data.creatorId,
@@ -98,7 +100,7 @@ export function EditCampaignForm({
           <div className="grid grid-cols-2 gap-4">
             <Controller
               control={form.control}
-              name="organizationId"
+              name="brandId"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Brand</FieldLabel>
@@ -267,7 +269,11 @@ export function EditCampaignForm({
           </div>
 
           <Button type="submit" disabled={!isDirty || !isValid || isSubmitting}>
-            {isSubmitting ? "Updating..." : "Update Campaign"}
+            {isSubmitting ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              "Update Campaign"
+            )}
           </Button>
         </FieldGroup>
       </FieldSet>

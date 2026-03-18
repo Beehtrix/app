@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { logger } from "better-auth";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
@@ -39,8 +40,8 @@ export function CreateOrgProfileForm({
         logger.info("Profile updated successfully");
         router.push("/dashboard");
       },
-      onError: ({ error }) => {
-        logger.error(error.serverError || "Failed to update profile");
+      onError: () => {
+        logger.error("Failed to update profile");
       },
     },
   );
@@ -62,13 +63,24 @@ export function CreateOrgProfileForm({
   });
 
   async function onSubmit(values: FormValues) {
-    await executeAsync({
+    const base = {
       organizationId: organization.id,
       name: values.name,
       slug: values.slug,
-      type,
-      ...(values as any),
-    });
+    };
+    if (type === "brand") {
+      const v = values as z.infer<typeof brandSchema>;
+      await executeAsync({ ...base, type: "brand", website: v.website });
+    } else {
+      const v = values as z.infer<typeof creatorSchema>;
+      await executeAsync({
+        ...base,
+        type: "creator",
+        linkedin: v.linkedin,
+        youtube: v.youtube,
+        substack: v.substack,
+      });
+    }
   }
 
   return (
@@ -179,7 +191,11 @@ export function CreateOrgProfileForm({
             )}
 
             <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending ? "Saving..." : "Complete Setup"}
+              {isPending ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : (
+                "Complete Setup"
+              )}
             </Button>
           </FieldGroup>
         </FieldSet>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { toast } from "sonner";
@@ -37,14 +38,13 @@ export function DeleteUserCard({ userId, userName }: DeleteUserCardProps) {
       toast.success("User deleted");
       router.push("/admin/users");
     },
-    onError: ({ error }) =>
-      toast.error(error.serverError || "Failed to delete user"),
+    onError: () => toast.error("Failed to delete user"),
   });
 
   return (
     <Card className="border-destructive/50">
       <CardHeader>
-        <CardTitle className="text-destructive">Danger Zone</CardTitle>
+        <CardTitle>Danger Zone</CardTitle>
         <CardDescription>
           Permanently delete this user and all their data. This action cannot be
           undone.
@@ -54,7 +54,11 @@ export function DeleteUserCard({ userId, userName }: DeleteUserCardProps) {
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="destructive" disabled={isPending}>
-              {isPending ? "Deleting..." : "Delete User"}
+              {isPending ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : (
+                "Delete User"
+              )}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent size="sm">
