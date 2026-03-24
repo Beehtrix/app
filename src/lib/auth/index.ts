@@ -5,7 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { admin, apiKey, emailOTP, organization } from "better-auth/plugins";
 import { ObjectId } from "bson";
 import { OtpEmail } from "@/emails/otp-email";
-import { createEmptyStripeAccount } from "@/features/creators/stripe";
+import { createStripeAccount } from "@/features/creators/stripe";
 import { updateOrganization } from "@/features/organizations/db";
 import { email } from "../email";
 import { logger } from "../logger";
@@ -78,14 +78,23 @@ export const auth = betterAuth({
         afterCreateOrganization: async ({ organization, user }) => {
           if (organization.type === "creator") {
             try {
-              const account = await createEmptyStripeAccount();
+              const account = await createStripeAccount({
+                email: user.email,
+                organizationId: organization.id,
+                organizationName: organization.name,
+              });
               const updatedCreator = await updateOrganization(organization.id, {
                 stripeAccountId: account.id,
               });
               logger.info(
                 `Created empty account ${account.id} for creator ${updatedCreator.id}`,
               );
-            } catch (_e) {}
+            } catch (e) {
+              logger.error(
+                { error: e, organizationId: organization.id },
+                "Failed to create Stripe account for creator",
+              );
+            }
           }
 
           if (organization.type === "brand") {
@@ -99,10 +108,15 @@ export const auth = betterAuth({
                 stripeCustomerId: customer.id,
               });
               logger.info(
-                `Created stripe customer ${customer.id} for creator ${updateBrand.id}`,
+                `Created stripe customer ${customer.id} for brand ${updateBrand.id}`,
               );
               // TODO: Brand tax ids.
-            } catch (_e) {}
+            } catch (e) {
+              logger.error(
+                { error: e, organizationId: organization.id },
+                "Failed to create Stripe customer for brand",
+              );
+            }
           }
         },
       },
