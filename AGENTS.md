@@ -7,6 +7,7 @@ For full architecture and feature details, refer to:
 - **Auth & route guards**: [`docs/features/auth.md`](docs/features/auth.md)
 - **REST API**: [`docs/features/api.md`](docs/features/api.md) · [`docs/tech-stack/api.md`](docs/tech-stack/api.md)
 - **Server actions**: [`docs/tech-stack/server-actions.md`](docs/tech-stack/server-actions.md)
+- **Forms**: [`docs/tech-stack/forms.md`](docs/tech-stack/forms.md)
 - **Database**: [`docs/tech-stack/database.md`](docs/tech-stack/database.md)
 - **Creator onboarding**: [`docs/features/creator-onboarding.md`](docs/features/creator-onboarding.md)
 
