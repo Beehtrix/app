@@ -12,14 +12,13 @@ The onboarding flow intentionally breaks the signup process into discrete, manag
 3. **Portfolio**: Connecting their existing social presence, which serves as their portfolio for brands.
 4. **Payout Handling**: Setting up Stripe to ensure they can be seamlessly paid for completed campaigns.
 
-The onboarding interface is hosted at `app/(auth)/onboarding/page.tsx` and utilizes a dynamic multi-step component (`CreatorOnboardingStepper`).
+The onboarding interface is hosted at `app/(auth)/onboarding/@creator/page.tsx` (parallel route slot) and utilizes a dynamic multi-step component (`CreatorOnboardingStepper`).
 
 ## State Management
 
 The onboarding process is designed to be resilient. If a creator drops off mid-way, they shouldn't have to restart from the beginning. 
 
-The server-side component at `app/(auth)/onboarding/page.tsx` checks if the authenticated user's organization type is `creator`.
-If so, it calculates their current state in the onboarding funnel using `getCreatorOnboardingState` from `features/creators/lib/get-creator-onboarding-state.ts` by checking the following progression:
+The server-side component at `app/(auth)/onboarding/@creator/page.tsx` uses `requireAuth()` and calculates the creator's current state in the onboarding funnel using `getCreatorOnboardingState` from `features/creators/db.ts` by checking the following progression:
 1. Does the user have a permanent password set?
 2. Has the user set their creator identity (saved in `auth.organization.metadata`)?
 3. Has the user saved any social channels in the `db.channel` table?
@@ -30,7 +29,7 @@ The initial step calculated from this progression is passed to the `CreatorOnboa
 ## Onboarding Steps
 
 ### 1. Basics (Account Security)
-- **Goal**: Transition the user from an invite-link to a fully secured account by setting a permanent password so they can log in independently in the future.
+- **Goal**: Transition the user from an invite-link to a fully secured account by setting a permanent password so they can log in independently in the future. **Skipped if the user already has a password** (e.g., re-entering onboarding mid-flow).
 - **Component**: `AccountSecurityStep`
 - **Schema**: Password requirements defined in `accountSecuritySchema` (requires 6 chars, uppercase, number, special character to ensure strong security).
 - **Action**: `setAccountSecurityAction`

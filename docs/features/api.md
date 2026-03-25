@@ -19,7 +19,11 @@ Authorization: Bearer <YOUR_API_TOKEN>
 
 ## Documentation
 
-Interactive API documentation is available at `/api` (e.g., `http://localhost:3000/api`). This interface is powered by Scalar and allows you to explore and test endpoints directly.
+Interactive API documentation is available at `/api` (e.g., `http://localhost:3000/api`). This interface is powered by Scalar and allows you to explore and test endpoints directly. The raw OpenAPI spec is served at `/api/openapi`.
+
+## Health Check
+
+`GET /api/health` — returns `{ "status": "ok" }` with no authentication required.
 
 ## Completed Endpoints
 
