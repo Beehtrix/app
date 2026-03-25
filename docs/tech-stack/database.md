@@ -35,13 +35,6 @@ import { PrismaClient } from "@/generated/prisma/client";
 const prisma = new PrismaClient();
 ```
 
-## Connection URLs
-
-| Environment       | URL                                                                       |
-| ----------------- | ------------------------------------------------------------------------- |
-| Local development | `mongodb://localhost:27017/eggflame?replicaSet=rs0&directConnection=true` |
-| Docker compose    | `mongodb://mongo:27017/eggflame?replicaSet=rs0&directConnection=true`     |
-
 ## Database Models
 
 ### BetterAuth Models

@@ -1,8 +1,3 @@
----
-phase: 1
-status: in-progress
----
-
 # Authentication
 
 Role-based authentication system using BetterAuth with Prisma adapter and MongoDB.

@@ -9,19 +9,6 @@ The API is built using [Hono](https://hono.dev/), a small, fast, and web-standar
 - **OpenAPI**: `@hono/zod-openapi`
 - **Documentation UI**: `@scalar/hono-api-reference`
 
-## Directory Structure
-
-The API source code is located in `@src/api`:
-
-- **`app.ts`**: The main entry point. Sets up the Hono app, global middleware (CORS, Logger), and mounts routers.
-- **`routers/`**: Contains the route definitions.
-  - `index.ts`: Aggregates all routers.
-  - `campaigns.ts`: Endpoints for the Campaigns feature.
-- **`schemas/`**: Zod schemas used for request validation and response typing.
-  - `campaigns.ts`: Schemas for campaign requests/responses.
-- **`middleware/`**: Custom middleware.
-  - `scope.ts`: Validates that the authenticated user/token has the required scopes.
-
 ## Implementation Details
 
 ### Routing & Validation
