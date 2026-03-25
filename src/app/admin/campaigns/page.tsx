@@ -1,8 +1,8 @@
-import { Heading } from "@/components/admin/navigation/heading";
+import { Heading } from "@/components/shared/navigation/heading";
 import { DataTable } from "@/features/campaigns/components/admin/campaigns/data-table";
 import { getAllCampaignsWithRelations } from "@/features/campaigns/db";
 import { getAllOrganizationsByType } from "@/features/organizations/db";
-import { requireAdmin } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth-helpers";
 
 export default async function CampaignsPage({
   searchParams,

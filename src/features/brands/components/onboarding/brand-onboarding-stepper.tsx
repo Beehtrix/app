@@ -10,8 +10,8 @@ import {
   StepperProgress,
   StepperTitle,
 } from "@/components/ui/stepper";
-import type { BrandOnboardingData } from "@/features/brands/schemas/onboarding";
-import { AccountSecurityStep } from "@/features/creators/components/onboarding/account-security-step";
+import type { BrandOnboardingData } from "@/features/brands/schema";
+import { AccountSecurityStep } from "@/features/auth/components/ui/account-security-step";
 import { BillingInfoStep } from "./billing-info-step";
 import { CompletedStep } from "./completed-step";
 

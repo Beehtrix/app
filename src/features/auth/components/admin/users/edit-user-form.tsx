@@ -29,8 +29,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { adminUpdateUserAction } from "@/features/auth/actions/admin/users";
-import { updateUserSchema } from "@/features/auth/schemas/admin";
+import { adminUpdateUserAction } from "@/features/auth/actions";
+import { updateUserSchema } from "@/features/auth/schema";
 
 type FormValues = z.infer<typeof updateUserSchema>;
 

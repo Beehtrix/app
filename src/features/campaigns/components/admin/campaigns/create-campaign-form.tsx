@@ -24,8 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { adminCreateCampaignAction } from "@/features/campaigns/actions/admin/campaigns";
-import { createCampaignSchema } from "@/features/campaigns/schemas";
+import { adminCreateCampaignAction } from "@/features/campaigns/actions";
+import { createCampaignSchema } from "@/features/campaigns/schema";
 
 // Extend the schema to include brandId selection
 const schema = createCampaignSchema.extend({

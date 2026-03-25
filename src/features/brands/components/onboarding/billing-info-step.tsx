@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StepperBack, useStepper } from "@/components/ui/stepper";
-import { saveBillingInfoAction } from "@/features/brands/actions/onboarding";
+import { saveBillingInfoAction } from "@/features/brands/actions";
 import {
   type BillingInfoData,
   billingInfoSchema,
-} from "@/features/brands/schemas/onboarding";
+} from "@/features/brands/schema";
 
 export function BillingInfoStep({
   defaultValues,

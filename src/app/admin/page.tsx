@@ -8,7 +8,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { StatCard } from "@/components/admin/dashboard/stat-card";
+import { StatCard } from "@/components/shared/admin/dashboard/stat-card";
 import {
   Card,
   CardContent,
@@ -27,7 +27,7 @@ import {
   getRecentCampaigns,
 } from "@/features/campaigns/db";
 import { countOrganizationsByType } from "@/features/organizations/db";
-import { requireAdmin } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth-helpers";
 
 async function AdminPage() {
   await requireAdmin();

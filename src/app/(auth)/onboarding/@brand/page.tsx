@@ -1,7 +1,7 @@
 import { BrandOnboardingStepper } from "@/features/brands/components/onboarding/brand-onboarding-stepper";
-import { getBrandOnboardingState } from "@/features/brands/lib/get-brand-onboarding-state";
+import { getBrandOnboardingState } from "@/features/brands/db";
 import type { Address } from "@/generated/prisma/client";
-import { requireAuth } from "@/lib/auth/helpers";
+import { requireAuth } from "@/lib/auth-helpers";
 
 async function BrandOnboardingPage() {
   const { user, organization } = await requireAuth();

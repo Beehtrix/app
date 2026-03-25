@@ -14,8 +14,8 @@ import {
   StepperTitle,
   useStepper,
 } from "@/components/ui/stepper";
-import type { CreatorOnboardingData } from "@/features/creators/schemas/onboarding";
-import { AccountSecurityStep } from "./account-security-step";
+import type { CreatorOnboardingData } from "@/features/creators/schema";
+import { AccountSecurityStep } from "@/features/auth/components/ui/account-security-step";
 import { ChannelPortfolioStep } from "./channel-portfolio-step";
 import { CompletedStep } from "./completed-step";
 import { CreatorIdentityStep } from "./creator-identity-step";

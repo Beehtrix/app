@@ -31,8 +31,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { adminCreateChannelAction } from "@/features/channels/actions/admin";
-import { createChannelSchema } from "@/features/channels/schemas";
+import { adminCreateChannelAction } from "@/features/channels/actions";
+import { createChannelSchema } from "@/features/channels/schema";
 
 const platforms = [
   { key: "youtube", label: "YouTube" },

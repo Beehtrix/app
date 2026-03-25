@@ -16,11 +16,11 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { brandSignupAction } from "@/features/brands/actions/signup";
+import { brandSignupAction } from "@/features/brands/actions";
 import {
   type BrandSignupData,
   brandSignupSchema,
-} from "@/features/brands/schemas/signup";
+} from "@/features/brands/schema";
 
 export function BrandSignupForm() {
   const router = useRouter();

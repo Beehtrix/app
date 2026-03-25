@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { notFound } from "next/navigation";
-import { EntityHeader } from "@/components/admin/shared/entity-header";
+import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,7 +18,7 @@ import { InvitationsTable } from "@/features/organizations/components/admin/orga
 import { InviteMemberDialog } from "@/features/organizations/components/admin/organizations/invite-member-dialog";
 import { MembersTable } from "@/features/organizations/components/admin/organizations/members-table";
 import { getOrganizationWithRelationsForBrand } from "@/features/organizations/db";
-import { requireAdmin } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth-helpers";
 
 export default async function BrandDetailPage({
   params,

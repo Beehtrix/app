@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { notFound } from "next/navigation";
-import { BreadcrumbOverride } from "@/components/admin/navigation/breadcrumb-context";
+import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -16,7 +16,7 @@ import { UserOrgsTable } from "@/features/auth/components/admin/users/user-orgs-
 import { UserSessionsTable } from "@/features/auth/components/admin/users/user-sessions-table";
 import { getAdminUserWithRelations } from "@/features/auth/db";
 import { UserApiKeysTable } from "@/features/developer/components/user-apikeys-table";
-import { requireAdmin } from "@/lib/auth/helpers";
+import { requireAdmin } from "@/lib/auth-helpers";
 
 export default async function UserDetailPage({
   params,

@@ -24,12 +24,12 @@ import {
 } from "@/components/ui/select";
 import { StepperBack, useStepper } from "@/components/ui/stepper";
 import { Textarea } from "@/components/ui/textarea";
-import { updateCreatorIdentityAction } from "@/features/creators/actions/onboarding";
+import { updateCreatorIdentityAction } from "@/features/creators/actions";
 import {
   CREATIVE_NICHES,
   type CreatorIdentityData,
   creatorIdentitySchema,
-} from "@/features/creators/schemas/onboarding";
+} from "@/features/creators/schema";
 
 const NICHE_LABELS: Record<string, string> = {
   "artificial-intelligence": "Artificial Intelligence",
