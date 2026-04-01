@@ -1,8 +1,5 @@
 "use client";
 
-import { ChevronRight, type LucideIcon } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   Collapsible,
   CollapsibleContent,
@@ -17,6 +14,9 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export function NavMain({
   items,
@@ -35,6 +35,7 @@ export function NavMain({
 
   function checkIsActive(url: string) {
     if (url === "/admin") return pathname === "/admin";
+    if (url === "/dashboard") return pathname === "/dashboard";
     return pathname.startsWith(url);
   }
 
