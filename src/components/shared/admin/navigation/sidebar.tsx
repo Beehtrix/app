@@ -1,100 +1,119 @@
 "use client";
 
 import {
+  BanknoteArrowDown,
   Building2,
-  LayoutDashboard,
+  Home,
+  Plus,
   Users,
-  Wallpaper,
   Workflow,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type * as React from "react";
-import { Suspense, useMemo } from "react";
+import { Suspense } from "react";
+import { useEntityModal } from "@/components/shared/entity-modal/entity-modal-provider";
 import Brand from "@/components/shared/navigation/brand";
+import { NavMain } from "@/components/shared/navigation/nav-main";
 import { NavUser } from "@/components/shared/navigation/nav-user";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
   SidebarHeader,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { useBreadcrumbOverrides } from "@/components/shared/navigation/breadcrumb-context";
-import { NavMain } from "@/components/shared/navigation/nav-main";
 
-const baseNavMain = [
+const navMain = [
   {
-    title: "Dashboard",
+    title: "Home",
     url: "/admin",
-    icon: LayoutDashboard,
-    items: [] as { title: string; url: string }[],
+    icon: Home,
   },
   {
-    title: "Brands",
-    url: "/admin/brands",
+    title: "Organizations",
     icon: Building2,
-    items: [] as { title: string; url: string }[],
+    items: [
+      { title: "Brands", url: "/admin/brands" },
+      { title: "Creators", url: "/admin/creators" },
+    ],
   },
+
   {
-    title: "Creators",
-    url: "/admin/creators",
-    icon: Wallpaper,
-    items: [] as { title: string; url: string }[],
+    title: "Users",
+    url: "/admin/users",
+    icon: Users,
   },
   {
     title: "Campaigns",
     url: "/admin/campaigns",
     icon: Workflow,
-    items: [] as { title: string; url: string }[],
   },
   {
-    title: "Users",
-    url: "/admin/users",
-    icon: Users,
-    items: [] as { title: string; url: string }[],
+    title: "Finances",
+    icon: BanknoteArrowDown,
+    items: [
+      { title: "Invoices", url: "/admin/invoices" },
+      { title: "Payouts", url: "/admin/payouts" },
+    ],
   },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const pathname = usePathname();
-  const { overrides } = useBreadcrumbOverrides();
-
-  // Inject active entity as a sub-item when on a detail page
-  const navMain = useMemo(() => {
-    return baseNavMain.map((item) => {
-      // Don't inject sub-items for Dashboard
-      if (item.url === "/admin") return item;
-
-      // Check if current path is a detail page under this nav group
-      const isDetailRoute =
-        pathname.startsWith(`${item.url}/`) && pathname !== item.url;
-
-      if (!isDetailRoute) return item;
-
-      // Extract the ID from the path
-      const segments = pathname.split("/");
-      const id = segments[3]; // e.g., /admin/brands/{id}
-      if (!id) return item;
-
-      const entityName = overrides[id];
-      if (!entityName) return item;
-
-      return {
-        ...item,
-        items: [{ title: entityName, url: pathname }],
-      };
-    });
-  }, [pathname, overrides]);
+  const { openModal } = useEntityModal();
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="h-14 border-b border-sidebar-border">
-        <Link href="/admin" className="w-fit">
+      <SidebarHeader className="h-14 border-b border-sidebar-border px-4 py-2 flex flex-row items-center justify-between">
+        <Link href="/admin" className="w-fit flex items-center gap-2">
           <Brand className="p-2 group-data-[collapsible=icon]:hidden hover:brightness-110 transition-all duration-200" />
+          <Badge
+            variant="warning-outline"
+            className="group-data-[collapsible=icon]:hidden"
+          >
+            Admin
+          </Badge>
         </Link>
       </SidebarHeader>
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <SidebarMenuButton asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button>
+                    Quick Create
+                    <Plus className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </SidebarMenuButton>
+              <DropdownMenuContent align="start" side="right" className="w-48">
+                <DropdownMenuItem onClick={() => openModal("brand")}>
+                  New Brand
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openModal("creator")}>
+                  New Creator
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openModal("campaign")}>
+                  New Campaign
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openModal("invoice")}>
+                  New Invoice
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarGroup>
         <Suspense fallback={null}>
           <NavMain items={navMain} />
         </Suspense>

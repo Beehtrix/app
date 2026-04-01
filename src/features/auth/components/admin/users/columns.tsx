@@ -2,12 +2,13 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import { Trash2, UserRound } from "lucide-react";
+import { Text, Trash2, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,7 +34,7 @@ import { authClient } from "@/lib/auth-client";
 export const schema = z.object({
   id: z.string(),
   name: z.string(),
-  email: z.string().email(),
+  email: z.email(),
   role: z.string().nullable().optional(),
   banned: z.boolean().nullable().optional(),
   emailVerified: z.boolean(),
@@ -46,7 +47,7 @@ export const columns: ColumnDef<User>[] = [
   {
     id: "select",
     header: ({ table }) => (
-      <div className="flex items-center justify-center">
+      <div>
         <Checkbox
           checked={
             table.getIsAllPageRowsSelected() ||
@@ -58,7 +59,7 @@ export const columns: ColumnDef<User>[] = [
       </div>
     ),
     cell: ({ row }) => (
-      <div className="flex items-center justify-center">
+      <div>
         <Checkbox
           checked={row.getIsSelected()}
           onCheckedChange={(value) => row.toggleSelected(!!value)}
@@ -68,10 +69,14 @@ export const columns: ColumnDef<User>[] = [
     ),
     enableSorting: false,
     enableHiding: false,
+    size: 32,
   },
   {
+    id: "name",
     accessorKey: "name",
-    header: "User",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="User" />
+    ),
     cell: ({ row }) => {
       return (
         <div>
@@ -82,47 +87,91 @@ export const columns: ColumnDef<User>[] = [
         </div>
       );
     },
+    meta: {
+      label: "User",
+      placeholder: "Search users...",
+      variant: "text",
+      icon: Text,
+    },
+    enableColumnFilter: true,
   },
   {
+    id: "role",
     accessorKey: "role",
-    header: "Role",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Role" />
+    ),
     cell: ({ row }) => (
-      <Badge variant="outline" className="capitalize px-1.5">
+      <Badge variant={"outline"} className="capitalize px-1.5">
         {row.original.role || "user"}
       </Badge>
     ),
+    meta: {
+      label: "Role",
+      variant: "select",
+      options: [
+        { label: "User", value: "user" },
+        { label: "Admin", value: "admin" },
+      ],
+    },
+    enableColumnFilter: true,
   },
   {
+    id: "banned",
     accessorKey: "banned",
-    header: "Status",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Status" />
+    ),
     cell: ({ row }) => {
       if (row.original.banned) {
-        return <Badge variant="destructive">Banned</Badge>;
+        return <Badge variant="destructive-outline">Banned</Badge>;
       }
-      return <Badge variant="outline">Active</Badge>;
+      return <Badge variant="success-outline">Active</Badge>;
+    },
+    meta: {
+      label: "Status",
     },
   },
   {
+    id: "emailVerified",
     accessorKey: "emailVerified",
-    header: "Verified",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Verified" />
+    ),
     cell: ({ row }) => (
-      <Badge variant="outline" className="px-1.5">
+      <Badge
+        variant={
+          row.original.emailVerified ? "success-outline" : "info-outline"
+        }
+        className="capitalize px-1.5"
+      >
         {row.original.emailVerified ? "Yes" : "No"}
       </Badge>
     ),
+    meta: {
+      label: "Verified",
+    },
   },
   {
+    id: "createdAt",
     accessorKey: "createdAt",
-    header: () => <div>Created At</div>,
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Created At" />
+    ),
     cell: ({ row }) => {
       const date = new Date(row.original.createdAt);
       return <div className="font-medium">{format(date, "PPP")}</div>;
+    },
+    meta: {
+      label: "Created At",
     },
   },
   {
     id: "actions",
     header: () => <div className="text-right">Actions</div>,
     cell: ({ row }) => <CellAction row={row} />,
+    enableSorting: false,
+    enableHiding: false,
   },
 ];
 
