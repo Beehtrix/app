@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import { Mail, Text, Trash2 } from "lucide-react";
+import { Text, Trash2, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
@@ -28,22 +28,22 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { resendInvitationAction } from "@/features/auth/actions";
-import { adminDeleteOrganizationAction } from "@/features/organizations/actions";
+import { adminDeleteUserAction } from "@/features/auth/actions";
+import { authClient } from "@/lib/auth-client";
 
-// Define the schema based on the Prisma model
 export const schema = z.object({
   id: z.string(),
   name: z.string(),
-  slug: z.string(),
-  type: z.enum(["brand", "creator"]),
+  email: z.email(),
+  role: z.string().nullable().optional(),
+  banned: z.boolean().nullable().optional(),
+  emailVerified: z.boolean(),
   createdAt: z.date().or(z.string()),
-  ownerEmail: z.string().email().optional(),
 });
 
-export type Organization = z.infer<typeof schema>;
+export type User = z.infer<typeof schema>;
 
-export const columns: ColumnDef<Organization>[] = [
+export const columns: ColumnDef<User>[] = [
   {
     id: "select",
     header: ({ table }) => (
@@ -75,46 +75,82 @@ export const columns: ColumnDef<Organization>[] = [
     id: "name",
     accessorKey: "name",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Name" />
+      <DataTableColumnHeader column={column} label="User" />
     ),
     cell: ({ row }) => {
-      return <div className="font-medium">{row.original.name}</div>;
+      return (
+        <div>
+          <div className="font-medium">{row.original.name || "—"}</div>
+          <div className="text-muted-foreground text-xs">
+            {row.original.email}
+          </div>
+        </div>
+      );
     },
     meta: {
-      label: "Name",
-      placeholder: "Search organizations...",
+      label: "User",
+      placeholder: "Search users...",
       variant: "text",
       icon: Text,
     },
     enableColumnFilter: true,
   },
   {
-    id: "slug",
-    accessorKey: "slug",
+    id: "role",
+    accessorKey: "role",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Slug" />
+      <DataTableColumnHeader column={column} label="Role" />
+    ),
+    cell: ({ row }) => (
+      <Badge variant={"outline"} className="capitalize px-1.5">
+        {row.original.role || "user"}
+      </Badge>
+    ),
+    meta: {
+      label: "Role",
+      variant: "select",
+      options: [
+        { label: "User", value: "user" },
+        { label: "Admin", value: "admin" },
+      ],
+    },
+    enableColumnFilter: true,
+  },
+  {
+    id: "banned",
+    accessorKey: "banned",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Status" />
     ),
     cell: ({ row }) => {
-      return <div className="text-muted-foreground">{row.original.slug}</div>;
+      if (row.original.banned) {
+        return <Badge variant="destructive-outline">Banned</Badge>;
+      }
+      return <Badge variant="success-outline">Active</Badge>;
     },
     meta: {
-      label: "Slug",
+      label: "Status",
     },
   },
   {
-    id: "type",
-    accessorKey: "type",
+    id: "emailVerified",
+    accessorKey: "emailVerified",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Type" />
+      <DataTableColumnHeader column={column} label="Verified" />
     ),
     cell: ({ row }) => (
-      <div className="w-32">
-        <Badge variant="outline" className="capitalize px-1.5">
-          {row.original.type}
-        </Badge>
-      </div>
+      <Badge
+        variant={
+          row.original.emailVerified ? "success-outline" : "info-outline"
+        }
+        className="capitalize px-1.5"
+      >
+        {row.original.emailVerified ? "Yes" : "No"}
+      </Badge>
     ),
-    enableColumnFilter: true,
+    meta: {
+      label: "Verified",
+    },
   },
   {
     id: "createdAt",
@@ -132,61 +168,58 @@ export const columns: ColumnDef<Organization>[] = [
   },
   {
     id: "actions",
-    header: () => <div className="text-right">Actions</div>,
     cell: ({ row }) => <CellAction row={row} />,
     enableSorting: false,
     enableHiding: false,
   },
 ];
 
-function CellAction({ row }: { row: { original: Organization } }) {
+function CellAction({ row }: { row: { original: User } }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const { execute: resendInvite, isPending: isResending } = useAction(
-    resendInvitationAction,
+  const { execute: deleteUser, isPending: isDeleting } = useAction(
+    adminDeleteUserAction,
     {
       onSuccess: () => {
-        toast.success("Invitation resent successfully");
-      },
-      onError: () => {
-        toast.error("Failed to resend invitation");
-      },
-    },
-  );
-
-  const { execute: deleteOrg, isPending: isDeleting } = useAction(
-    adminDeleteOrganizationAction,
-    {
-      onSuccess: () => {
-        toast.success("Organization deleted");
+        toast.success("User deleted");
         router.refresh();
       },
-      onError: () => {
-        toast.error("Failed to delete organization");
-      },
+      onError: () => toast.error("Failed to delete user"),
     },
   );
 
-  const disabled = isResending || isDeleting;
+  const handleImpersonate = async () => {
+    const res = await authClient.admin.impersonateUser({
+      userId: row.original.id,
+    });
+    if (res.error) {
+      toast.error(res.error.message || "Failed to impersonate");
+    } else {
+      toast.success("Impersonating user");
+      router.push("/");
+    }
+  };
+
+  const disabled = isDeleting;
 
   return (
     <div className="flex gap-2 justify-end">
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete organization?</AlertDialogTitle>
+            <AlertDialogTitle>Delete user?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete <strong>{row.original.name}</strong>{" "}
-              and all associated data including campaigns, members, invitations,
-              and channels. This action cannot be undone.
+              This will permanently delete{" "}
+              <strong>{row.original.name || row.original.email}</strong> and all
+              their data. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              onClick={() => deleteOrg({ id: row.original.id })}
+              onClick={() => deleteUser({ userId: row.original.id })}
             >
               Delete
             </AlertDialogAction>
@@ -195,24 +228,20 @@ function CellAction({ row }: { row: { original: Organization } }) {
       </AlertDialog>
 
       <TooltipProvider delayDuration={0}>
-        {row.original.ownerEmail && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() =>
-                  resendInvite({ email: row.original.ownerEmail as string })
-                }
-                disabled={disabled}
-              >
-                <Mail />
-                <span className="sr-only">Resend Invitation</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Resend Invitation</TooltipContent>
-          </Tooltip>
-        )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={handleImpersonate}
+              disabled={disabled}
+            >
+              <UserRound />
+              <span className="sr-only">Impersonate</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Impersonate</TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

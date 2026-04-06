@@ -1,20 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import type { z } from "zod";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import type { EnrichedInvoice } from "@/features/invoices/db";
 import { useDataTable } from "@/hooks/use-data-table";
-import { columns, type schema } from "./columns";
+import { columns } from "./columns";
 
-interface DataTableProps {
-  data: z.infer<typeof schema>[];
-  basePath: string;
+interface PayoutTableProps {
+  data: EnrichedInvoice[];
 }
 
-export function UsersDataTable({ data, basePath }: DataTableProps) {
-  const router = useRouter();
-
+export function PayoutTable({ data }: PayoutTableProps) {
   const { table } = useDataTable({
     data,
     columns,
