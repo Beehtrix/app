@@ -7,9 +7,10 @@ export const pinoOptions: pino.LoggerOptions = {
 
   // 2. Output ISO time instead of Epoch milliseconds
   timestamp: pino.stdTimeFunctions.isoTime,
-  // 3. Format the log level string so it outputs "level":"INFO" instead of "level":30
+  // 3. Format the log level string so it outputs "severity":"INFO" for Google Cloud Logging
+  messageKey: "message",
   formatters: {
-    level: (label) => ({ level: label.toUpperCase() }),
+    level: (label) => ({ severity: label.toUpperCase() }),
   },
 
   transport:
