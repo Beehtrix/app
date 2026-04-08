@@ -30,6 +30,7 @@ interface EntityModalProviderProps {
   entityOptions: {
     brands: { id: string; name: string }[];
     creators: { id: string; name: string }[];
+    campaigns: { id: string; name: string }[];
   };
 }
 
@@ -74,7 +75,6 @@ export function EntityModalProvider({
 
 function EntityModalRenderer() {
   const { activeModal, closeModal, entityOptions } = useEntityModal();
-  const [createMore, setCreateMore] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const contentRef = React.useRef<{ submit: () => void; isPending: boolean }>(
     null,
@@ -101,18 +101,12 @@ function EntityModalRenderer() {
         <EntityCreationModal
           open={true}
           onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Admin", current: "New Brand" }}
+          breadcrumb={{ parent: "Brands", current: "New Brand" }}
           submitLabel="Create Brand"
           isPending={isPending}
           onSubmit={handleSubmit}
-          createMore={createMore}
-          onCreateMoreChange={setCreateMore}
         >
-          <CreateBrandModalContent
-            ref={contentRef}
-            onSuccess={closeModal}
-            createMore={createMore}
-          />
+          <CreateBrandModalContent ref={contentRef} onSuccess={closeModal} />
         </EntityCreationModal>
       )}
       {/* Other modals will follow the same pattern */}
@@ -120,35 +114,26 @@ function EntityModalRenderer() {
         <EntityCreationModal
           open={true}
           onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Admin", current: "New Creator" }}
+          breadcrumb={{ parent: "Creators", current: "New Creator" }}
           submitLabel="Create Creator"
           isPending={isPending}
           onSubmit={handleSubmit}
-          createMore={createMore}
-          onCreateMoreChange={setCreateMore}
         >
-          <CreateCreatorModalContent
-            ref={contentRef}
-            onSuccess={closeModal}
-            createMore={createMore}
-          />
+          <CreateCreatorModalContent ref={contentRef} onSuccess={closeModal} />
         </EntityCreationModal>
       )}
       {activeModal === "campaign" && (
         <EntityCreationModal
           open={true}
           onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Admin", current: "New Campaign" }}
+          breadcrumb={{ parent: "Campaigns", current: "New Campaign" }}
           submitLabel="Create Campaign"
           isPending={isPending}
           onSubmit={handleSubmit}
-          createMore={createMore}
-          onCreateMoreChange={setCreateMore}
         >
           <CreateCampaignModalContent
             ref={contentRef}
             onSuccess={closeModal}
-            createMore={createMore}
             entityOptions={entityOptions}
           />
         </EntityCreationModal>
@@ -157,17 +142,14 @@ function EntityModalRenderer() {
         <EntityCreationModal
           open={true}
           onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Admin", current: "New Invoice" }}
+          breadcrumb={{ parent: "Invoices", current: "New Invoice" }}
           submitLabel="Create Invoice"
           isPending={isPending}
           onSubmit={handleSubmit}
-          createMore={createMore}
-          onCreateMoreChange={setCreateMore}
         >
           <CreateInvoiceModalContent
             ref={contentRef}
             onSuccess={closeModal}
-            createMore={createMore}
             entityOptions={entityOptions}
           />
         </EntityCreationModal>

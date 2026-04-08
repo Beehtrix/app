@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { ExternalLink, Receipt } from "lucide-react";
 import { notFound } from "next/navigation";
+import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { enrichInvoice, getInvoiceById } from "@/features/invoices/db";
+import { enrichPayout, getPayoutByCampaignId } from "@/features/payouts/db";
 import { ReleasePayoutButton } from "@/features/payouts/components/admin/release-payout-button";
 import { requireAdmin } from "@/lib/auth-helpers";
 
@@ -36,13 +38,21 @@ export default async function AdminInvoiceDetailPage({
   }
 
   const enriched = await enrichInvoice(invoice);
-  const platformFeeCents = Math.round(
-    enriched.amountDue * (enriched.platformFeeRate / 100),
-  );
+
+  // Fetch payout for this campaign
+  const rawPayout = await getPayoutByCampaignId(invoice.campaignId);
+  const payout = rawPayout ? await enrichPayout(rawPayout) : null;
+
+  const feeRate = payout?.platformFeeRate ?? 0;
+  const platformFeeCents = Math.round(enriched.amountDue * (feeRate / 100));
   const creatorAmountCents = enriched.amountDue - platformFeeCents;
 
   return (
     <div className="container mx-auto space-y-6">
+      <BreadcrumbOverride
+        segment={id}
+        label={`${enriched.brand.name} → ${enriched.creator.name}`}
+      />
       <div className="flex items-center gap-3">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
           <Receipt className="h-5 w-5 text-primary" />
@@ -89,12 +99,10 @@ export default async function AdminInvoiceDetailPage({
               <span className="text-muted-foreground">Creator</span>
               <span className="font-medium">{enriched.creator.name}</span>
             </div>
-            {enriched.campaign && (
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Campaign</span>
-                <span className="font-medium">{enriched.campaign.name}</span>
-              </div>
-            )}
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Campaign</span>
+              <span className="font-medium">{enriched.campaign.name}</span>
+            </div>
             <Separator />
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Total Amount</span>
@@ -102,18 +110,24 @@ export default async function AdminInvoiceDetailPage({
                 {formatCurrency(enriched.amountDue, enriched.currency)}
               </span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">
-                Platform Fee ({enriched.platformFeeRate}%)
-              </span>
-              <span>{formatCurrency(platformFeeCents, enriched.currency)}</span>
-            </div>
-            <div className="flex justify-between text-sm font-medium">
-              <span>Creator Receives</span>
-              <span>
-                {formatCurrency(creatorAmountCents, enriched.currency)}
-              </span>
-            </div>
+            {payout && (
+              <>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Platform Fee ({feeRate}%)
+                  </span>
+                  <span>
+                    {formatCurrency(platformFeeCents, enriched.currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm font-medium">
+                  <span>Creator Receives</span>
+                  <span>
+                    {formatCurrency(creatorAmountCents, enriched.currency)}
+                  </span>
+                </div>
+              </>
+            )}
             <Separator />
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Created</span>
@@ -151,7 +165,7 @@ export default async function AdminInvoiceDetailPage({
           <CardHeader>
             <CardTitle>Payout</CardTitle>
             <CardDescription>
-              {enriched.transfer
+              {payout?.transfer
                 ? "Payout has been released to the creator."
                 : enriched.status === "paid"
                   ? "Invoice is paid. You can release the payout to the creator."
@@ -159,14 +173,14 @@ export default async function AdminInvoiceDetailPage({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {enriched.transfer ? (
+            {payout?.transfer ? (
               <div className="space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Amount</span>
                   <span className="font-medium">
                     {formatCurrency(
-                      enriched.transfer.amount,
-                      enriched.transfer.currency,
+                      payout.transfer.amount,
+                      payout.transfer.currency,
                     )}
                   </span>
                 </div>
@@ -174,12 +188,12 @@ export default async function AdminInvoiceDetailPage({
                   <span className="text-muted-foreground">Released</span>
                   <span>
                     {format(
-                      new Date(enriched.transfer.created),
+                      new Date(payout.transfer.created),
                       "MMM d, yyyy HH:mm",
                     )}
                   </span>
                 </div>
-                <Badge className="success">✓ Released</Badge>
+                <Badge className="success">Released</Badge>
               </div>
             ) : enriched.status === "paid" ? (
               <ReleasePayoutButton

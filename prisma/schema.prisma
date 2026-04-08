@@ -121,7 +121,6 @@ model Organization {
   channels          Channel[]
   deliverables      Deliverable[]
   invoicesAsBrand   Invoice[]        @relation("BrandInvoices")
-  invoicesAsCreator Invoice[]        @relation("CreatorInvoices")
 
   onboardingComplete Boolean?
   approvalStatus     ApprovalStatus?
@@ -154,6 +153,7 @@ model Campaign {
 
   deliverables Deliverable[]
   invoices     Invoice[]
+  payout       Payout?
 
   @@index([brandId])
   @@index([creatorId])
@@ -166,7 +166,6 @@ model Deliverable {
   description String?
   status      String    @default("pending") // e.g., pending, draft, submitted, revision, approved, published
   dueDate     DateTime?
-  amount      Float?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -265,23 +264,31 @@ model Apikey {
 }
 
 model Invoice {
-  id               String   @id @default(auto()) @map("_id") @db.ObjectId
-  stripeInvoiceId  String   @unique
-  stripeTransferId String?
-  platformFeeRate  Float
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  stripeInvoiceId String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   brandId String       @db.ObjectId
   brand   Organization @relation("BrandInvoices", fields: [brandId], references: [id])
 
-  creatorId String       @db.ObjectId
-  creator   Organization @relation("CreatorInvoices", fields: [creatorId], references: [id])
-
-  campaignId String?   @db.ObjectId
-  campaign   Campaign? @relation(fields: [campaignId], references: [id])
+  campaignId String   @db.ObjectId
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
 
   @@index([brandId])
-  @@index([creatorId])
+  @@index([campaignId])
   @@map("invoice")
+}
+
+model Payout {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  stripeTransferId String?  @unique
+  platformFeeRate  Float
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  campaignId String   @db.ObjectId @unique
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+
+  @@map("payout")
 }

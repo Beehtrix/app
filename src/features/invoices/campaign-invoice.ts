@@ -1,6 +1,7 @@
 import { PLATFORM_FEE_PERCENT } from "@/consts";
 import { createInvoiceRecord } from "@/features/invoices/db";
 import { createStripeInvoice } from "@/features/invoices/stripe";
+import { createPayoutRecord } from "@/features/payouts/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 
@@ -8,7 +9,7 @@ type Invoice = Awaited<ReturnType<typeof createInvoiceRecord>>;
 
 export async function maybeCreateCampaignInvoice(
   campaignId: string,
-  opts?: { autoFinalize?: boolean },
+  opts?: { autoFinalize?: boolean; platformFeeRate?: number },
 ): Promise<{ invoice: Invoice | null; reason?: string }> {
   const campaign = await db.campaign.findUnique({
     where: { id: campaignId },
@@ -58,9 +59,14 @@ export async function maybeCreateCampaignInvoice(
   const invoice = await createInvoiceRecord({
     stripeInvoiceId: stripeInvoice.id,
     brandId: campaign.brandId,
-    creatorId: campaign.creator.id,
     campaignId: campaign.id,
-    platformFeeRate: PLATFORM_FEE_PERCENT,
+  });
+
+  // Create payout record (pending — no stripeTransferId yet)
+  const feeRate = opts?.platformFeeRate ?? PLATFORM_FEE_PERCENT;
+  await createPayoutRecord({
+    campaignId: campaign.id,
+    platformFeeRate: feeRate,
   });
 
   logger.info(
@@ -69,10 +75,10 @@ export async function maybeCreateCampaignInvoice(
       stripeInvoiceId: stripeInvoice.id,
       campaignId: campaign.id,
       brandId: campaign.brandId,
-      creatorId: campaign.creator.id,
+      platformFeeRate: feeRate,
       draftOnly: !opts?.autoFinalize,
     },
-    "Campaign invoice created",
+    "Campaign invoice and payout created",
   );
 
   return { invoice };

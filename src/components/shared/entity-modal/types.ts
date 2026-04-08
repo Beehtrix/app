@@ -18,6 +18,7 @@ export type EntityModalContextValue = {
   entityOptions: {
     brands: { id: string; name: string }[];
     creators: { id: string; name: string }[];
+    campaigns: { id: string; name: string }[];
   };
 };
 
@@ -28,7 +29,5 @@ export type EntityCreationModalProps = {
   submitLabel: string;
   isPending: boolean;
   onSubmit: () => void;
-  createMore?: boolean;
-  onCreateMoreChange?: (value: boolean) => void;
   children: React.ReactNode;
 };
