@@ -10,8 +10,8 @@ export default function Brand(props: { className?: string }) {
         props.className,
       )}
     >
-      <LogoDark className="hidden dark:block" />
-      <LogoLight className="block dark:hidden" />
+      <LogoDark className="hidden dark:block w-full h-auto" />
+      <LogoLight className="block dark:hidden w-full h-auto" />
     </div>
   );
 }

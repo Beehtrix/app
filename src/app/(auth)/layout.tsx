@@ -1,6 +1,6 @@
-import type { PropsWithChildren } from "react";
-import Brand from "@/components/shared/navigation/brand";
 import { AuthNavbar } from "@/components/shared/navigation/auth-navbar";
+import Brand from "@/components/shared/navigation/brand";
+import type { PropsWithChildren } from "react";
 
 function Layout({ children }: PropsWithChildren) {
   return (
@@ -11,7 +11,7 @@ function Layout({ children }: PropsWithChildren) {
         <div className="relative z-10 flex flex-col items-center gap-6 px-12 text-center">
           <Brand className="w-40 h-auto" />
           <p className="text-lg text-muted-foreground max-w-xs leading-relaxed">
-            Connect technical brands with content creators, seamlessly.
+            We connect technical brands with content creators, seamlessly.
           </p>
         </div>
       </div>

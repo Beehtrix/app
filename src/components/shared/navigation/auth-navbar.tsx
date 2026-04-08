@@ -7,7 +7,7 @@ import { ModeToggle } from "./mode-toggle";
 export function AuthNavbar() {
   return (
     <header>
-      <div className="mx-auto flex h-14 container items-center justify-between">
+      <div className="mx-auto flex h-14 container items-center justify-between px-6">
         <Link href="/" className="md:hidden">
           <Brand />
         </Link>

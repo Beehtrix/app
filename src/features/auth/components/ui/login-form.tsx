@@ -1,13 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
-import * as motion from "motion/react-client";
-import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,10 +18,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { loginAction } from "@/features/auth/actions";
 import { cn } from "@/lib/utils";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import * as motion from "motion/react-client";
+import { useAction } from "next-safe-action/hooks";
+import { useRouter } from "next/navigation";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 
 const formSchema = z.object({
   email: z.email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters long"),
+  password: z.string().min(1, "Password required"),
   rememberMe: z.boolean(),
 });
 
@@ -73,7 +73,7 @@ export function LoginForm({
     >
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Welcome back</CardTitle>
+          <CardTitle className="text-2xl font-brand">Welcome back</CardTitle>
           <CardDescription>
             Enter your email below to login to your account
           </CardDescription>
