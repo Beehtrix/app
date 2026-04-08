@@ -4,9 +4,9 @@ import { headers } from "next/headers";
 import { setPasswordSchema } from "@/features/auth/schemas";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
-import { ActionError, authActionClient } from "@/lib/safe-action";
+import { ActionError, sessionActionClient } from "@/lib/safe-action";
 
-export const setPasswordAction = authActionClient
+export const setPasswordAction = sessionActionClient
   .inputSchema(setPasswordSchema)
   .action(async ({ parsedInput }) => {
     const { password } = parsedInput;

@@ -22,6 +22,16 @@ export const actionClient = createSafeActionClient({
   },
 });
 
+export const sessionActionClient = actionClient.use(async ({ next }) => {
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  if (!session?.user) {
+    throw new ActionError("Unauthorized");
+  }
+  return next({ ctx: { user: session.user, session: session.session } });
+});
+
 export const authActionClient = actionClient.use(async ({ next }) => {
   const session = await auth.api.getSession({
     headers: await headers(),
