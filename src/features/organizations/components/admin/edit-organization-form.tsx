@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
@@ -90,8 +91,8 @@ export function EditOrganizationForm({
     initialData.type.charAt(0).toUpperCase() + initialData.type.slice(1);
 
   return (
-    <Card>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
+    <form onSubmit={form.handleSubmit(onSubmit)}>
+      <Card>
         <CardHeader>
           <CardTitle>Details</CardTitle>
           <CardDescription>
@@ -101,7 +102,7 @@ export function EditOrganizationForm({
         <CardContent>
           <FieldSet>
             <FieldGroup>
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Controller
                   control={form.control}
                   name="name"
@@ -129,16 +130,17 @@ export function EditOrganizationForm({
             </FieldGroup>
           </FieldSet>
         </CardContent>
-        <CardFooter className="px-6 py-4">
+        <CardFooter className="border-t px-6 py-4">
           <Button
             type="submit"
             disabled={!isValid || isSubmitting || !isDirty}
             size="sm"
           >
-            {isSubmitting ? "Saving…" : "Save Changes"}
+            {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Save Changes
           </Button>
         </CardFooter>
-      </form>
-    </Card>
+      </Card>
+    </form>
   );
 }

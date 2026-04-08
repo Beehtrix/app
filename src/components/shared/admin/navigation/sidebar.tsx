@@ -5,6 +5,7 @@ import {
   Building2,
   Home,
   Plus,
+  Settings,
   Users,
   Workflow,
 } from "lucide-react";
@@ -29,7 +30,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarHeader,
-  SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
@@ -67,6 +67,11 @@ const navMain = [
       { title: "Payouts", url: "/admin/payouts" },
     ],
   },
+  {
+    title: "Settings",
+    url: "/admin/settings",
+    icon: Settings,
+  },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -76,9 +81,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="h-14 border-b border-sidebar-border px-4 py-2 flex flex-row items-center justify-between">
         <Link href="/admin" className="w-fit flex items-center gap-2">
-          <Brand className="p-2 group-data-[collapsible=icon]:hidden hover:brightness-110 transition-all duration-200" />
+          <Brand className="p-2 hover:brightness-110 transition-all duration-200" />
           <Badge
-            variant="warning-outline"
+            variant="warning"
             className="group-data-[collapsible=icon]:hidden"
           >
             Admin
@@ -89,14 +94,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarGroup>
           <SidebarMenuItem>
             <DropdownMenu>
-              <SidebarMenuButton asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button>
+              <Button asChild variant="outline" className="w-full">
+                <DropdownMenuTrigger>
+                  <span className="group-data-[collapsible=icon]:hidden">
                     Quick Create
-                    <Plus className="size-4" />
-                  </Button>
+                  </span>
+                  <Plus className="size-3.5" />
                 </DropdownMenuTrigger>
-              </SidebarMenuButton>
+              </Button>
               <DropdownMenuContent align="start" side="right" className="w-48">
                 <DropdownMenuItem onClick={() => openModal("brand")}>
                   New Brand

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/card";
 import { adminDeleteChannelAction } from "@/features/channels/actions";
 import { AddChannelDialog } from "@/features/organizations/components/admin/add-channel-dialog";
+import { EditChannelDialog } from "@/features/organizations/components/admin/edit-channel-dialog";
 
 const platformIcons: Record<
   string,
@@ -91,20 +93,20 @@ export function ChannelsCard({ organizationId, channels }: ChannelsCardProps) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <div className="space-y-1.5">
-          <CardTitle>Channels</CardTitle>
-          <CardDescription>Social media and content channels.</CardDescription>
-        </div>
-        <AddChannelDialog
-          organizationId={organizationId}
-          existingPlatforms={channels.map((ch) => ch.platform.toLowerCase())}
-        >
-          <Button type="button" size="sm">
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            Add Channel
-          </Button>
-        </AddChannelDialog>
+      <CardHeader>
+        <CardTitle>Channels</CardTitle>
+        <CardDescription>Social media and content channels.</CardDescription>
+        <CardAction>
+          <AddChannelDialog
+            organizationId={organizationId}
+            existingPlatforms={channels.map((ch) => ch.platform.toLowerCase())}
+          >
+            <Button type="button" size="sm">
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              Add Channel
+            </Button>
+          </AddChannelDialog>
+        </CardAction>
       </CardHeader>
       <CardContent>
         {channels.length === 0 ? (
@@ -132,38 +134,57 @@ export function ChannelsCard({ organizationId, channels }: ChannelsCardProps) {
                       </p>
                     </div>
                   </div>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <EditChannelDialog
+                      channelId={channel.id}
+                      organizationId={organizationId}
+                      platform={label}
+                      handle={channel.handle}
+                      url={channel.url}
+                    >
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="text-muted-foreground hover:text-destructive h-7 w-7 shrink-0"
-                        disabled={isDeleting}
+                        className="text-muted-foreground hover:text-foreground h-7 w-7"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span className="sr-only">Remove channel</span>
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span className="sr-only">Edit channel</span>
                       </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent size="sm">
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Remove channel?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          The <strong>{label}</strong> channel will be removed.
-                          This cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          variant="destructive"
-                          onClick={() => handleDelete(channel.id)}
+                    </EditChannelDialog>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground hover:text-destructive h-7 w-7"
+                          disabled={isDeleting}
                         >
-                          Remove
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span className="sr-only">Remove channel</span>
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent size="sm">
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Remove channel?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            The <strong>{label}</strong> channel will be
+                            removed. This cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            variant="destructive"
+                            onClick={() => handleDelete(channel.id)}
+                          >
+                            Remove
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
                 </div>
               );
             })}
