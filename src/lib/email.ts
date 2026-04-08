@@ -70,7 +70,8 @@ const ScalewayProvider: EmailProvider = {
 export const email = {
   send: async (options: SendEmailOptions) => {
     // In the future, we can switch providers based on env vars
-    const provider = ScalewayProvider;
+    const provider =
+      process.env.NODE_ENV === "production" ? ScalewayProvider : LoggerProvider;
     await provider.send(options);
   },
 
