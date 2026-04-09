@@ -5,8 +5,13 @@ import { type NextRequest, NextResponse } from "next/server";
  * The actual auth validation happens in requireAuth() server components.
  * This just avoids full server component execution for unauthenticated requests.
  */
+
+const AUTH_COOKIE_NAME = "egflm.session_token";
+
 export function proxy(request: NextRequest) {
-  const hasSession = request.cookies.has("egflm.session_token");
+  const hasSession =
+    request.cookies.has(AUTH_COOKIE_NAME) ||
+    request.cookies.has(`__Secure-${AUTH_COOKIE_NAME}`);
 
   if (!hasSession) {
     return NextResponse.redirect(new URL("/login", request.url));
