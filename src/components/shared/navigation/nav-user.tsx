@@ -68,7 +68,7 @@ export function NavUser() {
                 <AvatarImage src={user.image || ""} alt={user.name} />
                 <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
                   {user.name.split(" ")[0][0].toUpperCase() +
-                    user.name.split(" ")[1][0].toUpperCase()}
+                    (user.name.split(" ")[1]?.[0]?.toUpperCase() ?? "")}
                 </AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -90,7 +90,7 @@ export function NavUser() {
                   <AvatarImage src={user.image || ""} alt={user.name} />
                   <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
                     {user.name.split(" ")[0][0].toUpperCase() +
-                      user.name.split(" ")[1][0].toUpperCase()}
+                      (user.name.split(" ")[1]?.[0]?.toUpperCase() ?? "")}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
