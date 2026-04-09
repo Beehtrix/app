@@ -2,11 +2,19 @@
 
 > Source PRD: `docs/prd/month-1-foundation.md`
 
+> **Implementation notes (April 2026):**
+> - Auth uses magic links (not OTP) for invite-based signups — 7-day expiry
+> - Action client at `src/lib/safe-action.ts` with 6 variations (actionClient, sessionActionClient, authActionClient, brandActionClient, creatorActionClient, adminActionClient)
+> - Actions colocated in `src/features/*/actions/` not `src/actions/`
+> - Brand signup via hidden URL `/brand-signup`, not invite-only
+> - No e2e tests yet
+> - Deployment: Docker → Google Cloud Run
+
 ## Architectural decisions
 
 Durable decisions that apply across all phases:
 
-- **Auth**: BetterAuth with email/password for admin login, OTP for invite-based signups. Roles: `admin`, `user`. Password set during onboarding after OTP verification.
+- **Auth**: BetterAuth with email/password for admin/brand login, magic link for invite-based creator signups (7-day expiry). Roles: `admin`, `user`. Password set during onboarding after magic link verification.
 - **Database**: MongoDB via Prisma (TypeScript config at `prisma.config.ts`, `db:push` not migrations)
 - **Schema models**: User (BetterAuth-managed), Organization (brand/creator discriminator), Campaign (Draft/Active/Completed), Deliverable (Pending/Draft/Submitted/Revision/Approved/Published — full enum from day one), Channel (type/URL/metadata)
 - **REST API**: Hono mounted at `/api/*` via Next.js catch-all route handler, zod-openapi for validation + OpenAPI spec generation, static API key auth
@@ -99,13 +107,13 @@ Full campaign lifecycle management. Admin creates campaigns with name, brand ass
 
 ### What to build
 
-Admin invites a brand user to an organization via OTP email (with optional auto-send checkbox). The invited user receives the OTP, verifies it, and enters the brand onboarding wizard: set password → company information → billing details. Password reset via email is also available. After onboarding, the user lands on a minimal "onboarding complete" state.
+Admin invites a brand user to an organization via magic link email (with optional auto-send checkbox). The invited user receives the magic link, verifies it, and enters the brand onboarding wizard: set password → company information → billing details. Password reset via email is also available. After onboarding, the user lands on a minimal "onboarding complete" state.
 
 ### Acceptance criteria
 
 - [ ] Admin can invite a user to a brand organization with optional auto-send
-- [ ] OTP invite email is sent and received
-- [ ] User verifies OTP and is directed to the onboarding wizard
+- [ ] magic link invite email is sent and received
+- [ ] User verifies magic link and is directed to the onboarding wizard
 - [ ] Brand onboarding wizard: set password → company info → billing details
 - [ ] User can reset their password via email
 - [ ] After onboarding, user sees a minimal dashboard/complete state

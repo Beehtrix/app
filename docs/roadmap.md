@@ -6,14 +6,14 @@
 
 - Tech stack determined
   - Nextjs, RSC, Server Actions, Prisma, MongoDB, Shadcn UI, TailwindCSS, Stripe, Moneybird
-  - Github Actions for CI/CD and Docker, VPS and Coolify (TBD) for deployment
-  - See: [Config](./tech-stack/config.md), [Database](./tech-stack/database.md), [Docker](./tech-stack/docker.md), [UI Components](./tech-stack/ui.md)
+  - Docker → Google Cloud Run for deployment
+  - See: [Database](./tech-stack/database.md), [Design Decisions](./tech-stack/design-interface-decisions.md)
 - Authentication (BetterAuth)
   - We need admin access to manage users, organizations and campaigns
-  - Creators are invite-only
+  - Creators are invite-only (via magic link)
   - Brands can register themselves but the signup url is hidden and sent to them via email
   - We create an onboarding flow for brands and creators
-  - See: [Authentication Feature](./features/authentication.md)
+  - See: [Authentication Feature](./features/auth.md)
 - Basic and usable admin panel
 - No deployments yet
 - REST API that provides access to the core data models

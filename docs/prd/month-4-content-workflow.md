@@ -1,5 +1,10 @@
 # PRD: Month 4 — Content Workflow & Notifications
 
+> **Implementation notes (April 2026):**
+> - Not yet implemented. The `features/comments/`, `features/notifications/`, and `features/webhooks/` directories are planned but do not exist yet.
+> - GCS integration (`src/lib/gcs.ts`) is not yet built.
+> - Tiptap is listed in the tech stack for rich text comments but has not been integrated.
+
 ## Problem Statement
 
 Campaign deliverable management is entirely manual — creators send drafts via email, brands provide feedback in scattered threads, the founder tracks approval status in spreadsheets, and deadline reminders are sent by hand. There is no structured content review process, no centralized comment history, and no automated notifications. This is the founder's biggest daily time sink.

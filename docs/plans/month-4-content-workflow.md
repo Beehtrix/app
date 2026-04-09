@@ -2,6 +2,11 @@
 
 > Source PRD: `docs/prd/month-4-content-workflow.md`
 
+> **Implementation notes (April 2026):**
+> - Not yet implemented. Features directories (`comments/`, `notifications/`, `webhooks/`) are planned but don't exist yet.
+> - GCS integration not yet built.
+> - Tiptap not yet integrated.
+
 ## Architectural decisions
 
 Durable decisions that apply across all phases:

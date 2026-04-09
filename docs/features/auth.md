@@ -25,8 +25,10 @@ Authentication is the foundation of the Eggflame platform, supporting three user
 - `admin()` plugin for user management (impersonation, banning, session revocation)
 - `apiKey()` plugin — Bearer token auth for the Hono API (100 requests/day rate limit)
 - `organization()` plugin — brand/creator/admin org types, Stripe resources auto-created on org creation
-- `magicLink()` plugin — invite-only sign-in via magic link (sign-up disabled, 10-minute expiry)
+- `magicLink()` plugin — invite-only sign-in via magic link (sign-up disabled, 7-day expiry)
 - `nextCookies()` plugin — Next.js cookie handling
+- Cookie prefix: `egflm`
+- `allowUserToCreateOrganization: false` — org creation is admin-only
 - `sendResetPassword` — built-in token-based password reset flow (1-hour expiry)
 - `trustedOrigins` — CSRF whitelist from `NEXT_PUBLIC_APP_URL`
 - `useSecureCookies` — forced in production
@@ -63,8 +65,8 @@ Composable server-side guards that chain together. Each calls `redirect()` or `n
 | Guard              | Requirement                                          | On failure         |
 | ------------------ | ---------------------------------------------------- | ------------------ |
 | `requireAuth()`    | User is logged in + has set a password (skipped for admins) | Redirect `/login` or `/set-password` |
-| `requireBrand()`   | Above + org type is `brand` + `onboardingComplete`   | 404 or `/onboarding` |
-| `requireCreator()` | Above + org type is `creator` + `onboardingComplete` | 404 or `/onboarding` |
+| `requireBrand()`   | Above + org type is `brand` + has `stripeCustomerId` | 404 Not Found        |
+| `requireCreator()` | Above + org type is `creator` + has `stripeAccountId` | 404 Not Found       |
 | `requireAdmin()`   | `requireAuth()` + user role is `admin`               | 404 Not Found      |
 
 `requireBrand()` injects `ctx.stripeCustomer`; `requireCreator()` injects `ctx.stripeAccount`.
@@ -73,9 +75,9 @@ Composable server-side guards that chain together. Each calls `redirect()` or `n
 
 ```
 Not logged in → /login
-Logged in, no password set → /set-password
-Logged in, onboardingComplete: false → /onboarding
+Logged in, no password set → /set-password (skipped for admins)
 Logged in, wrong org type → 404
+Logged in, missing Stripe resource → 404
 Everything complete → /dashboard
 ```
 
@@ -84,7 +86,6 @@ Everything complete → /dashboard
 | Page            | Guard used                      |
 | --------------- | ------------------------------- |
 | `/dashboard`    | `requireBrand()` / `requireCreator()` |
-| `/onboarding`   | `requireAuth()` + password check |
 | `/admin/*`      | `requireAdmin()` (in layout)    |
 
 ## Authentication Flows
@@ -141,7 +142,7 @@ Organization additional fields:
 
 | Field               | Type                              | Notes                  |
 | ------------------- | --------------------------------- | ---------------------- |
-| `type`              | `"brand" \| "creator" \| "admin"` | Required, defaults to `"creator"` |
+| `type`              | `"brand" \| "creator"` (Prisma enum `OrganizationType`) | Required, defaults to `"creator"` |
 | `onboardingComplete`| boolean                           | Optional               |
 | `stripeCustomerId`  | string                            | Optional, brands only  |
 | `stripeAccountId`   | string                            | Optional, creators only |

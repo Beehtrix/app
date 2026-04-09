@@ -1,5 +1,14 @@
 # PRD: Month 3 — Stripe Brand Billing
 
+> **Implementation notes (April 2026):**
+> - Invoice auto-generation implemented via `maybeCreateCampaignInvoice()` in `features/invoices/campaign-invoice.ts` — validates 4 preconditions (budget > 0, creator assigned, brand has stripeCustomerId, creator has stripeAccountId)
+> - No Stripe webhooks yet — invoice status fetched live from Stripe API when pages load
+> - Invoices are always in EUR
+> - `autoFinalize` option controls whether invoice is sent immediately or kept as Stripe draft
+> - Admin invoice management (edit line items, void, resend) not yet implemented — only creation
+> - Moneybird integration is out of scope for this app (separate system)
+> - Finance section split into top-level `/admin/invoices` and `/admin/payouts` (not nested under `/admin/finance/`)
+
 ## Problem Statement
 
 Eggflame's founder currently invoices brands manually (via Stripe) for campaign work. There is no automated way to generate invoices from campaign data, track payment status, or link brand payments to creator payouts. Brands have no self-service visibility into their invoices. The founder cannot see Eggflame's margin per campaign at a glance.

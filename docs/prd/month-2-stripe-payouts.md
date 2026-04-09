@@ -1,5 +1,13 @@
 # PRD: Month 2 — Stripe Payout Handling & User Portals
 
+> **Implementation notes (April 2026):**
+> - Payout model uses `platformFeeRate` (fee % snapshot) instead of storing amounts directly — creator amount is computed at release time as `amountPaid - (amountPaid × platformFeeRate / 100)`
+> - No webhook endpoint exists yet — invoice/payout status is fetched live from Stripe API via `enrichInvoice()`/`enrichPayout()`
+> - Payout is one-per-campaign (unique constraint on `campaignId`), not per-creator-per-campaign
+> - Creator portal navigation is simplified: parallel routes at `/dashboard/@creator` with Dashboard and Payouts
+> - Brand portal: parallel routes at `/dashboard/@brand` with Dashboard and Invoices
+> - Stripe Connect account ID stored as `stripeAccountId` on Organization (auto-created on org creation via `organizationHooks.afterCreateOrganization`)
+
 ## Problem Statement
 
 Content creators working with Eggflame need a reliable way to receive payments for completed campaign work. Currently, the founder handles all payments manually — tracking amounts in spreadsheets, making individual bank transfers, and following up on payment status via email. Creators have no visibility into when they'll be paid or whether a payment has been processed.

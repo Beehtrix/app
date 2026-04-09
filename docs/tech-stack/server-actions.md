@@ -8,21 +8,24 @@ We use `next-safe-action` to handle server mutations with built-in type safety a
 
 ## Configuration
 
-**Base Client:** [`src/actions/client.ts`](../../src/actions/client.ts)
+**Base Client:** [`src/lib/safe-action.ts`](../../src/lib/safe-action.ts)
 
-We export three variations of the action client:
+We export six variations of the action client, forming a middleware chain:
 
-| Client              | Purpose                           |
-| ------------------- | --------------------------------- |
-| `actionClient`      | Public actions (no auth required) |
-| `authActionClient`  | specific for authenticated users  |
-| `adminActionClient` | specific for admin users          |
+| Client               | Purpose                                                    |
+| -------------------- | ---------------------------------------------------------- |
+| `actionClient`       | Public actions (no auth required)                          |
+| `sessionActionClient`| Requires a logged-in user session (no org check)           |
+| `authActionClient`   | Requires session + active organization                     |
+| `brandActionClient`  | Extends `authActionClient` — requires brand org + Stripe customer |
+| `creatorActionClient`| Extends `authActionClient` — requires creator org + Stripe account |
+| `adminActionClient`  | Requires session + `admin` role                            |
 
 ## Creating Actions
 
-**Location:** [`src/actions/`](../../src/actions/)
+**Location:** `src/features/<feature>/actions/`
 
-All actions must be defined in the `src/actions` directory. Each action should:
+All actions are colocated with their feature. Each action should:
 
 1. Use `zod` for input validation
 2. Use the appropriate client based on auth requirements
@@ -32,7 +35,7 @@ All actions must be defined in the `src/actions` directory. Each action should:
 "use server";
 
 import { z } from "zod";
-import { authActionClient, ActionError } from "./client";
+import { authActionClient, ActionError } from "@/lib/safe-action";
 
 const updateProfileSchema = z.object({
   name: z.string().min(2),
@@ -72,26 +75,25 @@ import { useAction } from "next-safe-action/hooks";
 import { updateProfileAction } from "@/actions/user";
 
 export function ProfileForm() {
-  const { execute, status, result } = useAction(updateProfileAction, {
-    onSuccess: (data) => {
-      console.log("Profile updated!");
+  const { executeAsync, isPending } = useAction(updateProfileAction, {
+    onSuccess: () => {
+      toast.success("Profile updated!");
     },
-    onError: (error) => {
-      console.error("Error updating profile", error);
+    onError: () => {
+      toast.error("Failed to update profile");
     },
   });
 
-  const onSubmit = (formData: FormData) => {
-    execute({
-      name: formData.get("name") as string,
-      bio: formData.get("bio") as string,
-    });
+  const onSubmit = async (data: UpdateProfileInput) => {
+    await executeAsync(data);
   };
 
   return (
-    <form action={onSubmit}>
+    <form onSubmit={form.handleSubmit(onSubmit)}>
       {/* Form fields */}
-      <button disabled={status === "executing"}>Save Profile</button>
+      <Button type="submit" disabled={isPending}>
+        {isPending ? <Loader2 className="size-4 animate-spin" /> : "Save"}
+      </Button>
     </form>
   );
 }

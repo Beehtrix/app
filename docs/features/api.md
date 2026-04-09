@@ -37,7 +37,7 @@ Manages influencer marketing campaigns.
 
 Retrieves a list of campaigns for the organization.
 
-- **Query Parameters**: `page`, `limit`, `sort`, `order`
+- **Query Parameters**: `cursor`, `pageSize`, `sort`, `order`, `q`, `expand` (optional array: `brand`, `creator`, `deliverables`)
 - **Scope Required**: `campaigns:read` or `campaigns:all`
 
 #### Get a campaign

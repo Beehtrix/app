@@ -49,11 +49,48 @@ const prisma = new PrismaClient();
 
 ### Application Models
 
-Pending implementation:
+All core application models are fully implemented:
 
-- **Campaign** - Marketing campaigns
-- **Deliverable** - Individual content pieces
-- **Channel** - Creator platforms
+- **Campaign** - Marketing campaigns with status lifecycle (draft → active → completed), brand/creator associations, budget, dates, brief
+- **Deliverable** - Individual content pieces within campaigns, with status tracking (pending/draft/submitted/revision/approved/published), due dates, creator and channel associations
+- **Channel** - Creator social media platforms (LinkedIn, YouTube, Substack, etc.) with handles and URLs
+- **Invoice** - Thin mapping to Stripe Invoices, linked to a brand and campaign. Financial data fetched live from Stripe.
+- **Payout** - Thin mapping to Stripe Transfers, with `platformFeeRate` snapshot. One payout per campaign (unique constraint). `stripeTransferId` is null until released.
+- **Apikey** - BetterAuth API key plugin model for Bearer token authentication on the REST API
+
+### Enums
+
+```prisma
+enum OrganizationType {
+  brand
+  creator
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+enum CampaignStatus {
+  draft
+  active
+  completed
+}
+```
+
+### Composite Types
+
+```prisma
+type Address {
+  line1      String
+  line2      String?
+  city       String
+  state      String?
+  postalCode String
+  country    String
+}
+```
 
 ## Scripts
 

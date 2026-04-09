@@ -56,7 +56,7 @@ Located in `features/brands/components/dashboard/`:
 |-------|------|---------|
 | `getUpcomingDeliverablesByCreatorId(creatorId)` | `features/campaigns/db.ts` | Deliverables due within 30 days |
 | `getCreatorDashboardStats(creatorId)` | `features/campaigns/db.ts` | Aggregate counts |
-| `getCreatorPayoutSummary(creatorId)` | `features/invoices/db.ts` | Payout totals from enriched Stripe data |
+| `getCreatorPayoutSummary(creatorId)` | `features/payouts/db.ts` | Payout totals from enriched Stripe data |
 | `getCampaignsByOrganization(creatorId)` | `features/campaigns/db.ts` | Assigned campaigns |
 
 ### Components

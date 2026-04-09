@@ -2,6 +2,13 @@
 
 > Source PRD: `docs/prd/month-3-stripe-billing.md`
 
+> **Implementation notes (April 2026):**
+> - Invoice auto-generation via `maybeCreateCampaignInvoice()` with 4 preconditions
+> - No webhooks — status fetched live from Stripe API
+> - Invoices always in EUR, with `autoFinalize` option
+> - Admin invoice management (edit/void/resend) not yet implemented
+> - Finance split into `/admin/invoices` and `/admin/payouts` (not `/admin/finance/`)
+
 ## Architectural decisions
 
 Durable decisions that apply across all phases:

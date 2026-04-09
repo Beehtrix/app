@@ -29,7 +29,7 @@
 
 ### Auth
 
-- **BetterAuth** — email/password for admin, OTP for invite-based signups
+- **BetterAuth** — email/password for admin/brand login, magic link for invite-based creator signups
 - **Middleware + per-action checks** — Next.js middleware for route-level RBAC, next-safe-action middleware for action-level auth
 - **Roles**: `admin`, `user` (with organization type discriminating brand vs creator)
 
@@ -77,48 +77,70 @@
 app/
 ├── (auth)/                          # Auth routes (no portal layout)
 │   ├── login/page.tsx
-│   └── onboarding/
-│       ├── layout.tsx               # Progress bar
-│       ├── password/page.tsx
-│       ├── profile/page.tsx
-│       ├── channels/page.tsx        # Creator-only step
-│       └── stripe/page.tsx          # Creator-only step
+│   ├── brand-signup/page.tsx        # Hidden brand registration URL
+│   ├── forgot-password/page.tsx
+│   ├── reset-password/page.tsx
+│   ├── set-password/page.tsx
+│   └── magic-link-callback/         # Magic link verification landing
 │
 ├── admin/                           # Admin portal (prefix-based)
 │   ├── layout.tsx                   # Admin sidebar + top bar
 │   ├── page.tsx                     # Admin root (no /admin/dashboard)
+│   ├── loading.tsx
 │   ├── campaigns/
 │   │   ├── page.tsx                 # Campaign list + data table
-│   │   ├── new/page.tsx             # Create campaign
+│   │   ├── loading.tsx
 │   │   └── [id]/
-│   │       ├── page.tsx             # Campaign detail
-│   │       └── edit/page.tsx        # Edit campaign
+│   │       ├── page.tsx             # Campaign detail (overview, deliverables, edit tabs)
+│   │       └── loading.tsx
 │   ├── brands/
 │   │   ├── page.tsx                 # Brand list
-│   │   └── [id]/page.tsx            # Brand detail
+│   │   ├── loading.tsx
+│   │   └── [id]/
+│   │       ├── page.tsx             # Brand detail
+│   │       └── loading.tsx
 │   ├── creators/
 │   │   ├── page.tsx                 # Creator list
-│   │   └── [id]/page.tsx            # Creator detail
-│   ├── finance/
-│   │   ├── page.tsx                 # Finance overview
-│   │   ├── payouts/page.tsx         # Global payouts table
-│   │   └── invoices/page.tsx        # Global invoices table
+│   │   ├── loading.tsx
+│   │   └── [id]/
+│   │       ├── page.tsx             # Creator detail
+│   │       └── loading.tsx
+│   ├── users/
+│   │   ├── page.tsx                 # User list
+│   │   └── [id]/page.tsx            # User detail
+│   ├── invoices/
+│   │   ├── page.tsx                 # Global invoices table
+│   │   ├── loading.tsx
+│   │   └── [id]/
+│   │       ├── page.tsx             # Invoice detail + release payout
+│   │       └── loading.tsx
+│   ├── payouts/
+│   │   ├── page.tsx                 # Global payouts table + bulk release
+│   │   └── loading.tsx
 │   └── settings/page.tsx
 │
 ├── dashboard/                       # Shared dashboard (parallel routes for brand + creator)
 │   ├── layout.tsx                   # Auth check, org-type detection, sidebar
-│   ├── default.tsx                  # Fallback
 │   ├── @brand/                      # Brand portal slot
+│   │   ├── layout.tsx
 │   │   ├── page.tsx                 # Brand dashboard (stats, campaigns, invoices)
+│   │   ├── loading.tsx
+│   │   ├── default.tsx
 │   │   └── invoices/page.tsx        # Brand invoices
 │   └── @creator/                    # Creator portal slot
+│       ├── layout.tsx
 │       ├── page.tsx                 # Creator dashboard (stats, campaigns, payouts)
+│       ├── loading.tsx
+│       ├── default.tsx
 │       └── payouts/page.tsx         # Creator payouts
 │
 ├── api/
-│   └── [...route]/route.ts          # Hono catch-all (composes feature routes)
+│   ├── auth/[...all]/route.ts       # BetterAuth catch-all
+│   └── [[...route]]/route.ts        # Hono catch-all (composes feature routes)
 │
 ├── layout.tsx                       # Root layout
+├── page.tsx                         # Landing redirect
+├── global-error.tsx
 └── not-found.tsx
 
 src/
@@ -126,123 +148,127 @@ src/
 │   ├── app.ts                       # OpenAPIHono app setup
 │   ├── routers.ts                   # Composes feature routes
 │   ├── middleware/                   # API middleware (auth, scope)
+│   │   ├── auth.ts
+│   │   └── scope.ts
 │   ├── routes/                      # Feature-specific route handlers
-│   └── utils/                       # Response validation helpers
+│   │   ├── campaigns.ts
+│   │   ├── deliverables.ts
+│   │   ├── channels.ts
+│   │   ├── organizations.ts
+│   │   └── users.ts
+│   └── utils/
+│       └── validate-response.ts
 │
 ├── features/                        # Feature-based domain modules
 │   ├── auth/
 │   │   ├── db.ts                    # User/session queries
-│   │   ├── actions/                 # Login, OTP, password, admin user mgmt
-│   │   ├── schemas/
-│   │   └── components/
+│   │   ├── actions/                 # Login, password, admin user mgmt
+│   │   ├── schemas/                 # Auth + user response schemas
+│   │   └── components/              # Login form, admin user views
 │   ├── brands/
-│   │   ├── db.ts
-│   │   ├── actions/                 # Brand signup, billing, onboarding
+│   │   ├── actions/                 # Brand signup
 │   │   ├── schemas/
-│   │   └── components/
+│   │   └── components/              # Signup form, admin views, dashboard cards
 │   ├── campaigns/
-│   │   ├── db.ts                    # Campaign + deliverable queries
-│   │   ├── status.ts                # Status transition logic
+│   │   ├── db.ts                    # Campaign + deliverable queries + dashboard stats
+│   │   ├── status.ts                # Status transition logic (client-safe)
 │   │   ├── actions/                 # Brand campaign, creator deliverable, admin actions
 │   │   ├── schemas/                 # Input + API response schemas (campaign + deliverable)
-│   │   └── components/
+│   │   └── components/              # Admin campaign views, detail tabs
 │   ├── channels/
 │   │   ├── db.ts
 │   │   ├── actions/                 # Creator + admin channel actions
 │   │   ├── schemas/                 # Input + API response schemas
-│   │   └── components/
+│   │   └── (no components yet)
 │   ├── creators/
-│   │   ├── db.ts
-│   │   ├── stripe.ts               # Stripe Connect account helpers
-│   │   ├── actions/                 # Onboarding steps, payout setup
-│   │   ├── schemas/
-│   │   └── components/
+│   │   ├── stripe.ts                # Stripe Connect account helpers
+│   │   └── components/              # Admin views, dashboard cards
 │   ├── developer/
-│   │   ├── db.ts
-│   │   ├── actions/                 # API key management
-│   │   └── components/
+│   │   ├── db.ts                    # API key queries
+│   │   ├── actions/                 # API key toggle, delete
+│   │   └── components/              # API keys table
 │   ├── organizations/
 │   │   ├── db.ts
-│   │   ├── actions/                 # Profile update, admin CRUD, members
+│   │   ├── actions/                 # Profile update, admin CRUD, members, billing
 │   │   ├── schemas/                 # Input + API response schemas
-│   │   └── components/
+│   │   └── components/              # Admin org views, Stripe billing/account cards
 │   ├── invoices/
-│   │   ├── db.ts
-│   │   ├── stripe.ts               # Stripe invoice/transfer helpers
-│   │   ├── campaign-invoice.ts      # Auto-invoice on campaign creation
-│   │   ├── actions/                 # Admin invoice + payout actions
+│   │   ├── db.ts                    # Invoice DB queries + Stripe enrichment
+│   │   ├── stripe.ts                # Stripe Invoice helpers
+│   │   ├── campaign-invoice.ts      # Auto-invoice + payout orchestration on campaign creation
+│   │   ├── actions/                 # Admin invoice creation
 │   │   ├── schemas/
-│   │   └── components/
+│   │   └── components/              # Admin + dashboard invoice tables
 │   ├── payouts/
+│   │   ├── db.ts                    # Payout DB queries + Stripe enrichment
+│   │   ├── stripe.ts                # Stripe Transfer helpers
+│   │   ├── actions/                 # Release, bulk release, CSV export
+│   │   ├── schemas/
 │   │   └── components/              # Admin + dashboard payout tables
-│   ├── comments/                    # (future — Month 4)
-│   ├── notifications/               # (future — Month 4)
-│   └── webhooks/                    # (future — Stripe webhook handler)
+│   ├── onboarding/
+│   │   └── components/              # (empty — planned)
+│   ├── comments/                    # (planned — Month 4)
+│   ├── notifications/               # (planned — Month 4)
+│   └── webhooks/                    # (planned — Stripe webhook handler)
 │
 ├── components/                      # Shared UI components
 │   ├── ui/                          # shadcn/ui primitives
-│   │   ├── button.tsx
-│   │   ├── input.tsx
-│   │   ├── dialog.tsx
-│   │   ├── dropdown-menu.tsx
-│   │   ├── table.tsx
-│   │   └── ...
-│   ├── data-table.tsx               # Reusable TanStack Table wrapper
-│   ├── sidebar.tsx
-│   ├── top-bar.tsx
-│   ├── notification-bell.tsx
-│   ├── status-badge.tsx
-│   └── progress-steps.tsx           # Onboarding wizard progress bar
+│   ├── shared/
+│   │   ├── confirm-dialog.tsx
+│   │   ├── empty-state.tsx
+│   │   ├── stat-card.tsx
+│   │   ├── status-badge.tsx
+│   │   ├── export-csv-button.tsx
+│   │   ├── panel-dialog.tsx
+│   │   ├── page-transition.tsx
+│   │   ├── brand/                   # Logo assets
+│   │   ├── icons/                   # Social platform SVGs
+│   │   ├── providers/               # Theme provider
+│   │   ├── navigation/              # Sidebar, breadcrumbs, nav-user, mode toggle
+│   │   ├── admin/                   # Admin navigation, shared components, dashboard
+│   │   └── entity-modal/            # Reusable entity creation modal
 │
 ├── lib/                             # Shared utilities & singletons
 │   ├── auth.ts                      # BetterAuth config + helpers
+│   ├── auth-client.ts               # BetterAuth React client
+│   ├── auth-helpers.ts              # Route guards (requireAuth, requireBrand, etc.)
 │   ├── prisma.ts                    # Prisma client singleton
 │   ├── stripe.ts                    # Stripe client singleton
-│   ├── gcs.ts                       # GCS client + signed URL helpers
+│   ├── safe-action.ts               # next-safe-action client with auth middleware chains
+│   ├── email.ts                     # Email sending (Scaleway prod, logger dev)
 │   ├── logger.ts                    # Pino structured logger
-│   ├── rate-limit.ts                # Rate limiter
-│   └── safe-action.ts              # next-safe-action client with auth middleware
+│   ├── utils.ts                     # General utilities
+│   ├── format.ts                    # Formatting helpers
+│   ├── csv.ts                       # CSV generation
+│   ├── id.ts                        # ID utilities
+│   ├── data-table.ts                # TanStack Table helpers
+│   ├── parsers.ts                   # Parse utilities
+│   └── compose-refs.ts              # React ref composition
 │
 ├── emails/                          # React Email templates
-│   ├── invite-otp.tsx
-│   ├── payout-initiated.tsx
-│   ├── payout-completed.tsx
-│   ├── payout-failed.tsx
-│   ├── deadline-reminder.tsx
-│   ├── revision-requested.tsx
-│   ├── draft-submitted.tsx
-│   ├── deliverable-approved.tsx
-│   ├── deliverable-published.tsx
-│   └── new-comment.tsx
+│   ├── invitation-email.tsx         # Magic link invitation for creators
+│   ├── reset-password-email.tsx     # Password reset link
+│   ├── components/
+│   │   └── email-layout.tsx         # Shared email layout
+│   └── static/
+│       └── logo.png                 # Email logo asset
 │
-└── middleware.ts                     # Route-level RBAC
-
 generated/                           # Prisma client output
 ├── prisma/
 │   └── ...
 
 prisma/
 ├── schema.prisma                    # Prisma schema
-└── ...
 
 prisma.config.ts                     # Prisma TypeScript config
 
 docs/
 ├── prd/                             # Product requirement documents
 ├── plans/                           # Implementation plans
-└── features/                        # Feature documentation
-
-e2e/                                 # Playwright tests
-├── auth.spec.ts
-├── campaigns.spec.ts
-├── deliverables.spec.ts
-├── payouts.spec.ts
-├── invoices.spec.ts
-├── comments.spec.ts
-└── notifications.spec.ts
+├── features/                        # Feature documentation
+└── tech-stack/                      # Tech stack documentation
 
 Dockerfile
-playwright.config.ts
 biome.json
 tailwind.config.ts
 tsconfig.json
@@ -264,7 +290,7 @@ src/features/{feature}/actions/{action-name}.ts
 → calls db functions from src/features/{feature}/db.ts
 ```
 
-### API route pattern
+### API route pattern (Hono)
 
 Feature-aligned Hono routes composed in catch-all:
 
@@ -280,5 +306,4 @@ app/api/[[...route]]/route.ts → Next.js catch-all handler
 Page (RSC) → src/features/{feature}/db.ts → Prisma → MongoDB
 Mutation → next-safe-action → src/features/{feature}/actions/ → db.ts → Prisma
 API → Hono → zod-openapi validation → db.ts → Prisma
-Webhook → Hono → src/features/webhooks/stripe.ts → db.ts
 ```

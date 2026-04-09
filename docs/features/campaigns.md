@@ -4,10 +4,10 @@ Campaign lifecycle management with formal status transitions and automatic invoi
 
 ## Status Lifecycle
 
-Campaigns follow a strict state machine: `draft → confirmed → active → completed`. Transitions are enforced in application code — skipping steps or going backwards is not allowed.
+Campaigns follow a strict state machine: `draft → active → completed`. Transitions are enforced in application code — skipping steps or going backwards is not allowed.
 
 ```
-draft → confirmed → active → completed
+draft → active → completed
 ```
 
 ### Status Module
@@ -52,7 +52,6 @@ The `autoFinalize` option (exposed as a checkbox in the create form) controls wh
 ```prisma
 enum CampaignStatus {
   draft
-  confirmed
   active
   completed
 }
@@ -68,8 +67,8 @@ model Campaign {
 | File | Purpose |
 |------|---------|
 | [`features/campaigns/status.ts`](../../src/features/campaigns/status.ts) | Status state machine (client-safe) |
-| [`features/campaigns/schema.ts`](../../src/features/campaigns/schema.ts) | Zod schemas for campaigns and deliverables |
-| [`features/campaigns/actions.ts`](../../src/features/campaigns/actions.ts) | Server actions including `adminTransitionCampaignStatusAction` |
+| [`features/campaigns/schemas/`](../../src/features/campaigns/schemas/) | Zod schemas for campaigns and deliverables |
+| [`features/campaigns/actions/`](../../src/features/campaigns/actions/) | Server actions including `adminTransitionCampaignStatusAction` |
 | [`features/campaigns/db.ts`](../../src/features/campaigns/db.ts) | DB queries including dashboard stat aggregations |
 | [`features/invoices/campaign-invoice.ts`](../../src/features/invoices/campaign-invoice.ts) | Auto-invoice orchestration |
 

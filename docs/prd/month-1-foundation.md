@@ -1,5 +1,13 @@
 # PRD: Month 1 — Foundation & Core Data Models
 
+> **Implementation notes (April 2026):**
+> - Server actions live in `src/features/*/actions/` (not `src/actions/`)
+> - Action client is at `src/lib/safe-action.ts` with 6 client variations
+> - No e2e tests directory exists yet
+> - Deployment is Docker → Google Cloud Run (not VPS/Coolify)
+> - Brand signup is via a hidden URL (`/brand-signup`), not invite-only
+> - Folder structure differs from original spec — see `docs/tech-stack.md` for current layout
+
 ## Problem Statement
 
 Eggflame's founder currently manages all creator marketing campaigns manually — using email, spreadsheets, and manual processes to coordinate between technical brands and content creators. This manual work is time-consuming and unsustainable as the business grows. There is no centralized system to manage campaigns, track deliverables, manage users/organizations, or provide visibility to brands and creators.
@@ -10,7 +18,7 @@ The platform needs a stable technical foundation: authentication, core data mode
 
 Build the Eggflame platform foundation as a Next.js application with:
 
-1. **Authentication system** (BetterAuth) supporting email/password login, OTP-based invites, and role-based access (admin vs user roles)
+1. **Authentication system** (BetterAuth) supporting email/password login, magic link-based invites, and role-based access (admin vs user roles)
 2. **Core data models** (Campaign, Deliverable, Organization, Channel, User) in MongoDB via Prisma
 3. **Admin panel** with full CRUD operations on all entities, using advanced data tables
 4. **Onboarding wizards** for brands (company info + billing details) and creators (profile + channels + Stripe Connect placeholder)
@@ -24,7 +32,7 @@ Build the Eggflame platform foundation as a Next.js application with:
 
 1. As an admin, I want to log in with email and password, so that I can access the admin panel securely
 2. As an admin, I want to create an organization (brand or creator type), so that I can set up a new client in the system
-3. As an admin, I want to invite a user to an organization via OTP email (with an optional auto-invite checkbox), so that they can onboard themselves
+3. As an admin, I want to invite a user to an organization via magic link email (with an optional auto-invite checkbox), so that they can onboard themselves
 4. As an admin, I want to view all campaigns in a sortable, filterable data table, so that I can quickly find and manage campaigns
 5. As an admin, I want to create a campaign with a name, brand association, period, budget, and brief, so that I can set up new marketing engagements
 6. As an admin, I want to optionally assign creators to a campaign at creation time, so that I can start building the campaign team
@@ -35,8 +43,8 @@ Build the Eggflame platform foundation as a Next.js application with:
 11. As an admin, I want to view all organizations in a data table with filtering by type (brand/creator), so that I can manage brands and creators separately
 12. As an admin, I want to view all users with their organization associations, so that I can manage access
 13. As an admin, I want advanced data table features (column filtering, multi-select bulk actions, column visibility toggles, export), so that I can work efficiently with large datasets
-14. As a brand user, I want to receive an OTP invite email and complete onboarding (set password, enter company info, provide billing details), so that I can access the platform
-15. As a creator user, I want to receive an OTP invite email and complete onboarding (set password, enter profile info, add my channels with URLs and metadata, see Stripe Connect placeholder), so that I'm ready for campaigns
+14. As a brand user, I want to receive an magic link invite email and complete onboarding (set password, enter company info, provide billing details), so that I can access the platform
+15. As a creator user, I want to receive an magic link invite email and complete onboarding (set password, enter profile info, add my channels with URLs and metadata, see Stripe Connect placeholder), so that I'm ready for campaigns
 16. As a brand user, I want to reset my password via email, so that I can regain access if I forget it
 17. As a creator user, I want to add channels (LinkedIn, Substack, YouTube, etc.) with URLs and metadata (follower count, content type), so that brands can understand my reach
 18. As an API consumer, I want to authenticate with an API key, so that I can access campaign data programmatically
@@ -63,7 +71,7 @@ Build the Eggflame platform foundation as a Next.js application with:
 - **REST API**: Hono mounted at `/api/*` via Next.js catch-all route handler. Uses zod-openapi for request/response validation and automatic OpenAPI spec generation
 - **API Authentication**: Static API keys per integration
 - **Database**: MongoDB via Prisma (TypeScript config at `prisma.config.ts`, using `db:push` not migrations)
-- **Auth**: BetterAuth with email/password for direct signups, OTP for invite-based signups. Password is set during onboarding after OTP verification.
+- **Auth**: BetterAuth with email/password for direct signups, magic link for invite-based signups. Password is set during onboarding after magic link verification.
 - **Email**: Scaleway SDK in production, logger mock in development. Templates in `src/emails/`
 - **Deployment**: Docker → Google Cloud Run
 
@@ -78,8 +86,8 @@ Build the Eggflame platform foundation as a Next.js application with:
 
 1. Admin creates an Organization (brand or creator type) with basic info
 2. Admin invites a user to join the organization — optional auto-send checkbox (default: unchecked)
-3. System sends OTP email to the invited user
-4. User verifies OTP, is directed to the onboarding wizard
+3. System sends magic link email to the invited user
+4. User verifies magic link, is directed to the onboarding wizard
 5. Onboarding wizard: set password → role-specific steps (brand: company info + billing; creator: profile + channels + Stripe placeholder)
 6. User lands on their minimal dashboard (Month 1 = onboarding complete state, no portal dashboard yet)
 
@@ -104,7 +112,7 @@ Tests should verify external behavior — what the user sees and can do — not 
 - Don't test internal state or implementation
 
 ### Modules to test:
-1. **Auth + invite flow**: Login, OTP invite receipt and verification, password setup, role-based redirect (admin → admin panel, user → onboarding/dashboard)
+1. **Auth + invite flow**: Login, magic link invite receipt and verification, password setup, role-based redirect (admin → admin panel, user → onboarding/dashboard)
 2. **REST API endpoints**: CRUD operations via HTTP requests, pagination, filtering, API key authentication, error responses for invalid keys
 3. **Campaign + deliverable logic**: Campaign creation, status transitions (Draft → Active → Completed), deliverable creation within campaigns, status assignments
 4. **Admin CRUD operations**: Creating/editing/deleting campaigns, organizations, users, deliverables, channels via the admin panel UI

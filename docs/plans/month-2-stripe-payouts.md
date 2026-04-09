@@ -2,6 +2,13 @@
 
 > Source PRD: `docs/prd/month-2-stripe-payouts.md`
 
+> **Implementation notes (April 2026):**
+> - Payout model uses `platformFeeRate` (per-campaign fee %) instead of storing amount directly
+> - No webhook endpoint — status fetched live from Stripe
+> - One payout per campaign (unique `campaignId`), not per-creator-per-campaign
+> - Stripe account auto-created on organization creation via auth hooks
+> - Creator/brand portals use Next.js parallel routes at `/dashboard/@creator` and `/dashboard/@brand`
+
 ## Architectural decisions
 
 Durable decisions that apply across all phases:
