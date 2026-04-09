@@ -2,8 +2,8 @@
 
 import { ChevronsUpDown, LogOut, ShieldUser } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getInitials } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +34,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
 
 export function NavUser() {
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending, refetch } = authClient.useSession();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    refetch();
+  }, [pathname, refetch]);
 
   const user = data?.user;
 
@@ -67,8 +73,7 @@ export function NavUser() {
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage src={user.image || ""} alt={user.name} />
                 <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
-                  {user.name.split(" ")[0][0].toUpperCase() +
-                    (user.name.split(" ")[1]?.[0]?.toUpperCase() ?? "")}
+                  {getInitials(user.name)}
                 </AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -89,8 +94,7 @@ export function NavUser() {
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage src={user.image || ""} alt={user.name} />
                   <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
-                    {user.name.split(" ")[0][0].toUpperCase() +
-                      (user.name.split(" ")[1]?.[0]?.toUpperCase() ?? "")}
+                    {getInitials(user.name)}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
