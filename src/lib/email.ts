@@ -8,6 +8,7 @@ interface SendEmailOptions {
   to: string;
   subject: string;
   html: string;
+  replyTo?: string;
 }
 
 interface EmailProvider {
@@ -16,10 +17,11 @@ interface EmailProvider {
 
 // Logger provider for development
 const LoggerProvider: EmailProvider = {
-  async send({ to, subject, html }) {
+  async send({ to, subject, html, replyTo }) {
     logger.info("----------------------------------------");
     logger.info(`📧 Sending Email to: ${to}`);
     logger.info(`Subject: ${subject}`);
+    if (replyTo) logger.info(`Reply-To: ${replyTo}`);
     logger.info("Body follows:");
     logger.info(html);
     logger.info("----------------------------------------");
@@ -46,19 +48,22 @@ const getClient = () => {
 };
 
 const ScalewayProvider: EmailProvider = {
-  async send({ to, subject, html }) {
+  async send({ to, subject, html, replyTo }) {
     try {
       const client = getClient();
 
       await client.createEmail({
         from: {
-          email: "info@eggflame.com",
+          email: "noreply@eggflame.com",
           name: "Eggflame",
         },
         to: [{ email: to }],
         subject: subject,
         text: html,
         html: html,
+        ...(replyTo && {
+          additionalHeaders: [{ key: "Reply-To", value: replyTo }],
+        }),
       });
     } catch (error: unknown) {
       logger.error(`Failed to send email: ${error}`);
@@ -70,8 +75,7 @@ const ScalewayProvider: EmailProvider = {
 export const email = {
   send: async (options: SendEmailOptions) => {
     // In the future, we can switch providers based on env vars
-    const provider =
-      process.env.NODE_ENV === "production" ? ScalewayProvider : LoggerProvider;
+    const provider = ScalewayProvider;
     await provider.send(options);
   },
 

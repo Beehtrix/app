@@ -41,6 +41,7 @@ const authSetup = () =>
           to: user.email,
           subject: "Reset your password",
           html,
+          replyTo: "support@eggflame.com",
         });
       },
     },
@@ -150,6 +151,7 @@ const authSetup = () =>
             to,
             subject: "You have been invited to Eggflame",
             html,
+            replyTo: "support@eggflame.com",
           });
         },
         disableSignUp: true,
