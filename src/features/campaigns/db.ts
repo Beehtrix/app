@@ -1,7 +1,9 @@
 import type {
   CampaignSchemaOptions,
   CreateCampaignInput,
+  CreateLineItemInput,
   UpdateCampaignInput,
+  UpdateLineItemInput,
 } from "@/features/campaigns/schemas";
 import { db } from "@/lib/prisma";
 
@@ -117,15 +119,27 @@ export const createCampaign = async (
   brandId: string,
   data: CreateCampaignInput,
 ) => {
+  const { lineItems, ...campaignData } = data;
+
   return await db.campaign.create({
     data: {
-      name: data.name,
-      brief: data.brief,
-      referenceId: data.referenceId,
-      status: data.status ?? "draft",
+      name: campaignData.name,
+      brief: campaignData.brief,
+      referenceId: campaignData.referenceId,
+      status: campaignData.status ?? "draft",
       brandId,
+      ...(lineItems &&
+        lineItems.length > 0 && {
+          lineItems: {
+            create: lineItems.map((item) => ({
+              description: item.description,
+              amount: Math.round(item.amount * 100),
+              creatorId: item.creatorId ?? null,
+            })),
+          },
+        }),
     },
-    include: { brand: true },
+    include: { brand: true, lineItems: true },
   });
 };
 
@@ -166,6 +180,55 @@ export const deleteCampaignsByOrganizationId = async (
   return await db.campaign.deleteMany({
     where: { brandId: organizationId },
   });
+};
+
+// ── Line item queries ──────────────────────────────────────
+
+export const getLineItemsByCampaignId = async (campaignId: string) => {
+  return await db.campaignLineItem.findMany({
+    where: { campaignId },
+    include: { creator: { select: { id: true, name: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+};
+
+export const getLineItemById = async (id: string) => {
+  return await db.campaignLineItem.findUnique({ where: { id } });
+};
+
+export const createLineItem = async (
+  campaignId: string,
+  data: CreateLineItemInput,
+) => {
+  return await db.campaignLineItem.create({
+    data: {
+      campaignId,
+      description: data.description,
+      amount: Math.round(data.amount * 100),
+      creatorId: data.creatorId ?? null,
+    },
+    include: { creator: { select: { id: true, name: true } } },
+  });
+};
+
+export const updateLineItem = async (id: string, data: UpdateLineItemInput) => {
+  return await db.campaignLineItem.update({
+    where: { id },
+    data: {
+      ...(data.description !== undefined && { description: data.description }),
+      ...(data.amount !== undefined && {
+        amount: Math.round(data.amount * 100),
+      }),
+      ...(data.creatorId !== undefined && {
+        creatorId: data.creatorId ?? null,
+      }),
+    },
+    include: { creator: { select: { id: true, name: true } } },
+  });
+};
+
+export const deleteLineItem = async (id: string) => {
+  return await db.campaignLineItem.delete({ where: { id } });
 };
 
 // ── Creator dashboard queries ───────────────────────────────
