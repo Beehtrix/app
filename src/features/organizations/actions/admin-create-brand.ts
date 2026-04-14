@@ -16,7 +16,15 @@ export const adminCreateBrandAction = adminActionClient
   .inputSchema(createBrandSchema)
   .action(
     async ({
-      parsedInput: { name, slug, ownerEmail, ownerName, billingAddress, taxId },
+      parsedInput: {
+        name,
+        slug,
+        ownerEmail,
+        ownerName,
+        billingAddress,
+        taxId,
+        paymentTerms,
+      },
     }) => {
       const existingOrganization = await getOrganizationBySlug(slug);
 
@@ -51,9 +59,10 @@ export const adminCreateBrandAction = adminActionClient
         throw new ActionError("Failed to create organization");
       }
 
-      // Save optional billing info
-      if (billingAddress) {
-        await updateOrganization(organization.id, {
+      // Save payment terms and optional billing info
+      await updateOrganization(organization.id, {
+        paymentTerms,
+        ...(billingAddress && {
           billingAddress: {
             line1: billingAddress.line1,
             line2: billingAddress.line2 ?? null,
@@ -63,9 +72,11 @@ export const adminCreateBrandAction = adminActionClient
             country: billingAddress.country,
           },
           taxId: taxId || null,
-        });
+        }),
+      });
 
-        // Sync billing to Stripe customer
+      // Sync billing to Stripe customer
+      if (billingAddress) {
         const org = await getOrganizationById(organization.id);
         if (org?.stripeCustomerId) {
           try {

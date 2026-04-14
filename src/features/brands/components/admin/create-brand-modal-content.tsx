@@ -45,6 +45,7 @@ export const CreateBrandModalContent = forwardRef(
         slug: "",
         ownerEmail: "",
         ownerName: "",
+        paymentTerms: 30,
       },
     });
 
@@ -148,6 +149,30 @@ export const CreateBrandModalContent = forwardRef(
                 {...field}
                 placeholder="brand-slug"
                 className="h-8 text-sm font-mono"
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+
+        <Controller
+          name="paymentTerms"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid} className="gap-1.5">
+              <FieldLabel className="text-xs text-muted-foreground">
+                Payment Terms (days)
+              </FieldLabel>
+              <Input
+                type="number"
+                value={field.value ?? ""}
+                onChange={(e) =>
+                  field.onChange(
+                    e.target.value ? Number(e.target.value) : undefined,
+                  )
+                }
+                placeholder="e.g. 30"
+                className="h-8 text-sm"
               />
               <FieldError errors={[fieldState.error]} />
             </Field>

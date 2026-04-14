@@ -14,12 +14,17 @@ const adminBillingInfoSchema = z.object({
   organizationId: z.string(),
   billingAddress: addressSchema,
   taxId: z.string().min(1, "Tax ID is required"),
+  paymentTerms: z
+    .number()
+    .int()
+    .min(1, "Must be at least 1 day")
+    .max(365, "Must be at most 365 days"),
 });
 
 export const adminSaveBillingInfoAction = adminActionClient
   .inputSchema(adminBillingInfoSchema)
   .action(async ({ parsedInput }) => {
-    const { organizationId, billingAddress, taxId } = parsedInput;
+    const { organizationId, billingAddress, taxId, paymentTerms } = parsedInput;
 
     const organization = await getOrganizationById(organizationId);
     if (!organization) {
@@ -37,6 +42,7 @@ export const adminSaveBillingInfoAction = adminActionClient
           country: billingAddress.country,
         },
         taxId: taxId || null,
+        paymentTerms,
       });
 
       if (organization.stripeCustomerId) {
