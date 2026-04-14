@@ -56,10 +56,6 @@ const authSetup = () =>
                 required: true,
                 defaultValue: "creator",
               },
-              onboardingComplete: {
-                type: "boolean",
-                required: false,
-              },
               // For brands
               stripeCustomerId: {
                 type: "string",
@@ -81,6 +77,11 @@ const authSetup = () =>
               approvalStatus: {
                 type: ["pending", "approved", "rejected"],
                 required: false,
+              },
+              stripeVerified: {
+                type: "boolean",
+                required: false,
+                defaultValue: false,
               },
             },
           },
