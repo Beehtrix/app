@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { TrendingDown, TrendingUp } from "lucide-react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface StatCardProps {
@@ -7,6 +8,7 @@ interface StatCardProps {
   value: number | string;
   icon: LucideIcon;
   description?: string;
+  href?: string;
   trend?: {
     value: number;
     label: string;
@@ -18,9 +20,10 @@ export function StatCard({
   value,
   icon: Icon,
   description,
+  href,
   trend,
 }: StatCardProps) {
-  return (
+  const content = (
     <Card className="relative overflow-hidden transition-colors duration-150 hover:bg-card/80">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -56,4 +59,10 @@ export function StatCard({
       </CardContent>
     </Card>
   );
+
+  if (href) {
+    return <Link href={href}>{content}</Link>;
+  }
+
+  return content;
 }

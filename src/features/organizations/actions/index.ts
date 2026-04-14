@@ -1,3 +1,4 @@
+export { adminBulkDeleteOrganizationsAction } from "./admin-bulk-delete-organizations";
 export { adminCancelInvitationAction } from "./admin-cancel-invitation";
 export { adminCreateBrandAction } from "./admin-create-brand";
 export { adminCreateCreatorAction } from "./admin-create-creator";
