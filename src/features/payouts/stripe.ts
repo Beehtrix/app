@@ -5,19 +5,24 @@ export async function createStripeTransfer({
   amountCents,
   stripeAccountId,
   campaignId,
+  idempotencyKey,
 }: {
   amountCents: number;
   stripeAccountId: string;
   campaignId: string;
+  idempotencyKey: string;
 }) {
-  return await stripe.transfers.create({
-    amount: amountCents,
-    currency: "eur",
-    destination: stripeAccountId,
-    metadata: {
-      campaignId,
+  return await stripe.transfers.create(
+    {
+      amount: amountCents,
+      currency: "eur",
+      destination: stripeAccountId,
+      metadata: {
+        campaignId,
+      },
     },
-  });
+    { idempotencyKey },
+  );
 }
 
 export async function getStripeTransfer(stripeTransferId: string) {

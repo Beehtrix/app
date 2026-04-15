@@ -58,6 +58,19 @@ export async function handleInvoicePaid(stripeInvoice: Stripe.Invoice) {
       continue;
     }
 
+    // Re-check that this payout hasn't been released by a concurrent webhook
+    const freshPayout = await db.payout.findUnique({
+      where: { id: payout.id },
+      select: { stripeTransferId: true },
+    });
+    if (freshPayout?.stripeTransferId) {
+      logger.info(
+        { payoutId: payout.id },
+        "Skipping payout: already released by concurrent webhook",
+      );
+      continue;
+    }
+
     const creatorAmountCents = payout.lineItem?.amount ?? 0;
     if (creatorAmountCents <= 0) continue;
 
@@ -84,6 +97,7 @@ export async function handleInvoicePaid(stripeInvoice: Stripe.Invoice) {
       amountCents: creatorAmountCents,
       stripeAccountId: creator.stripeAccountId,
       campaignId: invoice.campaignId,
+      idempotencyKey: `payout-${payout.id}`,
     });
 
     await updatePayoutTransfer(payout.id, transfer.id);

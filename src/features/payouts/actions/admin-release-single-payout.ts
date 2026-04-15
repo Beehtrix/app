@@ -54,6 +54,7 @@ export const adminReleaseSinglePayoutAction = adminActionClient
       amountCents,
       stripeAccountId: creator.stripeAccountId,
       campaignId: payout.campaignId,
+      idempotencyKey: `payout-${payout.id}`,
     });
 
     await updatePayoutTransfer(payout.id, transfer.id);
