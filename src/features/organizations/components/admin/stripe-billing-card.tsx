@@ -129,7 +129,7 @@ export function StripeBillingCard({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6 items-start">
       <form onSubmit={form.handleSubmit(onSubmit)}>
         <Card>
           <CardHeader>
@@ -138,175 +138,174 @@ export function StripeBillingCard({
               Billing address and tax ID synced to Stripe.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <FieldSet>
-              <FieldGroup>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Controller
-                    control={form.control}
-                    name="line1"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>Address Line 1</FieldLabel>
-                        <Input {...field} placeholder="Street address" />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name="line2"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>Address Line 2</FieldLabel>
-                        <Input {...field} placeholder="Apt, suite, etc." />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name="city"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>City</FieldLabel>
-                        <Input {...field} placeholder="City" />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name="state"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>State / Province</FieldLabel>
-                        <Input {...field} placeholder="State" />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name="postalCode"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>Postal Code</FieldLabel>
-                        <Input {...field} placeholder="Postal code" />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name="country"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>Country</FieldLabel>
-                        <Input
-                          {...field}
-                          placeholder="Country code (e.g. US)"
-                        />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Controller
-                    control={form.control}
-                    name="taxId"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>Tax ID</FieldLabel>
-                        <Input
-                          {...field}
-                          placeholder="Tax identification number"
-                        />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name="paymentTerms"
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel>Payment Terms (days)</FieldLabel>
-                        <Input
-                          type="number"
-                          value={field.value}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value ? Number(e.target.value) : 30,
-                            )
-                          }
-                          placeholder="30"
-                        />
-                        <FieldError errors={[fieldState.error]} />
-                      </Field>
-                    )}
-                  />
-                </div>
+        <CardContent>
+          <FieldSet>
+            <FieldGroup>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Controller
                   control={form.control}
-                  name="autoFinalizeInvoices"
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between rounded-lg border p-4">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium">
-                            Auto-finalize invoices
-                          </span>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                            </TooltipTrigger>
-                            <TooltipContent side="right" className="max-w-64">
-                              When enabled, invoices are automatically finalized
-                              and sent to the brand upon campaign activation.
-                              When disabled, invoices are created as drafts for
-                              admin review.
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          Automatically finalize and send invoices when
-                          campaigns are activated
-                        </p>
-                      </div>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </div>
+                  name="line1"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Address Line 1</FieldLabel>
+                      <Input {...field} placeholder="Street address" />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
                   )}
                 />
-              </FieldGroup>
-            </FieldSet>
-          </CardContent>
-          <CardFooter className="border-t px-6 py-4">
-            <Button
-              type="submit"
-              disabled={!isValid || isSubmitting || !isDirty}
-              size="sm"
-            >
-              {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Save Changes
-            </Button>
-          </CardFooter>
-        </Card>
-      </form>
+                <Controller
+                  control={form.control}
+                  name="line2"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Address Line 2</FieldLabel>
+                      <Input {...field} placeholder="Apt, suite, etc." />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="city"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>City</FieldLabel>
+                      <Input {...field} placeholder="City" />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="state"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>State / Province</FieldLabel>
+                      <Input {...field} placeholder="State" />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="postalCode"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Postal Code</FieldLabel>
+                      <Input {...field} placeholder="Postal code" />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="country"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Country</FieldLabel>
+                      <Input
+                        {...field}
+                        placeholder="Country code (e.g. US)"
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Controller
+                  control={form.control}
+                  name="taxId"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Tax ID</FieldLabel>
+                      <Input
+                        {...field}
+                        placeholder="Tax identification number"
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name="paymentTerms"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Payment Terms (days)</FieldLabel>
+                      <Input
+                        type="number"
+                        value={field.value}
+                        onChange={(e) =>
+                          field.onChange(
+                            e.target.value ? Number(e.target.value) : 30,
+                          )
+                        }
+                        placeholder="30"
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+              </div>
+              <Controller
+                control={form.control}
+                name="autoFinalizeInvoices"
+                render={({ field }) => (
+                  <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 p-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium">
+                          Auto-finalize invoices
+                        </span>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-64">
+                            When enabled, invoices are automatically finalized
+                            and sent to the brand upon campaign activation.
+                            When disabled, invoices are created as drafts for
+                            admin review.
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Automatically finalize and send invoices when
+                        campaigns are activated
+                      </p>
+                    </div>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </div>
+                )}
+              />
+            </FieldGroup>
+          </FieldSet>
+        </CardContent>
+        <CardFooter className="border-t px-6 py-4">
+          <Button
+            type="submit"
+            disabled={!isValid || isSubmitting || !isDirty}
+            size="sm"
+          >
+            {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Save Changes
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
 
-      <Card>
+      <Card className="lg:sticky lg:top-6">
         <CardHeader>
-          <CardTitle>Stripe Customer</CardTitle>
-          <CardDescription>Stripe connection status.</CardDescription>
+          <CardTitle className="text-sm">Stripe Customer</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="space-y-3 text-sm">
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">Status</dt>
+          <dl className="space-y-4 text-sm">
+            <div>
+              <dt className="text-muted-foreground mb-1">Status</dt>
               <dd>
                 {stripeCustomerId ? (
                   <Badge variant="success">Connected</Badge>
@@ -315,21 +314,21 @@ export function StripeBillingCard({
                 )}
               </dd>
             </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">Customer ID</dt>
+            <div>
+              <dt className="text-muted-foreground mb-1">Customer ID</dt>
               <dd>
                 {stripeCustomerId ? (
                   <a
                     href={`https://dashboard.stripe.com/customers/${stripeCustomerId}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium hover:underline"
+                    className="inline-flex items-center gap-1.5 font-mono text-xs text-primary hover:text-primary/80 transition-colors"
                   >
-                    {stripeCustomerId.slice(0, 18)}...
+                    {stripeCustomerId}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 ) : (
-                  <span className="text-muted-foreground">Not set</span>
+                  <span className="text-muted-foreground">--</span>
                 )}
               </dd>
             </div>

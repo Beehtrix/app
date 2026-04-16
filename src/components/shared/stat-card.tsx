@@ -27,19 +27,29 @@ export function StatCard({
   const content = (
     <Card
       className={cn(
-        "relative overflow-hidden transition-all duration-150",
-        href && "hover:bg-muted/50 hover:border-border/80 group/stat",
+        "relative overflow-hidden transition-all duration-200",
+        href &&
+          "hover:border-primary/20 hover:shadow-[0_0_0_1px_oklch(from_var(--primary)_l_c_h/0.06)] group/stat cursor-pointer",
       )}
     >
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
-        <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-muted transition-colors duration-150 group-hover/stat:bg-foreground/10">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
+        <h3 className="text-[13px] font-medium text-muted-foreground">
+          {title}
+        </h3>
+        <div
+          className={cn(
+            "relative flex h-8 w-8 items-center justify-center rounded-lg",
+            "bg-primary/[0.08] dark:bg-primary/[0.12]",
+            "transition-colors duration-200",
+            href && "group-hover/stat:bg-primary/[0.14] dark:group-hover/stat:bg-primary/[0.2]",
+          )}
+        >
           {href ? (
-            <ArrowUpRight className="h-4 w-4 text-foreground opacity-0 group-hover/stat:opacity-100 transition-opacity duration-150 absolute" />
+            <ArrowUpRight className="h-4 w-4 text-primary opacity-0 group-hover/stat:opacity-100 transition-opacity duration-200 absolute" />
           ) : null}
           <Icon
             className={cn(
-              "h-4 w-4 text-muted-foreground transition-opacity duration-150",
+              "h-4 w-4 text-primary/70 transition-opacity duration-200",
               href && "group-hover/stat:opacity-0",
             )}
           />
@@ -66,7 +76,7 @@ export function StatCard({
           </p>
         )}
         {!trend && description && (
-          <p className="text-xs text-muted-foreground mt-1.5">{description}</p>
+          <p className="text-xs text-muted-foreground mt-1">{description}</p>
         )}
       </CardContent>
     </Card>

@@ -17,7 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddCampaignDialog } from "@/features/campaigns/components/admin/add-campaign-dialog";
 import { CampaignsTable } from "@/features/campaigns/components/admin/campaigns-table";
@@ -50,67 +49,68 @@ export default async function BrandDetailPage({
   ).length;
 
   return (
-    <div className="container mx-auto space-y-6">
+    <div className="container mx-auto space-y-8">
       <BreadcrumbOverride segment={id} label={brand.name} />
-      <EntityHeader
-        id={id}
-        name={brand.name}
-        slug={brand.slug}
-        type={brand.type}
-        createdAt={brand.createdAt}
-      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Members"
-          value={brand.members.length}
-          icon={Users}
-          description="Team members"
+      <div className="space-y-5">
+        <EntityHeader
+          id={id}
+          name={brand.name}
+          slug={brand.slug}
+          type={brand.type}
+          createdAt={brand.createdAt}
         />
-        <StatCard
-          title="Campaigns"
-          value={brand.campaigns.length}
-          icon={Workflow}
-          description="Total campaigns"
-        />
-        <StatCard
-          title="Pending Invitations"
-          value={pendingInvitations}
-          icon={Mail}
-          description="Awaiting response"
-        />
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatCard
+            title="Members"
+            value={brand.members.length}
+            icon={Users}
+            description="Team members"
+          />
+          <StatCard
+            title="Campaigns"
+            value={brand.campaigns.length}
+            icon={Workflow}
+            description="Total campaigns"
+          />
+          <StatCard
+            title="Pending Invitations"
+            value={pendingInvitations}
+            icon={Mail}
+            description="Awaiting response"
+          />
+        </div>
       </div>
 
-      <Separator />
-
-      <AnimatedTabs defaultValue="overview" className="w-full space-y-4">
-        <TabsList className="justify-start" variant="line">
-          <TabsTrigger value="overview">Profile</TabsTrigger>
-          <TabsTrigger value="members">
-            Members ({brand.members.length})
-          </TabsTrigger>
-          <TabsTrigger value="invitations">
-            Invitations ({brand.invitations.length})
-          </TabsTrigger>
-          <TabsTrigger value="campaigns">
-            Campaigns ({brand.campaigns.length})
-          </TabsTrigger>
-          <TabsTrigger value="billing">Billing</TabsTrigger>
-          <TabsTrigger value="danger">Danger Zone</TabsTrigger>
-        </TabsList>
+      <AnimatedTabs defaultValue="overview" className="w-full space-y-6">
+        <div className="border-b border-border/60">
+          <TabsList className="justify-start -mb-px" variant="line">
+            <TabsTrigger value="overview">Profile</TabsTrigger>
+            <TabsTrigger value="members">
+              Members ({brand.members.length})
+            </TabsTrigger>
+            <TabsTrigger value="invitations">
+              Invitations ({brand.invitations.length})
+            </TabsTrigger>
+            <TabsTrigger value="campaigns">
+              Campaigns ({brand.campaigns.length})
+            </TabsTrigger>
+            <TabsTrigger value="billing">Billing</TabsTrigger>
+            <TabsTrigger value="danger">Danger Zone</TabsTrigger>
+          </TabsList>
+        </div>
 
         <AnimatedTabsPanels>
           <AnimatedTabsPanel value="overview">
-            <div>
-              <EditOrganizationForm
-                initialData={{
-                  id: brand.id,
-                  name: brand.name,
-                  slug: brand.slug,
-                  type: brand.type,
-                }}
-              />
-            </div>
+            <EditOrganizationForm
+              initialData={{
+                id: brand.id,
+                name: brand.name,
+                slug: brand.slug,
+                type: brand.type,
+              }}
+            />
           </AnimatedTabsPanel>
 
           <AnimatedTabsPanel value="members">

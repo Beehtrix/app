@@ -121,7 +121,11 @@ export function EditOrganizationForm({
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel>Slug</FieldLabel>
-                      <Input {...field} placeholder="organization-slug" />
+                      <Input
+                        {...field}
+                        placeholder="organization-slug"
+                        className="font-mono text-sm"
+                      />
                       <FieldError errors={[fieldState.error]} />
                     </Field>
                   )}

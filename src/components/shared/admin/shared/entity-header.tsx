@@ -1,3 +1,4 @@
+import { Calendar, Hash } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -17,25 +18,40 @@ export function EntityHeader({
   createdAt,
 }: EntityHeaderProps) {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-5">
       <div
         className={cn(
-          "flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-border/60",
-          "bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary",
+          "relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl",
+          "bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5",
+          "text-primary ring-1 ring-primary/15",
+          "dark:from-primary/25 dark:via-primary/15 dark:to-primary/5 dark:ring-primary/20",
         )}
       >
-        <span className="text-xl font-bold">
+        <span className="text-lg font-bold tracking-tight">
           {name.slice(0, 2).toUpperCase()}
         </span>
       </div>
-      <div>
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-3xl font-bold tracking-tight">{name}</h1>
-          <Badge variant="secondary">{type}</Badge>
+      <div className="min-w-0 space-y-1">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight truncate">{name}</h1>
+          <Badge
+            variant="secondary"
+            className="shrink-0 text-[11px] uppercase tracking-wider font-semibold px-2 py-0"
+          >
+            {type}
+          </Badge>
         </div>
-        <p className="text-muted-foreground text-sm mt-0.5">
-          /{slug} · {format(new Date(createdAt), "MMM d, yyyy")}
-        </p>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <Hash className="h-3 w-3" />
+            {slug}
+          </span>
+          <span className="text-border">·</span>
+          <span className="inline-flex items-center gap-1">
+            <Calendar className="h-3 w-3" />
+            {format(new Date(createdAt), "MMM d, yyyy")}
+          </span>
+        </div>
       </div>
     </div>
   );
