@@ -37,7 +37,7 @@ export function OrganizationsActionBar({ table }: OrganizationsActionBarProps) {
 
   const rows = table.getFilteredSelectedRowModel().rows;
 
-  const { execute: bulkDelete, isPending: isDeleting } = useAction(
+  const { executeAsync: bulkDelete, isPending: isDeleting } = useAction(
     adminBulkDeleteOrganizationsAction,
     {
       onSuccess: ({ data }) => {
@@ -59,8 +59,8 @@ export function OrganizationsActionBar({ table }: OrganizationsActionBarProps) {
         table.toggleAllRowsSelected(false);
         router.refresh();
       },
-      onError: () => {
-        toast.error("Failed to delete organizations");
+      onError: ({ error }) => {
+        toast.error(error.serverError ?? "Failed to delete organizations");
       },
     },
   );
@@ -71,17 +71,17 @@ export function OrganizationsActionBar({ table }: OrganizationsActionBarProps) {
       onSuccess: () => {
         toast.success("Invitation resent");
       },
-      onError: () => {
-        toast.error("Failed to resend invitation");
+      onError: ({ error }) => {
+        toast.error(error.serverError ?? "Failed to resend invitation");
       },
     },
   );
 
   const isPending = isDeleting || isResending;
 
-  function handleBulkDelete() {
+  async function handleBulkDelete() {
     const ids = rows.map((row) => row.original.id);
-    bulkDelete({ ids });
+    await bulkDelete({ ids });
     setDeleteOpen(false);
   }
 

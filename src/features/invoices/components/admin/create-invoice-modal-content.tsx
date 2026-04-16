@@ -40,7 +40,7 @@ export const CreateInvoiceModalContent = forwardRef(
       ) as Resolver<CreateInvoiceInput>,
       defaultValues: {
         campaignId: "",
-        amount: 0,
+        amount: undefined,
         description: "",
       },
     });
@@ -51,8 +51,8 @@ export const CreateInvoiceModalContent = forwardRef(
         onSuccess?.();
         router.refresh();
       },
-      onError: () => {
-        toast.error("Failed to create invoice");
+      onError: ({ error }) => {
+        toast.error(error.serverError ?? "Failed to create invoice");
       },
     });
 
