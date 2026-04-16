@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
+import { formatDate } from "@/lib/format";
 import { Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
@@ -180,7 +180,7 @@ export const columns: ColumnDef<Invitation>[] = [
     ),
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm">
-        {format(new Date(row.original.createdAt), "MMM d, yyyy")}
+        {formatDate(row.original.createdAt)}
       </span>
     ),
   },
@@ -192,13 +192,13 @@ export const columns: ColumnDef<Invitation>[] = [
     ),
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm">
-        {format(new Date(row.original.expiresAt), "MMM d, yyyy")}
+        {formatDate(row.original.expiresAt)}
       </span>
     ),
   },
   {
     id: "actions",
-    header: () => <div className="text-right">Actions</div>,
+    header: () => null,
     cell: ({ row }) => (
       <div className="text-right">
         <CellAction invitation={row.original} />
