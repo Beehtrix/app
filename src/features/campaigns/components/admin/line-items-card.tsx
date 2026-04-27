@@ -40,8 +40,8 @@ interface LineItem {
   id: string;
   description: string;
   amount: number;
-  creatorId: string | null;
-  creator: { id: string; name: string; currency: string } | null;
+  creatorId: string;
+  creator: { id: string; name: string; currency: string };
   estimatedAmount: number | null;
 }
 
@@ -415,13 +415,13 @@ export function LineItemsCard({
                 >
                   <td className="px-4 py-3">{item.description}</td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {item.creator?.name ?? "—"}
+                    {item.creator.name}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums">
                     {formatCurrency(item.amount)}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground">
-                    {item.estimatedAmount != null && item.creator
+                    {item.estimatedAmount != null
                       ? `≈ ${formatCurrency(item.estimatedAmount, item.creator.currency)}`
                       : "—"}
                   </td>

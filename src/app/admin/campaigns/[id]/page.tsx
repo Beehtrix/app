@@ -149,7 +149,7 @@ export default async function CampaignDetailPage({
             lineItems={
               await Promise.all(
                 campaign.lineItems.map(async (li) => {
-                  const targetCurrency = li.creator?.currency ?? "EUR";
+                  const targetCurrency = li.creator.currency;
                   const estimatedAmount =
                     targetCurrency === "EUR"
                       ? null
@@ -159,13 +159,11 @@ export default async function CampaignDetailPage({
                     description: li.description,
                     amount: li.amount,
                     creatorId: li.creatorId,
-                    creator: li.creator
-                      ? {
-                          id: li.creator.id,
-                          name: li.creator.organization.name,
-                          currency: targetCurrency,
-                        }
-                      : null,
+                    creator: {
+                      id: li.creator.id,
+                      name: li.creator.organization.name,
+                      currency: targetCurrency,
+                    },
                     estimatedAmount,
                   };
                 }),
