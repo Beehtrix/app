@@ -1,14 +1,20 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { formatDate } from "@/lib/format";
-import { Building2, Text, Trash2, UserRound } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  Text,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { StatusBadge } from "@/components/shared/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,11 +23,11 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Tooltip,
   TooltipContent,
@@ -30,6 +36,7 @@ import {
 } from "@/components/ui/tooltip";
 import { adminDeleteUserAction } from "@/features/auth/actions";
 import { authClient } from "@/lib/auth-client";
+import { formatDate } from "@/lib/format";
 
 export const schema = z.object({
   id: z.string(),
@@ -45,33 +52,6 @@ export const schema = z.object({
 export type User = z.infer<typeof schema>;
 
 export const columns: ColumnDef<User>[] = [
-  {
-    id: "select",
-    header: ({ table }) => (
-      <div>
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && "indeterminate")
-          }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Select all"
-        />
-      </div>
-    ),
-    cell: ({ row }) => (
-      <div>
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Select row"
-        />
-      </div>
-    ),
-    enableSorting: false,
-    enableHiding: false,
-    size: 32,
-  },
   {
     id: "name",
     accessorKey: "name",
@@ -103,7 +83,7 @@ export const columns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} label="Role" />
     ),
     cell: ({ row }) => (
-      <Badge variant={"outline"} className="capitalize px-1.5">
+      <Badge variant="outline" className="capitalize">
         {row.original.role || "user"}
       </Badge>
     ),
@@ -124,9 +104,9 @@ export const columns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} label="Organization" />
     ),
     cell: ({ row }) => (
-      <Badge variant={"outline"} className="capitalize px-1.5">
+      <div className="text-muted-foreground">
         {row.original.organization || "—"}
-      </Badge>
+      </div>
     ),
     meta: {
       label: "Organization",
@@ -142,12 +122,9 @@ export const columns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} label="Verified" />
     ),
     cell: ({ row }) => (
-      <Badge
-        variant={row.original.emailVerified ? "success" : "info"}
-        className="capitalize px-1.5"
-      >
-        {row.original.emailVerified ? "Yes" : "No"}
-      </Badge>
+      <StatusBadge
+        status={row.original.emailVerified ? "verified" : "unverified"}
+      />
     ),
     meta: {
       label: "Verified",
@@ -160,7 +137,11 @@ export const columns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} label="Created At" />
     ),
     cell: ({ row }) => {
-      return <div className="font-medium">{formatDate(row.original.createdAt)}</div>;
+      return (
+        <div className="text-muted-foreground">
+          {formatDate(row.original.createdAt)}
+        </div>
+      );
     },
     meta: {
       label: "Created At",
@@ -185,7 +166,8 @@ function CellAction({ row }: { row: { original: User } }) {
         toast.success("User deleted");
         router.refresh();
       },
-      onError: ({ error }) => toast.error(error.serverError ?? "Failed to delete user"),
+      onError: ({ error }) =>
+        toast.error(error.serverError ?? "Failed to delete user"),
     },
   );
 
@@ -206,9 +188,12 @@ function CellAction({ row }: { row: { original: User } }) {
   return (
     <div className="flex gap-2 justify-end">
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent size="sm">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete user?</AlertDialogTitle>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive">
+              <AlertTriangle />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Delete this user?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete{" "}
               <strong>{row.original.name || row.original.email}</strong> and all
@@ -221,7 +206,7 @@ function CellAction({ row }: { row: { original: User } }) {
               variant="destructive"
               onClick={() => deleteUser({ userId: row.original.id })}
             >
-              Delete
+              Delete user
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

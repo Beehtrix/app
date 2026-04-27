@@ -1,12 +1,13 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Text, Trash2 } from "lucide-react";
+import { AlertTriangle, Text, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { StatusBadge } from "@/components/shared/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,11 +16,10 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Tooltip,
   TooltipContent,
@@ -27,40 +27,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminDeleteCampaignAction } from "@/features/campaigns/actions";
-import type { Campaign, Organization } from "@/generated/prisma/client";
+import type { Campaign } from "@/generated/prisma/client";
 
 export type CampaignWithRelations = Campaign & {
-  brand: Organization | null;
+  brand: { organization: { name: string } } | null;
 };
 
 export const columns: ColumnDef<CampaignWithRelations>[] = [
-  {
-    id: "select",
-    header: ({ table }) => (
-      <div>
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && "indeterminate")
-          }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Select all"
-        />
-      </div>
-    ),
-    cell: ({ row }) => (
-      <div>
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Select row"
-        />
-      </div>
-    ),
-    enableSorting: false,
-    enableHiding: false,
-    size: 32,
-  },
   {
     id: "name",
     accessorKey: "name",
@@ -82,11 +55,7 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Status" />
     ),
-    cell: ({ row }) => (
-      <Badge variant="outline" className="capitalize">
-        {row.original.status}
-      </Badge>
-    ),
+    cell: ({ row }) => <StatusBadge status={row.original.status} />,
     meta: {
       label: "Status",
       variant: "select",
@@ -100,11 +69,15 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
   },
   {
     id: "brand",
-    accessorFn: (row) => row.brand?.name,
+    accessorFn: (row) => row.brand?.organization.name,
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Brand" />
     ),
-    cell: ({ row }) => <div>{row.original.brand?.name}</div>,
+    cell: ({ row }) => (
+      <div className="text-muted-foreground">
+        {row.original.brand?.organization.name}
+      </div>
+    ),
     meta: {
       label: "Brand",
     },
@@ -134,9 +107,12 @@ function CellAction({ row }: { row: { original: CampaignWithRelations } }) {
   return (
     <div className="flex justify-end">
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent size="sm">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete campaign?</AlertDialogTitle>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive">
+              <AlertTriangle />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Delete this campaign?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete <strong>{row.original.name}</strong>.
               This action cannot be undone.
@@ -153,7 +129,7 @@ function CellAction({ row }: { row: { original: CampaignWithRelations } }) {
                 })
               }
             >
-              Delete
+              Delete campaign
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

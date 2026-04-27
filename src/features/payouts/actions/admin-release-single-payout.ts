@@ -3,7 +3,7 @@
 import { getStripeAccountStatus } from "@/features/creators/stripe";
 import { updatePayoutTransfer } from "@/features/payouts/db";
 import { sendPayoutReleasedEmail } from "@/features/payouts/email";
-import { releaseSinglePayoutSchema } from "@/features/payouts/schemas";
+import { releaseSinglePayoutSchema } from "@/features/payouts/schema";
 import {
   createStripeTransfer,
   extractStripeTransferFields,
@@ -21,7 +21,7 @@ export const adminReleaseSinglePayoutAction = adminActionClient
       where: { id: payoutId },
       include: {
         lineItem: {
-          include: { creator: true },
+          include: { creator: { include: { organization: true } } },
         },
         campaign: true,
       },
@@ -44,7 +44,7 @@ export const adminReleaseSinglePayoutAction = adminActionClient
     const stripeStatus = await getStripeAccountStatus(creator.stripeAccountId);
     if (!stripeStatus.isDetailsSubmitted || !stripeStatus.canReceivePayouts) {
       throw new ActionError(
-        `Creator "${creator.name}" is not verified on Stripe. Outstanding requirements: ${stripeStatus.currentlyDue.join(", ") || "account not fully configured"}`,
+        `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeStatus.currentlyDue.join(", ") || "account not fully configured"}`,
       );
     }
 

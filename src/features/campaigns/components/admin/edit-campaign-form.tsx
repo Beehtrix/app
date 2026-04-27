@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, type Resolver, useForm } from "react-hook-form";
@@ -18,16 +18,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Field,
   FieldError,
@@ -45,17 +37,23 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   adminTransitionCampaignStatusAction,
   adminUpdateCampaignAction,
 } from "@/features/campaigns/actions";
-import { updateCampaignSchema } from "@/features/campaigns/schemas";
+import { updateCampaignSchema } from "@/features/campaigns/schema";
 import { formatCurrency } from "@/lib/format";
 import {
   type CampaignStatus,
   getNextStatuses,
 } from "@/features/campaigns/status";
-import type { Campaign, Organization } from "@/generated/prisma/client";
+import type { Campaign } from "@/generated/prisma/client";
+
+type BrandWithOrg = {
+  paymentTerms: number | null;
+  organization: { name: string };
+};
 
 const schema = updateCampaignSchema.extend({
   brandId: z.string(),
@@ -69,11 +67,11 @@ interface LineItemSummary {
   description: string;
   amount: number;
   creatorId: string | null;
-  creator: { id: string; name: string } | null;
+  creator: { id: string; organization: { name: string } } | null;
 }
 
 interface EditCampaignFormProps {
-  initialData: Campaign & { brand: Organization | null };
+  initialData: Campaign & { brand: BrandWithOrg | null };
   brands: { id: string; name: string }[];
   lineItems?: LineItemSummary[];
 }
@@ -100,7 +98,6 @@ export function EditCampaignForm({
     onSuccess: () => {
       toast.success("Campaign updated successfully");
       router.refresh();
-      router.push("/admin/campaigns");
     },
     onError: ({ error }) => {
       toast.error(error.serverError ?? "Failed to update campaign");
@@ -134,157 +131,326 @@ export function EditCampaignForm({
   const isValid = form.formState.isValid;
   const isSubmitting = status === "executing";
   const isTransitioning = transitionStatus === "executing";
-  const nextStatuses = getNextStatuses(initialData.status);
+  const nextStatuses = getNextStatuses(initialData.status as CampaignStatus);
   const isDraft = initialData.status === "draft";
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Edit Campaign</CardTitle>
-          <CardDescription>
-            Update campaign details and settings.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FieldSet>
-            <FieldGroup>
-              <Controller
-                control={form.control}
-                name="brandId"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Brand</FieldLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      disabled
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select brand" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {brands.map((brand) => (
-                          <SelectItem key={brand.id} value={brand.id}>
-                            {brand.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="name"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Campaign Name</FieldLabel>
-                    <Input {...field} />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="brief"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Brief</FieldLabel>
-                    <Textarea {...field} value={field.value || ""} />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="referenceId"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Reference ID</FieldLabel>
-                    <Input
-                      {...field}
-                      value={field.value || ""}
-                      placeholder="e.g. PO-2024-001"
-                      disabled={!isDraft}
-                    />
-                    {!isDraft && (
-                      <p className="text-xs text-muted-foreground">
-                        Reference ID is locked after the campaign leaves draft.
-                      </p>
-                    )}
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-            </FieldGroup>
-          </FieldSet>
-        </CardContent>
-        <CardFooter className="border-t px-6 py-4">
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="capitalize">
-                {initialData.status}
-              </Badge>
-              {nextStatuses.map((nextStatus) =>
-                nextStatus === "active" ? (
-                  <ActivateDialog
-                    key={nextStatus}
-                    campaign={initialData}
-                    lineItems={lineItems}
-                    onConfirm={() =>
-                      executeTransition({
-                        campaignId: initialData.id,
-                        newStatus: "active",
-                      })
-                    }
-                    isPending={isTransitioning}
-                  />
-                ) : (
-                  <ConfirmDialog
-                    key={nextStatus}
-                    title="Change campaign status"
-                    description={`Are you sure you want to transition this campaign from "${initialData.status}" to "${nextStatus}"? This action cannot be undone.`}
-                    confirmLabel={`Move to ${nextStatus}`}
-                    onConfirm={() =>
-                      executeTransition({
-                        campaignId: initialData.id,
-                        newStatus: nextStatus as CampaignStatus,
-                      })
-                    }
-                    isPending={isTransitioning}
-                    trigger={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="capitalize"
-                      >
-                        Move to {nextStatus}
-                      </Button>
-                    }
-                  />
-                ),
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <SectionShell
+        title="Details"
+        description="Update campaign details and settings."
+        action={
+          <Button
+            type="submit"
+            disabled={!isDirty || !isValid || isSubmitting}
+            className="px-4"
+          >
+            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            Save changes
+          </Button>
+        }
+      >
+        <FieldSet>
+          <FieldGroup>
+            <Controller
+              control={form.control}
+              name="brandId"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Brand</FieldLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                    disabled
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select brand" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {brands.map((brand) => (
+                        <SelectItem key={brand.id} value={brand.id}>
+                          {brand.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
               )}
-            </div>
-            <Button
-              type="submit"
-              disabled={!isDirty || !isValid || isSubmitting}
-              size="sm"
-            >
-              {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Save Changes
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
+            />
+
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Campaign name</FieldLabel>
+                  <Input {...field} />
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+
+            <Controller
+              control={form.control}
+              name="brief"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Brief</FieldLabel>
+                  <Textarea {...field} value={field.value || ""} />
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+
+            <Controller
+              control={form.control}
+              name="referenceId"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Reference ID</FieldLabel>
+                  <Input
+                    {...field}
+                    value={field.value || ""}
+                    placeholder="e.g. PO-2024-001"
+                    disabled={!isDraft}
+                  />
+                  {!isDraft && (
+                    <p className="text-xs text-muted-foreground">
+                      Reference ID is locked after the campaign leaves draft.
+                    </p>
+                  )}
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+          </FieldGroup>
+        </FieldSet>
+      </SectionShell>
+
+      <Separator />
+      <CampaignStatusStepper
+        campaign={initialData}
+        lineItems={lineItems}
+        nextStatuses={nextStatuses}
+        executeTransition={executeTransition}
+        isTransitioning={isTransitioning}
+      />
     </form>
   );
 }
+
+const STEPS: { id: CampaignStatus; label: string; description: string }[] = [
+  { id: "draft", label: "Draft", description: "Set up details and line items" },
+  {
+    id: "active",
+    label: "Active",
+    description: "Invoice sent, payouts pending",
+  },
+  {
+    id: "completed",
+    label: "Completed",
+    description: "All deliverables wrapped",
+  },
+];
+
+function CampaignStatusStepper({
+  campaign,
+  lineItems,
+  nextStatuses,
+  executeTransition,
+  isTransitioning,
+}: {
+  campaign: Campaign & { brand: BrandWithOrg | null };
+  lineItems: LineItemSummary[];
+  nextStatuses: CampaignStatus[];
+  executeTransition: (input: {
+    campaignId: string;
+    newStatus: CampaignStatus;
+  }) => void;
+  isTransitioning: boolean;
+}) {
+  const status = campaign.status as CampaignStatus;
+
+  if (status === "cancelled") {
+    return (
+      <SectionShell
+        title="Status"
+        description="This campaign has been cancelled."
+      >
+        <div className="flex items-center gap-2.5 text-sm">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive/15 text-destructive ring-1 ring-destructive/30">
+            <X className="size-3" />
+          </span>
+          <span className="text-muted-foreground">
+            No further actions are available.
+          </span>
+        </div>
+      </SectionShell>
+    );
+  }
+
+  const currentIdx = STEPS.findIndex((s) => s.id === status);
+  const forwardStatus = nextStatuses.find((s) => s !== "cancelled");
+  const canCancel = nextStatuses.includes("cancelled");
+  const copy = forwardStatus ? WORKFLOW_COPY[status] : null;
+
+  return (
+    <SectionShell
+      title="Status"
+      description="Track this campaign through its lifecycle."
+    >
+      <ol className="flex items-start">
+        {STEPS.map((step, idx) => {
+          const isPast = idx < currentIdx;
+          const isCurrent = idx === currentIdx;
+          return (
+            <li
+              key={step.id}
+              className="relative flex flex-1 flex-col items-center text-center"
+            >
+              {idx > 0 && (
+                <span
+                  className={cn(
+                    "absolute top-[11px] left-0 right-1/2 h-px",
+                    idx <= currentIdx ? "bg-success" : "bg-border",
+                  )}
+                />
+              )}
+              {idx < STEPS.length - 1 && (
+                <span
+                  className={cn(
+                    "absolute top-[11px] left-1/2 right-0 h-px",
+                    idx < currentIdx ? "bg-success" : "bg-border",
+                  )}
+                />
+              )}
+              <div
+                className={cn(
+                  "relative z-10 flex size-6 items-center justify-center rounded-full ring-1 bg-background",
+                  isPast && "bg-success/15 text-success ring-success/40",
+                  isCurrent &&
+                    "bg-primary/15 text-primary ring-2 ring-primary/50",
+                  !isPast &&
+                    !isCurrent &&
+                    "text-muted-foreground ring-border",
+                )}
+              >
+                {isPast ? (
+                  <Check className="size-3" />
+                ) : (
+                  <span className="text-[10px] font-semibold">{idx + 1}</span>
+                )}
+              </div>
+              <p
+                className={cn(
+                  "mt-2 text-xs font-medium",
+                  isCurrent ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {step.label}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+
+      {forwardStatus && copy && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <p className="max-w-sm text-xs text-muted-foreground">
+            {copy.description}
+          </p>
+          <div className="flex items-center gap-2">
+            {canCancel && (
+              <ConfirmDialog
+                title="Cancel this campaign?"
+                description="The campaign will be marked as cancelled. This action cannot be undone."
+                confirmLabel="Cancel campaign"
+                onConfirm={() =>
+                  executeTransition({
+                    campaignId: campaign.id,
+                    newStatus: "cancelled",
+                  })
+                }
+                isPending={isTransitioning}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    Cancel campaign
+                  </Button>
+                }
+              />
+            )}
+            {forwardStatus === "active" ? (
+              <ActivateDialog
+                campaign={campaign}
+                lineItems={lineItems}
+                onConfirm={() =>
+                  executeTransition({
+                    campaignId: campaign.id,
+                    newStatus: "active",
+                  })
+                }
+                isPending={isTransitioning}
+              />
+            ) : (
+              <ConfirmDialog
+                title={copy.confirmTitle}
+                description={copy.confirmDescription}
+                confirmLabel={copy.primaryLabel}
+                onConfirm={() =>
+                  executeTransition({
+                    campaignId: campaign.id,
+                    newStatus: forwardStatus,
+                  })
+                }
+                isPending={isTransitioning}
+                trigger={
+                  <Button type="button" className="px-4">
+                    {copy.primaryLabel}
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </SectionShell>
+  );
+}
+
+const WORKFLOW_COPY: Partial<
+  Record<
+    CampaignStatus,
+    {
+      description: string;
+      primaryLabel: string;
+      confirmTitle: string;
+      confirmDescription: string;
+    }
+  >
+> = {
+  draft: {
+    description:
+      "Activating sends an invoice to the brand and sets up pending payouts for each creator.",
+    primaryLabel: "Activate campaign",
+    confirmTitle: "Activate this campaign?",
+    confirmDescription:
+      "This will create a Stripe invoice and set up payouts. This action cannot be undone.",
+  },
+  active: {
+    description:
+      "Mark the campaign as completed once all deliverables are finalized.",
+    primaryLabel: "Mark as completed",
+    confirmTitle: "Mark this campaign as completed?",
+    confirmDescription:
+      "Completed campaigns can no longer be modified. This action cannot be undone.",
+  },
+};
 
 function ActivateDialog({
   campaign,
@@ -292,7 +458,7 @@ function ActivateDialog({
   onConfirm,
   isPending,
 }: {
-  campaign: Campaign & { brand: Organization | null };
+  campaign: Campaign & { brand: BrandWithOrg | null };
   lineItems: LineItemSummary[];
   onConfirm: () => void;
   isPending: boolean;
@@ -305,8 +471,8 @@ function ActivateDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          Activate Campaign
+        <Button type="button" variant="outline">
+          Activate campaign
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="sm:max-w-lg">
@@ -328,7 +494,7 @@ function ActivateDialog({
                 Brand
               </dt>
               <dd className="mt-0.5 font-medium">
-                {campaign.brand?.name ?? "—"}
+                {campaign.brand?.organization.name ?? "—"}
               </dd>
             </div>
             <div>
@@ -375,7 +541,7 @@ function ActivateDialog({
                       <span>
                         {li.description}{" "}
                         <span className="text-muted-foreground">
-                          — {li.creator?.name}
+                          — {li.creator?.organization.name}
                         </span>
                       </span>
                       <span className="font-mono text-xs">

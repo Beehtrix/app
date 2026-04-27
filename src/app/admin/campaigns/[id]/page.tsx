@@ -1,22 +1,18 @@
 import { notFound } from "next/navigation";
+import { TabCount } from "@/components/shared/admin/shared/tab-count";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
   AnimatedTabs,
   AnimatedTabsContent,
 } from "@/components/ui/animated-tabs";
-import { Separator } from "@/components/ui/separator";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CampaignOverview } from "@/features/campaigns/components/admin/campaign-overview";
 import { EditCampaignForm } from "@/features/campaigns/components/admin/edit-campaign-form";
 import { LineItemsCard } from "@/features/campaigns/components/admin/line-items-card";
 import { getAdminCampaignWithRelations } from "@/features/campaigns/db";
 import { getStripeAccountStatus } from "@/features/creators/stripe";
-import { toEnrichedInvoice } from "@/features/invoices/db";
-import {
-  getAllOrganizationsByType,
-  getCreatorsWithStripeAccounts,
-} from "@/features/organizations/db";
+import { getAllBrands } from "@/features/brands/db";
+import { getCreatorsWithStripeAccounts } from "@/features/creators/db";
 import { CampaignPayoutsCard } from "@/features/payouts/components/admin/campaign-payouts-card";
 import { getPayoutsByCampaignId, toEnrichedPayouts } from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
@@ -44,7 +40,7 @@ export default async function CampaignDetailPage({
   }
 
   const [brands, creatorsWithStripe] = await Promise.all([
-    getAllOrganizationsByType("brand"),
+    getAllBrands(),
     getCreatorsWithStripeAccounts(),
   ]);
 
@@ -89,46 +85,72 @@ export default async function CampaignDetailPage({
       <BreadcrumbOverride segment={id} label={campaign.name} />
 
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary">
-          <span className="text-xl font-bold">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15 dark:bg-primary/15 dark:ring-primary/20">
+          <span className="text-[15px] font-semibold tracking-tight text-primary">
             {campaign.name.slice(0, 2).toUpperCase()}
           </span>
         </div>
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-3xl font-bold tracking-tight">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[18px] font-semibold tracking-tight truncate leading-tight">
               {campaign.name}
             </h1>
             <StatusBadge status={campaign.status} />
           </div>
-          <p className="text-muted-foreground text-sm mt-0.5">
-            {campaign.brand?.name || "No brand"} ·{" "}
-            {formatDate(campaign.createdAt, { locale })}
-          </p>
+          <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+            <span>{campaign.brand?.organization.name || "No brand"}</span>
+            <span className="text-border">·</span>
+            <span>Created {formatDate(campaign.createdAt, { locale })}</span>
+          </div>
         </div>
       </div>
 
-      <Separator />
-
-      <AnimatedTabs defaultValue="overview" className="w-full space-y-4">
-        <TabsList className="justify-start" variant="line">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="line-items">Line Items</TabsTrigger>
-          <TabsTrigger value="payouts">Payouts ({payouts.length})</TabsTrigger>
-          <TabsTrigger value="edit">Edit</TabsTrigger>
-        </TabsList>
+      <AnimatedTabs defaultValue="overview" className="w-full space-y-6">
+        <div className="border-b border-border/60">
+          <TabsList className="justify-start -mb-px" variant="line">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="line-items">
+              Line items
+              <TabCount>{campaign.lineItems.length}</TabCount>
+            </TabsTrigger>
+            <TabsTrigger value="payouts">
+              Payouts
+              <TabCount>{payouts.length}</TabCount>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <AnimatedTabsContent value="overview">
-          <CampaignOverview
-            campaign={campaign}
-            lineItems={campaign.lineItems}
+          <EditCampaignForm
+            initialData={campaign}
+            brands={brands}
+            lineItems={campaign.lineItems.map((li) => ({
+              id: li.id,
+              description: li.description,
+              amount: li.amount,
+              creatorId: li.creatorId,
+              creator: li.creator
+                ? {
+                    id: li.creator.id,
+                    organization: { name: li.creator.organization.name },
+                  }
+                : null,
+            }))}
           />
         </AnimatedTabsContent>
 
         <AnimatedTabsContent value="line-items">
           <LineItemsCard
             campaignId={campaign.id}
-            lineItems={campaign.lineItems}
+            lineItems={campaign.lineItems.map((li) => ({
+              id: li.id,
+              description: li.description,
+              amount: li.amount,
+              creatorId: li.creatorId,
+              creator: li.creator
+                ? { id: li.creator.id, name: li.creator.organization.name }
+                : null,
+            }))}
             verifiedCreators={verifiedCreators}
             isDraft={isDraft}
           />
@@ -136,14 +158,6 @@ export default async function CampaignDetailPage({
 
         <AnimatedTabsContent value="payouts">
           <CampaignPayoutsCard payouts={payouts} invoicePaid={invoicePaid} />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="edit">
-          <EditCampaignForm
-            initialData={campaign}
-            brands={brands}
-            lineItems={campaign.lineItems}
-          />
         </AnimatedTabsContent>
       </AnimatedTabs>
     </div>
