@@ -7,7 +7,7 @@ on:
 env:
     PROJECT_ID: eggflame
     PROJECT_NUMBER: 431240483292
-    SERVICE_NAME: app
+    SERVICE_NAME: devserver
     REGION: europe-west1
     APP_ENV: development
     IMAGE_TAG: ${{ github.sha }}
@@ -71,8 +71,7 @@ jobs:
               with:
                   service: ${{ env.SERVICE_NAME }}
                   region: ${{ env.REGION }}
-                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{
-                      env.SERVICE_NAME }}/${{env.APP_ENV}}:latest
+                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{env.SERVICE_NAME }}/${{env.APP_ENV}}:latest
                   env_vars: |
                       NODE_ENV=${{ env.APP_ENV }}
                       BETTER_AUTH_URL=https://dev.${{ env.DOMAIN }}

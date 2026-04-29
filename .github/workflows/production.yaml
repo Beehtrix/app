@@ -71,8 +71,7 @@ jobs:
               with:
                   service: ${{ env.SERVICE_NAME }}
                   region: ${{ env.REGION }}
-                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{
-                      env.SERVICE_NAME }}/${{env.APP_ENV}}:latest
+                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{env.SERVICE_NAME }}/${{env.APP_ENV}}:latest
                   env_vars: |
                       NODE_ENV=${{ env.APP_ENV }}
                       BETTER_AUTH_URL=https://app.${{ env.DOMAIN }}
