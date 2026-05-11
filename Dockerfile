@@ -33,7 +33,7 @@ ENV DATABASE_URL="test"
 # Uncomment the following line in case you want to disable telemetry during the build.
 # ENV NEXT_TELEMETRY_DISABLED 1
 
-RUN npm install -g pnpm
+RUN npm install -g corepack@latest && corepack enable pnpm
 RUN pnpm run db:generate
 RUN pnpm build
 
