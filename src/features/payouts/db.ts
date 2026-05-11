@@ -5,6 +5,7 @@ import { db } from "@/lib/prisma";
 export type EnrichedPayout = {
   id: string;
   stripeTransferId: string | null;
+  selfBillingStatus: "pending" | "issued" | "failed";
   createdAt: Date;
   campaign: { id: string; name: string };
   brand: { id: string; name: string; slug: string };
@@ -64,11 +65,14 @@ const payoutInclude = {
 export async function createPayoutRecord(data: {
   campaignId: string;
   lineItemId: string;
+  /** ISO 4217, snapshotted from `Campaign.currency`. Defaults to "EUR". */
+  currency?: string;
 }) {
   return await db.payout.create({
     data: {
       campaignId: data.campaignId,
       lineItemId: data.lineItemId,
+      ...(data.currency && { currency: data.currency }),
     },
   });
 }
@@ -150,6 +154,14 @@ export async function updatePayoutTransfer(
     stripeTransferCurrency: string;
     stripeTransferCreatedAt: Date;
   },
+  fxFields?: {
+    brandToEurFxQuoteId?: string | null;
+    brandToEurFxRate?: number | null;
+    eurToCreatorFxQuoteId?: string | null;
+    eurToCreatorFxRate?: number | null;
+    creatorCurrency?: string | null;
+    creatorCurrencyAmount?: number | null;
+  },
 ) {
   return await db.payout.update({
     where: { id: payoutId },
@@ -160,7 +172,18 @@ export async function updatePayoutTransfer(
         stripeTransferCurrency: transferFields.stripeTransferCurrency,
         stripeTransferCreatedAt: transferFields.stripeTransferCreatedAt,
       }),
+      ...(fxFields && fxFields),
     },
+  });
+}
+
+export async function setPayoutSelfBillingStatus(
+  payoutId: string,
+  status: "pending" | "issued" | "failed",
+) {
+  return await db.payout.update({
+    where: { id: payoutId },
+    data: { selfBillingStatus: status },
   });
 }
 
@@ -193,6 +216,7 @@ export function toEnrichedPayout(
   return {
     id: payout.id,
     stripeTransferId: payout.stripeTransferId,
+    selfBillingStatus: payout.selfBillingStatus,
     createdAt: payout.createdAt,
     campaign: { id: payout.campaign.id, name: payout.campaign.name },
     brand: payout.campaign.brand

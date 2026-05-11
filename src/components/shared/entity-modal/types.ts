@@ -1,11 +1,8 @@
 import type * as React from "react";
 
-export type EntityModalType =
-  | "brand"
-  | "creator"
-  | "campaign"
-  | "invoice"
-  | null;
+// Brand, Creator, and Campaign have migrated to dedicated /admin/{entity}/new
+// routes. Invoice creation still uses the modal pattern.
+export type EntityModalType = "invoice" | null;
 
 export type EntityModalContextValue = {
   activeModal: EntityModalType;
@@ -19,7 +16,7 @@ export type EntityModalContextValue = {
     brands: { id: string; name: string }[];
     creators: { id: string; name: string }[];
     verifiedCreators: { id: string; name: string }[];
-    campaigns: { id: string; name: string }[];
+    campaigns: { id: string; name: string; currency: string }[];
   };
 };
 

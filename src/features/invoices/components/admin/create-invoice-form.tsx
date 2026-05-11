@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import {
   Select,
   SelectContent,
@@ -29,7 +30,7 @@ import {
 } from "@/features/invoices/schema";
 
 interface CreateInvoiceFormProps {
-  campaigns: { id: string; name: string }[];
+  campaigns: { id: string; name: string; currency: string }[];
 }
 
 export function CreateInvoiceForm({ campaigns }: CreateInvoiceFormProps) {
@@ -41,6 +42,10 @@ export function CreateInvoiceForm({ campaigns }: CreateInvoiceFormProps) {
       campaignId: "",
     },
   });
+
+  const selectedCampaignId = form.watch("campaignId");
+  const selectedCurrency =
+    campaigns.find((c) => c.id === selectedCampaignId)?.currency ?? "EUR";
 
   const { executeAsync, isPending } = useAction(adminCreateInvoiceAction, {
     onSuccess: () => {
@@ -88,12 +93,10 @@ export function CreateInvoiceForm({ campaigns }: CreateInvoiceFormProps) {
           name="amount"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel>Amount (€)</FieldLabel>
-              <Input
-                type="number"
-                step="0.01"
+              <FieldLabel>Amount</FieldLabel>
+              <MoneyInput
+                currency={selectedCurrency}
                 min="1"
-                placeholder="0.00"
                 value={field.value ?? ""}
                 onChange={(e) =>
                   field.onChange(

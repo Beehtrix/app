@@ -1,12 +1,12 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import type { z } from "zod";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { useEntityModal } from "@/components/shared/entity-modal";
 import { Button } from "@/components/ui/button";
 import { useDataTable } from "@/hooks/use-data-table";
 import { columns, type schema } from "./columns";
@@ -23,7 +23,6 @@ export function OrganizationsDataTable({
   organizationType,
 }: DataTableProps) {
   const router = useRouter();
-  const { openModal } = useEntityModal();
 
   const filteredColumns = useMemo(
     () =>
@@ -53,9 +52,11 @@ export function OrganizationsDataTable({
       onRowClick={(row) => router.push(`${basePath}/${row.original.id}`)}
     >
       <DataTableToolbar table={table}>
-        <Button size="sm" onClick={() => openModal(organizationType)}>
-          <Plus data-icon="inline-start" />
-          Add {organizationType}
+        <Button size="sm" asChild>
+          <Link href={`/admin/${organizationType}s/new`}>
+            <Plus data-icon="inline-start" />
+            Add {organizationType}
+          </Link>
         </Button>
       </DataTableToolbar>
     </DataTable>

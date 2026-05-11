@@ -30,7 +30,7 @@ Tabs: Profile (name/slug), Members, Invitations, Campaigns, Settings, Stripe, Da
 
 **Settings tab**: payout mode (auto/manual) and platform metadata (dynamic list of platform + follower count entries). Saved via `adminUpdateCreatorSettingsAction`.
 
-**Stripe tab**: read-only Stripe Connect account status, onboarding progress, pending requirements.
+**Stripe tab**: read-only Stripe Connect account status, onboarding progress, pending requirements. Includes a "Generate onboarding link" button (in the Payouts tab's Stripe Connect section) that calls `adminCreateOnboardingLinkAction` to create a fresh `account_onboarding` link via Stripe and copies the URL to the admin's clipboard for sharing with the creator.
 
 ### Creator List
 The creator list table includes a **Stripe verification status** column showing: Verified (details submitted + can receive payouts), Incomplete (details submitted but can't receive), or Pending. Statuses fetched in parallel from Stripe API at page render.
@@ -49,6 +49,19 @@ The creator list table includes a **Stripe verification status** column showing:
 | Creator settings card | `features/organizations/components/admin/creator-settings-card.tsx` |
 | Billing card | `features/organizations/components/admin/stripe-billing-card.tsx` |
 | List columns | `features/organizations/components/admin/columns.tsx` |
+
+## Platform settings (`/admin/settings`)
+
+The admin organisation is a third subtype of `Organization` — a `Platform` row sibling to `Brand`/`Creator`. There is exactly one `Platform` in production: it carries Eggflame's legal name, registered address, tax ID, and tax ID type. Those values are consumed by self-billed creator invoices.
+
+The `/admin/settings` page renders a form bound to the single `Platform` row and saves via `adminSavePlatformSettingsAction` (next-safe-action under `adminActionClient`, Zod-validated).
+
+Bootstrap:
+
+- `pnpm script:create-admin` creates the admin user, the admin organisation, and a `Platform` row in one shot.
+- `pnpm script:migrate-admin-org-to-platform` repoints an existing admin organisation from `Brand` to `Platform` while preserving `organizationId` (so admin sessions and members stay attached). Idempotent.
+
+`adminActionClient` resolves the active organisation's `Platform` row when the session has an `activeOrganizationId`, exposed as `ctx.platform` for downstream actions that need the platform's legal/tax fields.
 
 ## Data Model Notes
 

@@ -31,7 +31,7 @@ export type UpdateLineItemInput = z.infer<typeof updateLineItemSchema>;
 
 export const updateCampaignFeeSchema = z.object({
   campaignId: z.string(),
-  feeAmount: z.number().min(0, "Fee must be non-negative"),
+  platformFeeAmount: z.number().min(0, "Fee must be non-negative"),
 });
 
 export type UpdateCampaignFeeInput = z.infer<typeof updateCampaignFeeSchema>;
@@ -55,6 +55,9 @@ export const createCampaignSchema = z.object({
   referenceId: z.string().optional(),
   status: campaignStatusSchema.optional(),
   lineItems: z.array(createLineItemSchema).optional(),
+  // Platform fee amount in major currency units (e.g. dollars, not cents).
+  // Persisted as Int cents in the database.
+  platformFeeAmount: z.number().min(0, "Fee must be non-negative").optional(),
 });
 
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;

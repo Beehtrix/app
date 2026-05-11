@@ -22,10 +22,10 @@ End-to-end billing flow: Admin creates a campaign (with platform fee rate) → c
 | `stripeTransferAmount`   | Cached transfer amount in cents                    |
 | `stripeTransferCurrency` | Cached transfer currency                           |
 | `stripeTransferCreatedAt`| Cached transfer creation timestamp                 |
-| `platformFeeRate`        | Fee % snapshot at campaign creation time           |
-| `campaignId`             | Which campaign (unique — one payout per campaign)  |
+| `selfBillingStatus`      | `pending` / `issued` / `failed` self-billed invoice state |
+| `campaignId`             | Which campaign                                     |
 
-The creator is derived through `Campaign → Creator`. The `platformFeeRate` lives on the Payout, not the Campaign, to support future multi-creator campaigns. Transfer fields are populated when a payout is released and updated via webhooks. A backfill script (`src/scripts/backfill-payout-stripe-fields.ts`) can populate existing records.
+The creator is derived through `Campaign → Creator`. The platform fee lives on the campaign as `platformFeeAmount` (cents in campaign currency). Transfer fields are populated when a payout is released and updated via webhooks. A backfill script (`src/scripts/backfill-payout-stripe-fields.ts`) can populate existing records. Self-billed creator invoices issued per released payout are tracked separately on the `CreatorInvoice` model — see [`self-billed-invoices.md`](./self-billed-invoices.md).
 
 ### Denormalized Stripe Fields
 
@@ -33,7 +33,10 @@ Invoice financial data (amounts, status, dates, hosted URLs, PDFs) is cached loc
 
 ### Multi-Currency
 
-- **Invoices**: Always in EUR (`currency: "eur"`)
+- **Brand currency**: `Brand.currency` (default `"EUR"`, ISO 4217). The DB is the source of truth for negotiation; Stripe's `Customer.currency` is a downstream constraint that locks on the first finalized invoice.
+  - Sync is one-way: Stripe's `Customer.currency` is read-only and is set automatically by Stripe when the first invoice is finalized in a given currency. We record the negotiated currency on the Stripe Customer's `metadata.eggflame_currency` at creation time so it round-trips to the dashboard. There is no reverse webhook sync — `customer.updated` does not carry meaningful currency changes for this flow.
+  - Locking: editable until any of the brand's invoices is finalized (i.e. `stripeInvoiceStatus` is anything other than `null` or `"draft"`). After that, the admin form renders the field read-only with "Locked by the first finalized invoice." `adminSaveBillingInfoAction` enforces this server-side too — `isBrandCurrencyLocked()` lives in `features/brands/db.ts`.
+- **Invoices**: Created in the campaign's snapshotted currency (`Campaign.currency`, itself snapshotted from `Brand.currency` at campaign creation). `createStripeInvoice` accepts a `currency` argument (lowercased before sending to Stripe). The denormalized `Invoice.currency` field mirrors the campaign currency at creation time so historical invoices remain readable; `Invoice.stripeInvoiceCurrency` continues to mirror the value Stripe returns on the finalized invoice.
 - **Payouts**: Stripe auto-converts EUR to the creator's settlement currency
 - **Estimated payout display**: The admin campaign UI shows an estimated payout per line item in the creator's currency (`Creator.currency`, populated from `account.defaults.currency` on Stripe Connect verification). Conversion uses ECB mid-market rates from frankfurter.app, persisted in the `FxRate` collection and lazily refreshed on first access of the day. If the rate cannot be obtained, the estimate is hidden — the EUR invoice is still authoritative. See [`src/lib/fx.ts`](../../src/lib/fx.ts). Stripe applies its own FX at transfer time, so this is an approximation only.
 
@@ -77,7 +80,16 @@ Individual payouts can be released from:
 - **Invoice detail page** (`/admin/invoices/[id]`) — each payout row has its own "Release" button
 - **Campaign detail page** (`/admin/campaigns/[id]`, Payouts tab) — per-creator release buttons
 
-Uses `adminReleaseSinglePayoutAction` which takes a `payoutId`, verifies the creator's Stripe status, creates a transfer, and updates the payout record.
+Uses `adminReleaseSinglePayoutAction` which takes a `payoutId`, gates on `Campaign.status === "completed"` and the creator's Stripe verification, then runs the multi-currency money path:
+
+1. **FX Quote A** — `Brand.currency → EUR` via Stripe FX Quotes API (`features/payouts/fx-quotes.ts`). The EUR Transfer amount is computed per line item with `Math.round`; cumulative rounding contributes to the realised-margin / FX-correction line at campaign settlement (PRD #87 user story #22).
+2. **FX Quote B** — `EUR → Creator.currency` locked at Transfer time and passed as `fx_quote` so the creator's landing amount is predictable.
+3. **Stripe Transfer** — created via `createStripeTransfer` (`features/payouts/stripe.ts`) with `currency: "eur"`, the connected account as destination, and `source_transaction` **only** for card-paid brand invoices (ACH/SEPA settle later via webhook). The idempotency key is `payout-{payoutId}`.
+4. **Self-billed invoice** — issued via the primitive in `features/creator-invoices/issue-self-billed-invoice.ts` (#96). On success, `Payout.selfBillingStatus` flips to `issued`. If the Transfer succeeded but invoice issuance failed, the status flips to `failed` (retryable — re-running the action is safe at every step thanks to `payoutId`-derived idempotency keys at every Stripe call).
+
+Pure transfer-math helpers live in `features/payouts/transfer-math.ts` (EUR pass-through, rounding, multi-line-item summation, realised-margin formula) with unit tests under `transfer-math.test.ts`.
+
+The release flow itself lives in `features/payouts/release-payout.ts` as `releasePayoutCore({ payoutId })`. Both manual and auto callers go through this single function — same eligibility gates, same FX/Transfer/self-billed-invoice sequence, same idempotency keys, same admin-notification surface on Transfer-success / issuance-failure. The manual server action is a thin wrapper that maps the structured outcome (`released` / `already_released` / `deferred` / `ineligible` / `issuance_failed`) to either a return value or an `ActionError`.
 
 ### Per-Invoice Release
 
@@ -96,7 +108,11 @@ When a payout is successfully released (manual or automatic), the creator receiv
 Each creator has a `payoutMode` field (default: `"manual"`). Admins can toggle between `manual` and `auto` on the creator detail page (Settings tab).
 
 - **Manual**: Payouts are only released via admin actions (per-payout, per-invoice, or bulk)
-- **Auto**: When the Stripe webhook receives `invoice.paid`, payouts are automatically released if the creator's Stripe account is verified. Unverified creators' payouts remain pending for admin review.
+- **Auto**: Auto-mode payouts share the same `releasePayoutCore` as manual mode — same gates, same FX/Transfer/self-billed-invoice sequence, same idempotency, same failure surface. There are two triggers:
+  1. `invoice.paid` webhook (`features/invoices/webhooks.ts`) calls `releaseAutoPayoutsForCampaign`. Payouts whose campaign is not yet `completed` are logged as **deferred** (not errors) and retried by the next trigger.
+  2. The campaign-status transition to `completed` (`adminTransitionCampaignStatusAction`) calls the same sweep when the brand-side invoice is already paid. Without this, an `invoice.paid` event arriving before the campaign is completed would leave auto payouts deferred forever.
+
+  Ineligible payouts (creator not Stripe-verified, no self-billing agreement, no tax country, etc.) are skipped per-payout — the rest of the loop continues.
 
 ### CSV Export
 
@@ -156,10 +172,12 @@ sequenceDiagram
 | `features/invoices/db.ts`               | Invoice DB queries + enrichment                   |
 | `features/invoices/campaign-invoice.ts` | Auto-invoice + payout orchestration               |
 | `features/payouts/stripe.ts`            | Stripe Transfer helpers                           |
+| `features/payouts/release-payout.ts`    | Shared release core (manual + auto) + auto-sweep  |
 | `features/payouts/db.ts`                | Payout DB queries + enrichment + summary          |
 | `features/payouts/email.ts`             | Payout released email notification                |
 | `features/payouts/actions/`             | Server actions: release, bulk release, CSV export |
-| `app/api/stripe/webhook/route.ts`      | Stripe webhook: invoice.paid, transfer.*, account.updated |
+| `app/api/stripe/webhook/route.ts`         | Stripe platform webhook: invoice.paid, transfer.*       |
+| `app/api/stripe/webhook/connect/route.ts` | Stripe Connect webhook: account.updated (+ capability.updated, person.updated) |
 
 ## Routes
 
@@ -171,17 +189,36 @@ sequenceDiagram
 | `/dashboard/invoices`  | Brand   | View & pay invoices                            |
 | `/dashboard/payouts`   | Creator | View payouts                                   |
 
-## Stripe Webhook
+## Stripe Webhooks
 
-Endpoint: `POST /api/stripe/webhook` — verifies signatures via `STRIPE_WEBHOOK_SECRET`.
+Two separate endpoints, each with its own signing secret. Both verify the
+`stripe-signature` header against their respective secret and reject any event
+type outside their allowlist with HTTP 400.
 
-### Handled Events
+### Platform-account endpoint
+
+`POST /api/stripe/webhook` — verifies signatures via `STRIPE_WEBHOOK_SECRET_PLATFORM`.
+
+In the Stripe dashboard, configure this as a normal (account) endpoint
+subscribed to: `invoice.*`, `transfer.*`, `charge.*`, `payment_intent.*`.
 
 | Event | Action |
 | --- | --- |
 | `invoice.paid` | Finds the matching Invoice record, then auto-releases payouts for creators with `payoutMode: "auto"` (checking Stripe verification first). Manual-mode creators' payouts are left for admin release. |
 | `transfer.created` / `transfer.updated` | Updates the payout record if the transfer is already linked, or links an unlinked payout via campaign metadata. |
+
+### Connect endpoint
+
+`POST /api/stripe/webhook/connect` — verifies signatures via `STRIPE_WEBHOOK_SECRET_CONNECT`.
+
+In the Stripe dashboard, configure this as a **Connect** endpoint subscribed to:
+`account.updated`, `capability.updated`, `person.updated`. Connected-account
+`invoice.*` events will land here in a later slice.
+
+| Event | Action |
+| --- | --- |
 | `account.updated` | Updates the creator's `stripeVerified` and `currency` fields based on live Stripe account status (`account.defaults.currency`). |
+| `capability.updated` / `person.updated` | Acknowledged for visibility; verification state is re-derived from the `account.updated` event Stripe fires alongside. |
 
 ### Stripe Verification Caching
 

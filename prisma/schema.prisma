@@ -66,6 +66,7 @@ enum NotificationType {
   invoice_paid
   invoice_past_due
   transfer_failed
+  self_billing_failed
   creator_verified
   generic
 }
@@ -158,6 +159,7 @@ model Organization {
   invitations Invitation[]
   brand       Brand?
   creator     Creator?
+  platform    Platform?
 
   approvalStatus ApprovalStatus?
 
@@ -171,8 +173,10 @@ model Brand {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   stripeCustomerId     String?
+  billingEmail         String?
   billingAddress       Address?
   taxId                String?
+  currency             String   @default("EUR")
   paymentTerms         Int?
   autoFinalizeInvoices Boolean  @default(false)
   platformMetadata     Json?
@@ -190,19 +194,40 @@ model Creator {
   organizationId String       @unique @db.ObjectId
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  stripeAccountId  String?
-  stripeVerified   Boolean @default(false)
-  currency         String  @default("EUR")
-  taxId            String?
-  payoutMode       String  @default("manual")
-  platformMetadata Json?
+  stripeAccountId       String?
+  stripeVerified        Boolean   @default(false)
+  currency              String    @default("EUR")
+  taxId                 String?
+  taxIdType             String?
+  taxCountry            String?
+  selfBillingAgreedAt   DateTime?
+  stripeBuyerCustomerId String?
+  payoutMode            String    @default("manual")
+  platformMetadata      Json?
 
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   campaignLineItems CampaignLineItem[]
   channels          Channel[]
+  creatorInvoices   CreatorInvoice[]
 
   @@map("creator")
+}
+
+model Platform {
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  organizationId String       @unique @db.ObjectId
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  legalName String
+  address   Address?
+  taxId     String?
+  taxIdType String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("platform")
 }
 
 model Channel {
@@ -227,16 +252,18 @@ model Campaign {
   brief       String?
   referenceId String?
   status      CampaignStatus @default(draft)
-  feeAmount   Int            @default(0) // cents EUR — Eggflame platform fee
+  currency    String         @default("EUR") // snapshotted from Brand.currency at creation; never mutated
+  platformFeeAmount Int      @default(0) // cents in campaign currency — Eggflame platform fee
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
   brandId String @db.ObjectId
   brand   Brand  @relation(fields: [brandId], references: [id])
 
-  lineItems CampaignLineItem[]
-  invoices  Invoice[]
-  payouts   Payout[]
+  lineItems       CampaignLineItem[]
+  invoices        Invoice[]
+  payouts         Payout[]
+  creatorInvoices CreatorInvoice[]
 
   @@index([brandId])
   @@map("campaign")
@@ -245,7 +272,7 @@ model Campaign {
 model CampaignLineItem {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   description String
-  amount      Int // cents EUR
+  amount      Int // cents in campaign currency
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -305,6 +332,9 @@ model Invoice {
   campaignId String   @db.ObjectId
   campaign   Campaign @relation(fields: [campaignId], references: [id])
 
+  // ISO 4217, snapshotted from Campaign.currency at creation time
+  currency String @default("EUR")
+
   // Denormalized Stripe fields (populated at write time, updated via webhooks)
   stripeInvoiceStatus      String?
   stripeInvoiceAmountDue   Int?
@@ -321,11 +351,22 @@ model Invoice {
   @@map("invoice")
 }
 
+enum SelfBillingStatus {
+  pending
+  issued
+  failed
+}
+
 model Payout {
   id               String   @id @default(auto()) @map("_id") @db.ObjectId
   stripeTransferId String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+
+  // ISO 4217, snapshotted from Campaign.currency at payout creation time.
+  // Never mutated after creation — the immutable record of what the creator
+  // earns in campaign currency. Transfer math converts this to EUR via FX.
+  currency String @default("EUR")
 
   campaignId String   @db.ObjectId
   campaign   Campaign @relation(fields: [campaignId], references: [id])
@@ -338,7 +379,51 @@ model Payout {
   stripeTransferCurrency  String?
   stripeTransferCreatedAt DateTime?
 
+  // FX traceability for the brand-currency → EUR conversion at Transfer time
+  // and for the EUR → creator-currency landing rate locked via a second FX
+  // Quote. Stored verbatim from the Stripe FX Quote response so the realised
+  // margin per campaign is reproducible from data we control.
+  brandToEurFxQuoteId    String?
+  brandToEurFxRate       Float?
+  eurToCreatorFxQuoteId  String?
+  eurToCreatorFxRate     Float?
+  creatorCurrencyAmount  Int?
+  creatorCurrency        String?
+
+  selfBillingStatus SelfBillingStatus @default(pending)
+  creatorInvoice    CreatorInvoice?
+
   @@index([campaignId])
   @@index([lineItemId])
   @@map("payout")
+}
+
+model CreatorInvoice {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  stripeInvoiceId String   @unique
+  stripeAccountId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  payoutId String @unique @db.ObjectId
+  payout   Payout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+
+  campaignId String   @db.ObjectId
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+
+  creatorId String  @db.ObjectId
+  creator   Creator @relation(fields: [creatorId], references: [id])
+
+  // Denormalized Stripe invoice fields (populated at write time, updated via webhooks)
+  stripeInvoiceNumber    String?
+  stripeInvoiceStatus    String?
+  stripeInvoiceAmount    Int?
+  stripeInvoiceCurrency  String?
+  stripeInvoiceHostedUrl String?
+  stripeInvoicePdf       String?
+  stripeInvoicePaidAt    DateTime?
+
+  @@index([campaignId])
+  @@index([creatorId])
+  @@map("creator_invoice")
 }

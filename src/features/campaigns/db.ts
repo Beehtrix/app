@@ -11,7 +11,7 @@ import { db } from "@/lib/prisma";
 
 export const getCampaigns = async () => {
   return await db.campaign.findMany({
-    select: { id: true, name: true, status: true },
+    select: { id: true, name: true, status: true, currency: true },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
@@ -132,13 +132,25 @@ export const createCampaign = async (
 ) => {
   const { lineItems, ...campaignData } = data;
 
+  // Snapshot the brand's current currency onto the campaign at creation
+  // time so historical campaigns remain readable if the brand's currency
+  // preference later changes.
+  const brand = await db.brand.findUniqueOrThrow({
+    where: { id: brandId },
+    select: { currency: true },
+  });
+
   return await db.campaign.create({
     data: {
       name: campaignData.name,
       brief: campaignData.brief,
       referenceId: campaignData.referenceId,
       status: campaignData.status ?? "draft",
+      currency: brand.currency,
       brandId,
+      ...(typeof campaignData.platformFeeAmount === "number" && {
+        platformFeeAmount: Math.round(campaignData.platformFeeAmount * 100),
+      }),
       ...(lineItems &&
         lineItems.length > 0 && {
           lineItems: {
@@ -178,10 +190,13 @@ export const updateCampaign = async (
   });
 };
 
-export const updateCampaignFee = async (id: string, feeAmountCents: number) => {
+export const updateCampaignFee = async (
+  id: string,
+  platformFeeAmountCents: number,
+) => {
   return await db.campaign.update({
     where: { id },
-    data: { feeAmount: feeAmountCents },
+    data: { platformFeeAmount: platformFeeAmountCents },
   });
 };
 

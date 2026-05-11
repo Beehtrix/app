@@ -8,9 +8,6 @@ import {
   useMemo,
   useState,
 } from "react";
-import { CreateBrandModalContent } from "@/features/brands/components/admin/create-brand-modal-content";
-import { CreateCampaignModalContent } from "@/features/campaigns/components/admin/create-campaign-modal-content";
-import { CreateCreatorModalContent } from "@/features/creators/components/admin/create-creator-modal-content";
 import { CreateInvoiceModalContent } from "@/features/invoices/components/admin/create-invoice-modal-content";
 import { EntityCreationModal } from "./entity-creation-modal";
 import type { EntityModalContextValue, EntityModalType } from "./types";
@@ -31,7 +28,7 @@ interface EntityModalProviderProps {
     brands: { id: string; name: string }[];
     creators: { id: string; name: string }[];
     verifiedCreators: { id: string; name: string }[];
-    campaigns: { id: string; name: string }[];
+    campaigns: { id: string; name: string; currency: string }[];
   };
 }
 
@@ -98,47 +95,7 @@ function EntityModalRenderer() {
 
   return (
     <>
-      {activeModal === "brand" && (
-        <EntityCreationModal
-          open={true}
-          onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Brands", current: "New Brand" }}
-          submitLabel="Create Brand"
-          isPending={isPending}
-          onSubmit={handleSubmit}
-        >
-          <CreateBrandModalContent ref={contentRef} onSuccess={closeModal} />
-        </EntityCreationModal>
-      )}
-      {/* Other modals will follow the same pattern */}
-      {activeModal === "creator" && (
-        <EntityCreationModal
-          open={true}
-          onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Creators", current: "New Creator" }}
-          submitLabel="Create Creator"
-          isPending={isPending}
-          onSubmit={handleSubmit}
-        >
-          <CreateCreatorModalContent ref={contentRef} onSuccess={closeModal} />
-        </EntityCreationModal>
-      )}
-      {activeModal === "campaign" && (
-        <EntityCreationModal
-          open={true}
-          onOpenChange={(open: boolean) => !open && closeModal()}
-          breadcrumb={{ parent: "Campaigns", current: "New Campaign" }}
-          submitLabel="Create Campaign"
-          isPending={isPending}
-          onSubmit={handleSubmit}
-        >
-          <CreateCampaignModalContent
-            ref={contentRef}
-            onSuccess={closeModal}
-            entityOptions={entityOptions}
-          />
-        </EntityCreationModal>
-      )}
+      {/* Brand, Creator, and Campaign creation have moved to /new routes. */}
       {activeModal === "invoice" && (
         <EntityCreationModal
           open={true}

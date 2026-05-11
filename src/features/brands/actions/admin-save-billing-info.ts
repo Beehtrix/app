@@ -1,7 +1,8 @@
 "use server";
 
 import { z } from "zod";
-import { addressSchema } from "@/features/brands/schema";
+import { isBrandCurrencyLocked } from "@/features/brands/db";
+import { addressSchema, currencySchema } from "@/features/brands/schema";
 import { syncBillingToStripe } from "@/features/brands/stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -9,8 +10,10 @@ import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const adminBillingInfoSchema = z.object({
   organizationId: z.string(),
+  billingEmail: z.email("Invalid email address"),
   billingAddress: addressSchema,
   taxId: z.string().min(1, "Tax ID is required"),
+  currency: currencySchema,
   paymentTerms: z
     .number()
     .int()
@@ -24,8 +27,10 @@ export const adminSaveBillingInfoAction = adminActionClient
   .action(async ({ parsedInput }) => {
     const {
       organizationId,
+      billingEmail,
       billingAddress,
       taxId,
+      currency,
       paymentTerms,
       autoFinalizeInvoices,
     } = parsedInput;
@@ -37,10 +42,20 @@ export const adminSaveBillingInfoAction = adminActionClient
       throw new ActionError("Brand not found");
     }
 
+    // Defence in depth: even if the UI sends a different currency, reject
+    // the change once any of the brand's invoices has been finalized.
+    const currencyChanged = currency !== brand.currency;
+    if (currencyChanged && (await isBrandCurrencyLocked(brand.id))) {
+      throw new ActionError(
+        "Currency is locked by the first finalized invoice and cannot be changed.",
+      );
+    }
+
     try {
       await db.brand.update({
         where: { id: brand.id },
         data: {
+          billingEmail,
           billingAddress: {
             line1: billingAddress.line1,
             line2: billingAddress.line2 ?? null,
@@ -50,6 +65,7 @@ export const adminSaveBillingInfoAction = adminActionClient
             country: billingAddress.country,
           },
           taxId: taxId || null,
+          currency,
           paymentTerms,
           autoFinalizeInvoices,
         },
@@ -60,6 +76,7 @@ export const adminSaveBillingInfoAction = adminActionClient
           brand.stripeCustomerId,
           billingAddress,
           taxId,
+          billingEmail,
         );
       }
 

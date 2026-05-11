@@ -61,7 +61,7 @@ export function CommandSearch() {
   );
 
   const create = useCallback(
-    (type: "brand" | "creator" | "campaign" | "invoice") => {
+    (type: "invoice") => {
       setOpen(false);
       openModal(type);
     },
@@ -96,15 +96,15 @@ export function CommandSearch() {
           </CommandGroup>
           <CommandSeparator />
           <CommandGroup heading="Quick Actions">
-            <CommandItem onSelect={() => create("brand")}>
+            <CommandItem onSelect={() => navigate("/admin/brands/new")}>
               <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
               New Brand
             </CommandItem>
-            <CommandItem onSelect={() => create("creator")}>
+            <CommandItem onSelect={() => navigate("/admin/creators/new")}>
               <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
               New Creator
             </CommandItem>
-            <CommandItem onSelect={() => create("campaign")}>
+            <CommandItem onSelect={() => navigate("/admin/campaigns/new")}>
               <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
               New Campaign
             </CommandItem>

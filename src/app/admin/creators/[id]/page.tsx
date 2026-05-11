@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { TabCount } from "@/components/shared/admin/shared/tab-count";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
@@ -17,7 +18,6 @@ import { PayoutsSection } from "@/features/creators/components/admin/payouts-sec
 import { getCreatorDetail } from "@/features/creators/db";
 import { getStripeAccountStatus } from "@/features/creators/stripe";
 import { requireAdmin } from "@/lib/auth-helpers";
-import { notFound } from "next/navigation";
 
 export default async function CreatorDetailPage({
   params,
@@ -30,7 +30,7 @@ export default async function CreatorDetailPage({
 
   const org = await getCreatorDetail(id);
 
-  if (!org || !org.creator) {
+  if (!org?.creator) {
     notFound();
   }
 
@@ -123,14 +123,13 @@ export default async function CreatorDetailPage({
               brand: { name: c.brand.organization.name },
             }))}
             relatedLabel="Brand"
-            brandId={brands[0]?.id || ""}
-            brands={brands}
           />
         </AnimatedTabsContent>
 
         <AnimatedTabsContent value="payouts">
           <PayoutsSection
             organizationId={org.id}
+            creatorId={creator.id}
             payoutMode={creator.payoutMode}
             platformMetadata={
               creator.platformMetadata as React.ComponentProps<

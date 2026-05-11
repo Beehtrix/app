@@ -1,91 +1,50 @@
 "use server";
 
-import { getStripeAccountStatus } from "@/features/creators/stripe";
-import { updatePayoutTransfer } from "@/features/payouts/db";
-import { sendPayoutReleasedEmail } from "@/features/payouts/email";
+import { releasePayoutCore } from "@/features/payouts/release-payout";
 import { releaseSinglePayoutSchema } from "@/features/payouts/schema";
-import {
-  createStripeTransfer,
-  extractStripeTransferFields,
-} from "@/features/payouts/stripe";
-import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
+/**
+ * Release a single payout to the creator (manual mode).
+ *
+ * Thin wrapper around `releasePayoutCore` — the same shared release flow
+ * runs in auto-mode via the `invoice.paid` webhook and the
+ * campaign-completed sweep (#100). Eligibility gates, FX quotes, Stripe
+ * Transfer, self-billed invoice issuance, idempotency keys, and the
+ * Transfer-succeeded-but-issuance-failed notification surface all live
+ * in `releasePayoutCore`.
+ *
+ * Outcome translation:
+ *   - `released`         → success, action returns transfer details.
+ *   - `already_released` → success (returns existing transfer). Manual
+ *     callers may re-click; idempotency keeps it safe.
+ *   - `deferred`         → manual surfaces this as an ActionError because
+ *     the admin should mark the campaign completed before releasing.
+ *   - `ineligible`       → ActionError with the structured reason.
+ *   - `issuance_failed`  → ActionError; `selfBillingStatus` is `failed`
+ *     and the admin notification has already been emitted.
+ */
 export const adminReleaseSinglePayoutAction = adminActionClient
   .inputSchema(releaseSinglePayoutSchema)
   .action(async ({ parsedInput }) => {
-    const { payoutId } = parsedInput;
+    const result = await releasePayoutCore({ payoutId: parsedInput.payoutId });
 
-    const payout = await db.payout.findUnique({
-      where: { id: payoutId },
-      include: {
-        lineItem: {
-          include: { creator: { include: { organization: true } } },
-        },
-        campaign: true,
-      },
-    });
-
-    if (!payout) {
-      throw new ActionError("Payout not found");
+    switch (result.kind) {
+      case "released":
+        return {
+          payoutId: result.payoutId,
+          transferId: result.transferId,
+          amount: result.amountCents,
+        };
+      case "already_released":
+        return {
+          payoutId: result.payoutId,
+          transferId: result.transferId,
+          amount: 0,
+        };
+      case "deferred":
+      case "ineligible":
+      case "issuance_failed":
+        throw new ActionError(result.reason);
     }
-
-    if (payout.stripeTransferId) {
-      throw new ActionError("Payout has already been released");
-    }
-
-    const creator = payout.lineItem?.creator;
-    if (!creator?.stripeAccountId) {
-      throw new ActionError("Creator does not have a Stripe account connected");
-    }
-
-    // Verify creator's Stripe account is still verified
-    const stripeStatus = await getStripeAccountStatus(creator.stripeAccountId);
-    if (!stripeStatus.isDetailsSubmitted || !stripeStatus.canReceivePayouts) {
-      throw new ActionError(
-        `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeStatus.currentlyDue.join(", ") || "account not fully configured"}`,
-      );
-    }
-
-    const amountCents = payout.lineItem?.amount ?? 0;
-    if (amountCents <= 0) {
-      throw new ActionError("Payout amount must be greater than zero");
-    }
-
-    const transfer = await createStripeTransfer({
-      amountCents,
-      stripeAccountId: creator.stripeAccountId,
-      campaignId: payout.campaignId,
-      idempotencyKey: `payout-${payout.id}`,
-    });
-
-    await updatePayoutTransfer(
-      payout.id,
-      transfer.id,
-      extractStripeTransferFields(transfer),
-    );
-
-    logger.info(
-      {
-        payoutId: payout.id,
-        transferId: transfer.id,
-        campaignId: payout.campaignId,
-        creatorId: creator.id,
-        amountCents,
-      },
-      "Single payout released to creator",
-    );
-
-    await sendPayoutReleasedEmail({
-      creatorId: creator.id,
-      campaignName: payout.campaign.name,
-      amountCents,
-    });
-
-    return {
-      payoutId: payout.id,
-      transferId: transfer.id,
-      amount: amountCents,
-    };
   });
