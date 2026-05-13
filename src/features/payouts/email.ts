@@ -5,8 +5,6 @@ import { formatCurrency } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 
-const dashboardUrl = `${process.env.NEXT_PUBLIC_APP_URL}/dashboard`;
-
 async function getCreatorEmail(creatorOrgId: string): Promise<string | null> {
   const member = await db.member.findFirst({
     where: { organizationId: creatorOrgId, role: "owner" },
@@ -39,7 +37,6 @@ export async function sendPayoutReleasedEmail({
         PayoutReleasedEmail({
           campaignName,
           amount: formatCurrency(amountCents),
-          dashboardUrl,
         }),
       ),
     );

@@ -5,8 +5,8 @@ import { isAuthenticated } from "@/lib/auth-helpers";
 async function ForgotPasswordPage() {
   const session = await isAuthenticated();
 
-  if (session?.user) {
-    redirect("/dashboard");
+  if (session?.user && session.user.role === "admin") {
+    redirect("/admin");
   }
 
   return (

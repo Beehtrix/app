@@ -9,8 +9,8 @@ type Props = {
 async function ResetPasswordPage({ searchParams }: Props) {
   const session = await isAuthenticated();
 
-  if (session?.user) {
-    redirect("/dashboard");
+  if (session?.user && session.user.role === "admin") {
+    redirect("/admin");
   }
 
   const { token } = await searchParams;

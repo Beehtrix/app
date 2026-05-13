@@ -16,8 +16,6 @@ export const createOnboardingLinkAction = creatorActionClient.action(
       const accountLink = await stripe.accountLinks.create({
         account: stripeAccountId,
         type: "account_onboarding",
-        refresh_url: `${process.env.BETTER_AUTH_URL}/dashboard`,
-        return_url: `${process.env.BETTER_AUTH_URL}/dashboard`,
       });
 
       return { url: accountLink.url };
