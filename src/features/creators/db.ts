@@ -51,6 +51,7 @@ export const getVerifiedCreatorsForCampaignCreate = async () => {
           handle: true,
           followerCount: true,
         },
+        orderBy: [{ followerCount: "desc" }, { createdAt: "asc" }],
         take: 1,
       },
     },
@@ -76,7 +77,13 @@ export const getCreatorDetail = async (organizationId: string) => {
   const org = await db.organization.findFirst({
     where: { id: organizationId, creator: { isNot: null } },
     include: {
-      creator: true,
+      creator: {
+        include: {
+          channels: {
+            orderBy: [{ followerCount: "desc" }, { createdAt: "asc" }],
+          },
+        },
+      },
       members: {
         include: { user: { select: { id: true, name: true, email: true } } },
       },

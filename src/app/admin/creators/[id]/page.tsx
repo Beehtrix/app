@@ -91,13 +91,7 @@ export default async function CreatorDetailPage({
             <Separator />
             <CreatorSettingsSection
               organizationId={org.id}
-              platformMetadata={
-                creator.platformMetadata as Array<{
-                  platform: string;
-                  followerCount: number;
-                }> | null
-              }
-              payoutMode={creator.payoutMode}
+              channels={creator.channels}
             />
             <Separator />
             <DeleteOrganizationSection
@@ -131,11 +125,6 @@ export default async function CreatorDetailPage({
             organizationId={org.id}
             creatorId={creator.id}
             payoutMode={creator.payoutMode}
-            platformMetadata={
-              creator.platformMetadata as React.ComponentProps<
-                typeof PayoutsSection
-              >["platformMetadata"]
-            }
             stripeAccountId={creator.stripeAccountId}
             stripeStatus={stripeStatus}
           />

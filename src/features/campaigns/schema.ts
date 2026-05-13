@@ -14,7 +14,9 @@ export const campaignStatusSchema = z.enum(CAMPAIGN_STATUSES);
 // --- line item schemas ---
 
 export const createLineItemSchema = z.object({
-  description: z.string().min(1, "Description is required"),
+  // The new campaign UI treats a line item as a creator engagement, so the
+  // free-text description is optional; legacy dialogs still allow setting it.
+  description: z.string().optional(),
   amount: z.number().min(0.01, "Amount must be at least €0.01"),
   creatorId: z.string().min(1, "Creator is required"),
 });
@@ -22,7 +24,7 @@ export const createLineItemSchema = z.object({
 export type CreateLineItemInput = z.infer<typeof createLineItemSchema>;
 
 export const updateLineItemSchema = z.object({
-  description: z.string().min(1, "Description is required").optional(),
+  description: z.string().optional(),
   amount: z.number().min(0.01, "Amount must be at least €0.01").optional(),
   creatorId: z.string().min(1).optional(),
 });

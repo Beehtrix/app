@@ -13,14 +13,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
-import {
-  Controller,
-  useFieldArray,
-  useForm,
-  useWatch,
-} from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import {
+  PLATFORM_LABELS,
+  PlatformIcon,
+} from "@/components/shared/platform-icon";
+import { StatusBadge } from "@/components/shared/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,18 +47,13 @@ import {
 } from "@/components/ui/sticky-footer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  PLATFORM_LABELS,
-  PlatformIcon,
-} from "@/components/shared/platform-icon";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { adminCreateCampaignAction } from "@/features/campaigns/actions";
 import { createCampaignSchema } from "@/features/campaigns/schema";
+import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { useLocalStorageDraft } from "@/hooks/use-localstorage-draft";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
-import type { ChannelPlatform } from "@/generated/prisma/enums";
 
 const DRAFT_KEY = "eggflame:draft:campaign-new";
 
@@ -189,6 +184,9 @@ export function CampaignCreatePage({
     const restored = draft.restore();
     if (restored) {
       form.reset(restored.value, { keepDirty: true });
+      // form.reset doesn't always sync useFieldArray's internal `fields` for
+      // nested arrays — explicitly replace so the rendered rows match state.
+      replace(restored.value.lineItems ?? []);
       toast.success("Restored your unsaved campaign", {
         description: `From ${formatTimeAgo(restored.savedAt)} — saved locally on this device.`,
         action: {
@@ -196,11 +194,12 @@ export function CampaignCreatePage({
           onClick: () => {
             draft.clear();
             form.reset(emptyDefaults());
+            replace([]);
           },
         },
       });
     }
-  }, [draft, form]);
+  }, [draft, form, replace]);
 
   const watched = useWatch({ control: form.control });
   React.useEffect(() => {
@@ -210,10 +209,13 @@ export function CampaignCreatePage({
 
   useDirtyGuard(form.formState.isDirty && !hasSubmittedRef.current);
 
-  const brandId = form.watch("brandId");
-  const status = form.watch("status");
-  const lineItemsValue = form.watch("lineItems");
-  const platformFeeValue = form.watch("platformFeeAmount") ?? 0;
+  const brandId = useWatch({ control: form.control, name: "brandId" });
+  const status = useWatch({ control: form.control, name: "status" });
+  const lineItemsValue =
+    useWatch({ control: form.control, name: "lineItems" }) ?? [];
+  const platformFeeValue =
+    useWatch({ control: form.control, name: "platformFeeAmount" }) ?? 0;
+  const nameValue = useWatch({ control: form.control, name: "name" }) ?? "";
 
   const selectedBrand = React.useMemo(
     () => brands.find((b) => b.id === brandId) ?? null,
@@ -235,7 +237,9 @@ export function CampaignCreatePage({
         hasSubmittedRef.current = true;
         draft.clear();
         toast.success(
-          status === "active" ? "Campaign created and activated" : "Campaign saved as draft",
+          status === "active"
+            ? "Campaign created and activated"
+            : "Campaign saved as draft",
         );
         const id = data?.campaign?.id;
         if (id) {
@@ -253,8 +257,7 @@ export function CampaignCreatePage({
   const isPending = actionStatus === "executing";
 
   // Validation gates per Q4: draft = name + brand; activate adds ≥1 valid line item.
-  const draftReady =
-    form.watch("name").length >= 1 && Boolean(brandId);
+  const draftReady = nameValue.length >= 1 && Boolean(brandId);
   const allLineItemsValid =
     lineItemsValue.length > 0 &&
     lineItemsValue.every(
@@ -651,11 +654,7 @@ export function CampaignCreatePage({
                           </span>
                           <span className="text-xs text-muted-foreground">
                             ·{" "}
-                            {
-                              PLATFORM_LABELS[
-                                liCreator.primaryChannel.platform
-                              ]
-                            }
+                            {PLATFORM_LABELS[liCreator.primaryChannel.platform]}
                           </span>
                         </>
                       ) : (

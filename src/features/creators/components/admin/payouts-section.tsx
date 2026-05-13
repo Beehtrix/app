@@ -29,23 +29,10 @@ const payoutModeSchema = z.object({
 
 type PayoutModeValues = z.infer<typeof payoutModeSchema>;
 
-type PlatformEntry = {
-  platform:
-    | "youtube"
-    | "instagram"
-    | "tiktok"
-    | "twitter"
-    | "linkedin"
-    | "substack"
-    | "other";
-  followerCount: number;
-};
-
 interface PayoutsSectionProps {
   organizationId: string;
   creatorId: string;
   payoutMode: string;
-  platformMetadata: PlatformEntry[] | null;
   stripeAccountId: string | null;
   stripeStatus: {
     isDetailsSubmitted: boolean;
@@ -58,7 +45,6 @@ export function PayoutsSection({
   organizationId,
   creatorId,
   payoutMode,
-  platformMetadata,
   stripeAccountId,
   stripeStatus,
 }: PayoutsSectionProps) {
@@ -67,7 +53,6 @@ export function PayoutsSection({
       <PayoutModeSection
         organizationId={organizationId}
         payoutMode={payoutMode}
-        platformMetadata={platformMetadata}
       />
       <StripeConnectSection
         creatorId={creatorId}
@@ -81,11 +66,9 @@ export function PayoutsSection({
 function PayoutModeSection({
   organizationId,
   payoutMode,
-  platformMetadata,
 }: {
   organizationId: string;
   payoutMode: string;
-  platformMetadata: PlatformEntry[] | null;
 }) {
   const router = useRouter();
 
@@ -115,7 +98,6 @@ function PayoutModeSection({
     await executeAsync({
       organizationId,
       payoutMode: values.payoutMode,
-      platformMetadata: platformMetadata ?? [],
     });
   }
 

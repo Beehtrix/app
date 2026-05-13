@@ -24,8 +24,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { adminUpdateCreatorSettingsAction } from "@/features/creators/actions";
-import { platformEntrySchema } from "@/features/creators/schema";
+import { adminUpdateCreatorChannelsAction } from "@/features/creators/actions";
+import { channelEntrySchema } from "@/features/creators/schema";
+import type { ChannelPlatform } from "@/generated/prisma/enums";
 
 const PLATFORMS = [
   { value: "youtube", label: "YouTube" },
@@ -38,40 +39,51 @@ const PLATFORMS = [
 ] as const;
 
 const schema = z.object({
-  platformMetadata: z.array(platformEntrySchema),
+  channels: z.array(channelEntrySchema),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 interface CreatorSettingsSectionProps {
   organizationId: string;
-  platformMetadata: Array<{ platform: string; followerCount: number }> | null;
-  payoutMode: string;
+  channels: Array<{
+    id: string;
+    platform: ChannelPlatform;
+    handle: string;
+    url: string | null;
+    followerCount: number | null;
+  }>;
 }
 
 export function CreatorSettingsSection({
   organizationId,
-  platformMetadata,
-  payoutMode,
+  channels,
 }: CreatorSettingsSectionProps) {
   const router = useRouter();
 
+  const defaultValues: FormValues = {
+    channels: channels.map((c) => ({
+      id: c.id,
+      platform: c.platform,
+      handle: c.handle,
+      url: c.url ?? "",
+      followerCount: c.followerCount ?? undefined,
+    })),
+  };
+
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      platformMetadata:
-        (platformMetadata as FormValues["platformMetadata"]) ?? [],
-    },
+    defaultValues,
+    mode: "onBlur",
   });
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
-    name: "platformMetadata",
+    name: "channels",
   });
 
-  const { executeAsync, status } = useAction(adminUpdateCreatorSettingsAction, {
+  const { executeAsync, status } = useAction(adminUpdateCreatorChannelsAction, {
     onSuccess: () => {
-      form.reset(form.getValues());
       toast.success("Channels saved");
       router.refresh();
     },
@@ -88,9 +100,9 @@ export function CreatorSettingsSection({
     if (!isDirty) return;
     await executeAsync({
       organizationId,
-      payoutMode: (payoutMode as "auto" | "manual") ?? "manual",
-      platformMetadata: values.platformMetadata,
+      channels: values.channels,
     });
+    form.reset(values);
   }
 
   return (
@@ -115,18 +127,24 @@ export function CreatorSettingsSection({
               <FieldLabel className="mb-2">Channels</FieldLabel>
               <div className="space-y-2">
                 {fields.map((field, index) => (
-                  <div key={field.id} className="flex gap-2 items-start">
+                  <div
+                    key={field.id}
+                    className="grid gap-2 items-start"
+                    style={{
+                      gridTemplateColumns: "140px 1fr 1fr 120px 32px",
+                    }}
+                  >
                     <Controller
-                      name={`platformMetadata.${index}.platform`}
+                      name={`channels.${index}.platform`}
                       control={form.control}
                       render={({ field: selectField }) => (
-                        <Field className="flex-1">
+                        <Field>
                           <Select
                             value={selectField.value}
                             onValueChange={selectField.onChange}
                           >
                             <SelectTrigger>
-                              <SelectValue placeholder="Select..." />
+                              <SelectValue placeholder="Platform" />
                             </SelectTrigger>
                             <SelectContent>
                               {PLATFORMS.map((p) => (
@@ -140,19 +158,45 @@ export function CreatorSettingsSection({
                       )}
                     />
                     <Controller
-                      name={`platformMetadata.${index}.followerCount`}
+                      name={`channels.${index}.handle`}
+                      control={form.control}
+                      render={({ field: handleField, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                          <Input
+                            {...handleField}
+                            placeholder="Handle (e.g. @arjancodes)"
+                          />
+                          <FieldError errors={[fieldState.error]} />
+                        </Field>
+                      )}
+                    />
+                    <Controller
+                      name={`channels.${index}.url`}
+                      control={form.control}
+                      render={({ field: urlField, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                          <Input
+                            {...urlField}
+                            value={urlField.value ?? ""}
+                            placeholder="https://… (optional)"
+                          />
+                          <FieldError errors={[fieldState.error]} />
+                        </Field>
+                      )}
+                    />
+                    <Controller
+                      name={`channels.${index}.followerCount`}
                       control={form.control}
                       render={({ field: numField, fieldState }) => (
-                        <Field
-                          data-invalid={fieldState.invalid}
-                          className="flex-1"
-                        >
+                        <Field data-invalid={fieldState.invalid}>
                           <Input
                             type="number"
-                            value={numField.value}
+                            value={numField.value ?? ""}
                             onChange={(e) =>
                               numField.onChange(
-                                e.target.value ? Number(e.target.value) : 0,
+                                e.target.value === ""
+                                  ? undefined
+                                  : Number(e.target.value),
                               )
                             }
                             placeholder="Followers"
@@ -183,7 +227,12 @@ export function CreatorSettingsSection({
                   size="sm"
                   className="text-muted-foreground hover:text-foreground -ml-2"
                   onClick={() =>
-                    append({ platform: "youtube", followerCount: 0 })
+                    append({
+                      platform: "youtube",
+                      handle: "",
+                      url: "",
+                      followerCount: undefined,
+                    })
                   }
                 >
                   <Plus className="size-3.5" />

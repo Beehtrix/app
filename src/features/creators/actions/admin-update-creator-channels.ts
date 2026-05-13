@@ -1,0 +1,67 @@
+"use server";
+
+import { z } from "zod";
+import { channelEntrySchema } from "@/features/creators/schema";
+import { db } from "@/lib/prisma";
+import { ActionError, adminActionClient } from "@/lib/safe-action";
+
+const updateCreatorChannelsSchema = z.object({
+  organizationId: z.string(),
+  channels: z.array(channelEntrySchema),
+});
+
+export const adminUpdateCreatorChannelsAction = adminActionClient
+  .inputSchema(updateCreatorChannelsSchema)
+  .action(async ({ parsedInput }) => {
+    const { organizationId, channels } = parsedInput;
+
+    const creator = await db.creator.findUnique({
+      where: { organizationId },
+      include: { channels: { select: { id: true } } },
+    });
+    if (!creator) {
+      throw new ActionError("Creator not found");
+    }
+
+    const submittedIds = new Set(
+      channels.filter((c) => c.id).map((c) => c.id as string),
+    );
+    const toDelete = creator.channels
+      .map((c) => c.id)
+      .filter((id) => !submittedIds.has(id));
+
+    const toCreate = channels.filter((c) => !c.id);
+    const toUpdate = channels.filter(
+      (c): c is typeof c & { id: string } => Boolean(c.id),
+    );
+
+    if (toDelete.length) {
+      await db.channel.deleteMany({ where: { id: { in: toDelete } } });
+    }
+    for (const c of toUpdate) {
+      await db.channel.update({
+        where: { id: c.id },
+        data: {
+          platform: c.platform,
+          handle: c.handle,
+          url: c.url ? c.url : null,
+          followerCount:
+            typeof c.followerCount === "number" ? c.followerCount : null,
+        },
+      });
+    }
+    if (toCreate.length) {
+      await db.channel.createMany({
+        data: toCreate.map((c) => ({
+          creatorId: creator.id,
+          platform: c.platform,
+          handle: c.handle,
+          url: c.url ? c.url : null,
+          followerCount:
+            typeof c.followerCount === "number" ? c.followerCount : null,
+        })),
+      });
+    }
+
+    return { success: true };
+  });

@@ -155,7 +155,7 @@ export const createCampaign = async (
         lineItems.length > 0 && {
           lineItems: {
             create: lineItems.map((item) => ({
-              description: item.description,
+              description: item.description ?? "",
               amount: Math.round(item.amount * 100),
               creatorId: item.creatorId,
             })),
@@ -246,7 +246,7 @@ export const createLineItem = async (
   return await db.campaignLineItem.create({
     data: {
       campaignId,
-      description: data.description,
+      description: data.description ?? "",
       amount: Math.round(data.amount * 100),
       creatorId: data.creatorId,
     },

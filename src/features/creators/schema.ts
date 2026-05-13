@@ -10,16 +10,27 @@ export const channelPlatformSchema = z.enum([
   "other",
 ]);
 
-// Legacy entry shape used by the existing detail-page settings card. The new
-// create flow uses createChannelSchema (with handle/url) which writes to the
-// Channel model directly. This stays for the JSON-based platformMetadata
-// editor on the detail page until that view is redesigned.
+// Legacy JSON-blob shape retained only for the Creator.platformMetadata field
+// (read by a few payout helpers). All editing now flows through the Channel
+// model via channelEntrySchema below.
 export const platformEntrySchema = z.object({
   platform: channelPlatformSchema,
   followerCount: z.number().int().min(0, "Must be 0 or more"),
 });
 
 export type PlatformEntry = z.infer<typeof platformEntrySchema>;
+
+// Editing an existing creator's channels — same shape as createChannelSchema
+// but `id` is optional so new rows can be added inline.
+export const channelEntrySchema = z.object({
+  id: z.string().optional(),
+  platform: channelPlatformSchema,
+  handle: z.string().min(1, "Handle is required"),
+  url: z.url("Invalid URL").optional().or(z.literal("")),
+  followerCount: z.number().int().min(0, "Must be 0 or more").optional(),
+});
+
+export type ChannelEntry = z.infer<typeof channelEntrySchema>;
 
 // Channels at create-time: platform + handle required so the row is
 // meaningful from day one. URL and follower count are optional metadata.
