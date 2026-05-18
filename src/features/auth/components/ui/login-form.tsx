@@ -1,5 +1,13 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import * as motion from "motion/react-client";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,14 +26,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { loginAction } from "@/features/auth/actions";
 import { cn } from "@/lib/utils";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
-import * as motion from "motion/react-client";
-import { useAction } from "next-safe-action/hooks";
-import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 
 const formSchema = z.object({
   email: z.email("Enter a valid email address"),
@@ -33,10 +33,7 @@ const formSchema = z.object({
   rememberMe: z.boolean(),
 });
 
-export function LoginForm({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
+export function LoginForm({ className }: React.ComponentProps<"div">) {
   const router = useRouter();
 
   const form = useForm<z.infer<typeof formSchema>>({

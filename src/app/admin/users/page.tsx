@@ -35,10 +35,7 @@ export default async function UsersPage() {
 
   return (
     <div className="container mx-auto space-y-6">
-      <Heading
-        title="Users"
-        description="Manage all platform users."
-      />
+      <Heading title="Users" description="Manage all platform users." />
 
       <DataTable data={formattedUsers} basePath="/admin/users" />
     </div>

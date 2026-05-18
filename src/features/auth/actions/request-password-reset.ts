@@ -16,9 +16,7 @@ export const requestPasswordResetAction = actionClient
       });
     } catch (error: unknown) {
       throw new ActionError(
-        error instanceof Error
-          ? error.message
-          : "Failed to send reset link",
+        error instanceof Error ? error.message : "Failed to send reset link",
       );
     }
   });

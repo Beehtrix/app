@@ -9,6 +9,11 @@ import * as React from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
+  PLATFORM_LABELS,
+  PLATFORM_OPTIONS,
+  PlatformIcon,
+} from "@/components/shared/platform-icon";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -32,11 +37,6 @@ import {
   StickyFooter,
   StickyFooterStatus,
 } from "@/components/ui/sticky-footer";
-import {
-  PLATFORM_LABELS,
-  PLATFORM_OPTIONS,
-  PlatformIcon,
-} from "@/components/shared/platform-icon";
 import { adminCreateCreatorAction } from "@/features/creators/actions";
 import {
   type CreateCreatorInput,
@@ -59,11 +59,13 @@ function emptyDefaults(): FormValues {
 
 function formatReach(channels: FormValues["channels"]): string {
   const total = channels.reduce(
-    (sum, c) => sum + (typeof c.followerCount === "number" ? c.followerCount : 0),
+    (sum, c) =>
+      sum + (typeof c.followerCount === "number" ? c.followerCount : 0),
     0,
   );
   if (total === 0) return "— total reach";
-  if (total >= 1_000_000) return `${(total / 1_000_000).toFixed(1)}M total reach`;
+  if (total >= 1_000_000)
+    return `${(total / 1_000_000).toFixed(1)}M total reach`;
   if (total >= 1_000) return `${Math.round(total / 1_000)}K total reach`;
   return `${total} total reach`;
 }
@@ -227,10 +229,7 @@ export function CreatorCreatePage() {
                   control={form.control}
                   name={`channels.${index}.platform`}
                   render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
+                    <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger className="h-9 text-sm">
                         <SelectValue />
                       </SelectTrigger>
@@ -280,7 +279,9 @@ export function CreatorCreatePage() {
                       value={field.value ?? ""}
                       onChange={(e) =>
                         field.onChange(
-                          e.target.value === "" ? undefined : Number(e.target.value),
+                          e.target.value === ""
+                            ? undefined
+                            : Number(e.target.value),
                         )
                       }
                       onBlur={field.onBlur}

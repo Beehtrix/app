@@ -4,6 +4,7 @@ import { ChevronsUpDown, LogOut, ShieldUser } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useNavUser } from "@/components/shared/navigation/nav-user-provider";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +16,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getInitials } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,8 +30,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { useNavUser } from "@/components/shared/navigation/nav-user-provider";
 import { authClient } from "@/lib/auth-client";
+import { getInitials } from "@/lib/utils";
 
 export function NavUser() {
   const user = useNavUser();

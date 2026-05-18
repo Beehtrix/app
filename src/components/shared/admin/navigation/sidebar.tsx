@@ -11,7 +11,6 @@ import {
 import Link from "next/link";
 import type * as React from "react";
 import { Suspense } from "react";
-import { useEntityModal } from "@/components/shared/entity-modal/entity-modal-provider";
 import Brand from "@/components/shared/navigation/brand";
 import { NavMain } from "@/components/shared/navigation/nav-main";
 import { NavUser } from "@/components/shared/navigation/nav-user";
@@ -67,8 +66,6 @@ const navMain = [
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { openModal } = useEntityModal();
-
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="h-14 border-b border-sidebar-border px-4 py-2 flex flex-row items-center justify-between">

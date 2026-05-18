@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 interface StickyFooterProps {
@@ -30,7 +30,10 @@ interface StickyFooterStatusProps {
   message?: React.ReactNode;
 }
 
-export function StickyFooterStatus({ saved, message }: StickyFooterStatusProps) {
+export function StickyFooterStatus({
+  saved,
+  message,
+}: StickyFooterStatusProps) {
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       {saved ? (

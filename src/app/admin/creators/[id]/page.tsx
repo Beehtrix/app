@@ -35,7 +35,7 @@ export default async function CreatorDetailPage({
   }
 
   const creator = org.creator;
-  const brands = await getAllBrands();
+  const _brands = await getAllBrands();
 
   let stripeStatus = null;
   if (creator.stripeAccountId) {

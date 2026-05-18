@@ -745,20 +745,23 @@ export function CampaignCreatePage({
               control={form.control}
               name="status"
               render={({ field }) => (
-                <label
+                <div
                   className={cn(
                     "flex items-center gap-2 text-sm",
                     !brandId && "opacity-60",
                   )}
                 >
                   <Switch
+                    id="campaign-activate-on-save"
                     checked={field.value === "active"}
                     onCheckedChange={(checked) =>
                       field.onChange(checked ? "active" : "draft")
                     }
                   />
-                  <span>Activate on save</span>
-                </label>
+                  <label htmlFor="campaign-activate-on-save">
+                    Activate on save
+                  </label>
+                </div>
               )}
             />
             <Button
@@ -847,7 +850,6 @@ function ReferenceIdField({
             <input
               {...field}
               placeholder="PO-123"
-              autoFocus
               onBlur={() => setEditing(false)}
               className="w-28 bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground/40"
             />

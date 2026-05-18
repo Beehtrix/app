@@ -6,8 +6,8 @@ import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { Button } from "@/components/ui/button";
 import { useDataTable } from "@/hooks/use-data-table";
-import { InviteMemberDialog } from "./invite-member-dialog";
 import type { Invitation } from "./invitations-columns";
+import { InviteMemberDialog } from "./invite-member-dialog";
 import type { Member } from "./members-columns";
 import { createPeopleColumns, type Person } from "./people-columns";
 

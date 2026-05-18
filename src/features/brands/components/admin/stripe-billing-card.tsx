@@ -180,11 +180,7 @@ export function StripeBillingCard({
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel>Billing email</FieldLabel>
-                    <Input
-                      {...field}
-                      type="email"
-                      placeholder="ap@brand.com"
-                    />
+                    <Input {...field} type="email" placeholder="ap@brand.com" />
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}

@@ -31,8 +31,8 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
       .filter((id) => !submittedIds.has(id));
 
     const toCreate = channels.filter((c) => !c.id);
-    const toUpdate = channels.filter(
-      (c): c is typeof c & { id: string } => Boolean(c.id),
+    const toUpdate = channels.filter((c): c is typeof c & { id: string } =>
+      Boolean(c.id),
     );
 
     if (toDelete.length) {

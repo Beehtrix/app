@@ -1,5 +1,3 @@
-import type * as React from "react";
-
 import { Input, type InputProps } from "@/components/ui/input";
 
 const SYMBOLS: Record<string, string> = {

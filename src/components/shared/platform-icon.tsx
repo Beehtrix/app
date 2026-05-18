@@ -1,3 +1,5 @@
+import { Globe } from "lucide-react";
+import type * as React from "react";
 import FacebookIcon from "@/components/shared/icons/facebook.svg";
 import InstagramIcon from "@/components/shared/icons/instagram.svg";
 import LinkedInIcon from "@/components/shared/icons/linkedin.svg";
@@ -7,8 +9,6 @@ import XIcon from "@/components/shared/icons/x.svg";
 import YouTubeIcon from "@/components/shared/icons/youtube.svg";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
-import { Globe } from "lucide-react";
-import type * as React from "react";
 
 // SVGs in this project are loaded via @svgr/webpack, so each import resolves
 // to a React component (not a StaticImageData URL).

@@ -12,12 +12,15 @@ export default function Loading() {
       </header>
 
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-x-12">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <section key={i} className="space-y-3">
+        {["col-a", "col-b"].map((col) => (
+          <section key={col} className="space-y-3">
             <Skeleton className="h-3 w-24" />
             <ul className="divide-y rounded-lg border">
-              {Array.from({ length: 4 }).map((_, j) => (
-                <li key={j} className="flex items-center gap-4 px-4 py-3.5">
+              {["row-a", "row-b", "row-c", "row-d"].map((row) => (
+                <li
+                  key={`${col}-${row}`}
+                  className="flex items-center gap-4 px-4 py-3.5"
+                >
                   <Skeleton className="size-9 rounded-lg" />
                   <div className="flex-1 space-y-1.5">
                     <Skeleton className="h-3.5 w-44" />

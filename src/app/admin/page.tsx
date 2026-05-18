@@ -76,8 +76,8 @@ async function AdminPage() {
           </span>
         ) : (
           <span className="text-[13px] text-muted-foreground">
-            {urgentCount}{" "}
-            {urgentCount === 1 ? "thing needs" : "things need"} your attention
+            {urgentCount} {urgentCount === 1 ? "thing needs" : "things need"}{" "}
+            your attention
           </span>
         )}
       </header>
@@ -212,7 +212,13 @@ function ToneIcon({
   );
 }
 
-function CountPill({ value, tone }: { value: number; tone: "warning" | "info" | "muted" }) {
+function CountPill({
+  value,
+  tone,
+}: {
+  value: number;
+  tone: "warning" | "info" | "muted";
+}) {
   const styles =
     tone === "warning"
       ? "text-warning"

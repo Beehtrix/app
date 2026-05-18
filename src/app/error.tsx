@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-export default function Error({
+export default function GlobalError({
   reset,
 }: {
   error: Error & { digest?: string };
@@ -16,6 +16,7 @@ export default function Error({
       </p>
       <div className="flex gap-2">
         <button
+          type="button"
           onClick={() => reset()}
           className="text-sm underline underline-offset-4"
         >

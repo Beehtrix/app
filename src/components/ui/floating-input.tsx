@@ -64,5 +64,5 @@ const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputProps>(
   },
 );
 
-export { FloatingInput };
 export type { FloatingInputProps };
+export { FloatingInput };

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { TabCount } from "@/components/shared/admin/shared/tab-count";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
@@ -14,7 +15,6 @@ import { StripeBillingCard } from "@/features/brands/components/admin/stripe-bil
 import { getBrandDetail, isBrandCurrencyLocked } from "@/features/brands/db";
 import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/campaigns-sub-data-table";
 import { requireAdmin } from "@/lib/auth-helpers";
-import { notFound } from "next/navigation";
 
 export default async function BrandDetailPage({
   params,
@@ -27,7 +27,7 @@ export default async function BrandDetailPage({
 
   const org = await getBrandDetail(id);
 
-  if (!org || !org.brand) {
+  if (!org?.brand) {
     notFound();
   }
 

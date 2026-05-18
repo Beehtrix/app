@@ -25,7 +25,10 @@ interface DeleteUserSectionProps {
   userName: string;
 }
 
-export function DeleteUserSection({ userId, userName }: DeleteUserSectionProps) {
+export function DeleteUserSection({
+  userId,
+  userName,
+}: DeleteUserSectionProps) {
   const router = useRouter();
 
   const { execute, isPending } = useAction(adminDeleteUserAction, {

@@ -82,7 +82,9 @@ export function extractStripeTransferFields(transfer: Stripe.Transfer) {
  * case we omit `source_transaction` and rely on the webhook to surface
  * settlement later).
  */
-export function isCardPayment(charge: Stripe.Charge | null | undefined): boolean {
+export function isCardPayment(
+  charge: Stripe.Charge | null | undefined,
+): boolean {
   if (!charge) return false;
   const type = charge.payment_method_details?.type;
   return type === "card" || type === "card_present";
@@ -98,8 +100,9 @@ export async function getInvoiceCharge(
   const invoice = await stripe.invoices.retrieve(stripeInvoiceId, {
     expand: ["charge.payment_method_details"],
   });
-  const charge = (invoice as unknown as { charge?: Stripe.Charge | string | null })
-    .charge;
+  const charge = (
+    invoice as unknown as { charge?: Stripe.Charge | string | null }
+  ).charge;
   if (!charge) return null;
   if (typeof charge === "string") {
     return await stripe.charges.retrieve(charge);

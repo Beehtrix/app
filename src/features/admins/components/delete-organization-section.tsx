@@ -49,11 +49,7 @@ export function DeleteOrganizationSection({
       action={
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button
-              variant="destructive"
-              className="px-4"
-              disabled={isPending}
-            >
+            <Button variant="destructive" className="px-4" disabled={isPending}>
               {isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (

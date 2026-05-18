@@ -16,7 +16,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -27,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { adminRevokeSessionAction } from "@/features/auth/actions";
+import { formatDateTime } from "@/lib/format";
 
 interface Session {
   id: string;
@@ -48,7 +48,8 @@ export function UserSessionsTable({ sessions }: UserSessionsTableProps) {
       toast.success("Session revoked");
       router.refresh();
     },
-    onError: ({ error }) => toast.error(error.serverError ?? "Failed to revoke session"),
+    onError: ({ error }) =>
+      toast.error(error.serverError ?? "Failed to revoke session"),
   });
 
   return (
@@ -97,8 +98,8 @@ export function UserSessionsTable({ sessions }: UserSessionsTableProps) {
                       </AlertDialogMedia>
                       <AlertDialogTitle>Revoke this session?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        The user will be signed out on this device and will
-                        need to log in again.
+                        The user will be signed out on this device and will need
+                        to log in again.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

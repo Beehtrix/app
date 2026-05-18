@@ -1,5 +1,13 @@
 "use client";
 
+import { Maximize2, Minimize2, X } from "lucide-react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,14 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { Maximize2, Minimize2, X } from "lucide-react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-} from "react";
 
 /* -------------------------------------------------------------------------
  * Context – shares fullscreen state + onOpenChange across compound children

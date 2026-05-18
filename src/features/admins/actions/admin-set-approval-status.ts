@@ -1,10 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import {
-  getOrganizationById,
-  updateOrganization,
-} from "@/features/admins/db";
+import { getOrganizationById, updateOrganization } from "@/features/admins/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";

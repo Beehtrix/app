@@ -23,7 +23,9 @@ const authSetup = () =>
       },
     },
     appName: "Eggflame",
-    trustedOrigins: [process.env.NEXT_PUBLIC_APP_URL!].filter(Boolean),
+    trustedOrigins: [process.env.NEXT_PUBLIC_APP_URL].filter(
+      (url): url is string => Boolean(url),
+    ),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,

@@ -1,10 +1,10 @@
 import { getStripeAccountStatus } from "@/features/creators/stripe";
 import { createInvoiceRecord } from "@/features/invoices/db";
-import { snapshotPayoutCurrency } from "@/features/payouts/currency-snapshot";
 import {
   createStripeInvoice,
   extractStripeInvoiceFields,
 } from "@/features/invoices/stripe";
+import { snapshotPayoutCurrency } from "@/features/payouts/currency-snapshot";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 

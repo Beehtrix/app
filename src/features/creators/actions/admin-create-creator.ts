@@ -13,9 +13,7 @@ import { resolveUniqueSlug } from "@/lib/slug";
 export const adminCreateCreatorAction = adminActionClient
   .inputSchema(createCreatorSchema)
   .action(
-    async ({
-      parsedInput: { name, ownerEmail, ownerName, channels },
-    }) => {
+    async ({ parsedInput: { name, ownerEmail, ownerName, channels } }) => {
       const slug = await resolveUniqueSlug(
         name,
         async (candidate) => (await getOrganizationBySlug(candidate)) !== null,

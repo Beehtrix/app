@@ -6,7 +6,10 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { getInvoiceById, toEnrichedInvoice } from "@/features/invoices/db";
 import { ReleaseSinglePayoutButton } from "@/features/payouts/components/admin/release-single-payout-button";
-import { getPayoutsByCampaignId, toEnrichedPayouts } from "@/features/payouts/db";
+import {
+  getPayoutsByCampaignId,
+  toEnrichedPayouts,
+} from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
@@ -61,7 +64,9 @@ export default async function AdminInvoiceDetailPage({
       <div className="space-y-8">
         <SectionShell
           title="Invoice"
-          description={enriched.description || "Issued to the brand for this campaign."}
+          description={
+            enriched.description || "Issued to the brand for this campaign."
+          }
           action={
             enriched.hostedInvoiceUrl && (
               <a
@@ -118,9 +123,7 @@ export default async function AdminInvoiceDetailPage({
               {payouts.map((payout) => {
                 const amount = payout.lineItem?.amount ?? 0;
                 const canRelease =
-                  enriched.status === "paid" &&
-                  !payout.transfer &&
-                  amount > 0;
+                  enriched.status === "paid" && !payout.transfer && amount > 0;
 
                 return (
                   <li
