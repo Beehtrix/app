@@ -6,12 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
-import {
-  Controller,
-  useFieldArray,
-  useForm,
-  useWatch,
-} from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -48,9 +43,6 @@ import {
   createCreatorSchema,
 } from "@/features/creators/schema";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { useLocalStorageDraft } from "@/hooks/use-localstorage-draft";
-
-const DRAFT_KEY = "eggflame:draft:creator-new";
 
 type FormValues = CreateCreatorInput;
 
@@ -63,17 +55,6 @@ function emptyDefaults(): FormValues {
       { platform: "youtube", handle: "", url: "", followerCount: undefined },
     ],
   };
-}
-
-function formatTimeAgo(ts: number): string {
-  const diff = Date.now() - ts;
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
 function formatReach(channels: FormValues["channels"]): string {
@@ -102,41 +83,13 @@ export function CreatorCreatePage() {
     name: "channels",
   });
 
-  const draft = useLocalStorageDraft<FormValues>({ key: DRAFT_KEY });
-  const hasRestoredRef = React.useRef(false);
   const hasSubmittedRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (hasRestoredRef.current) return;
-    hasRestoredRef.current = true;
-    const restored = draft.restore();
-    if (restored) {
-      form.reset(restored.value, { keepDirty: true });
-      toast.success("Restored your unsaved creator", {
-        description: `From ${formatTimeAgo(restored.savedAt)} — saved locally on this device.`,
-        action: {
-          label: "Discard",
-          onClick: () => {
-            draft.clear();
-            form.reset(emptyDefaults());
-          },
-        },
-      });
-    }
-  }, [draft, form]);
-
-  const watched = useWatch({ control: form.control });
-  React.useEffect(() => {
-    if (!form.formState.isDirty) return;
-    draft.save(form.getValues());
-  }, [watched, draft, form]);
 
   useDirtyGuard(form.formState.isDirty && !hasSubmittedRef.current);
 
   const { execute, status } = useAction(adminCreateCreatorAction, {
     onSuccess: ({ data }) => {
       hasSubmittedRef.current = true;
-      draft.clear();
       toast.success("Creator created");
       if (data?.orgId) {
         router.push(`/admin/creators/${data.orgId}`);
@@ -154,7 +107,7 @@ export function CreatorCreatePage() {
   const channelsValue = form.watch("channels");
   const requiredCount = countMissingRequired(form.getValues());
   const readinessMessage = isValid
-    ? "Ready to create — saved as draft on this device"
+    ? "Ready to create"
     : `Fill in ${requiredCount} required field${requiredCount === 1 ? "" : "s"} to create`;
 
   function onSubmit(values: FormValues) {
@@ -162,7 +115,6 @@ export function CreatorCreatePage() {
   }
 
   function handleDiscard() {
-    draft.clear();
     setDiscardOpen(false);
     router.push("/admin/creators");
   }

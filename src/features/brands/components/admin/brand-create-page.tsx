@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -39,10 +39,7 @@ import {
   createBrandSchema,
 } from "@/features/brands/schema";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { useLocalStorageDraft } from "@/hooks/use-localstorage-draft";
 import { CURRENCIES } from "@/lib/currencies";
-
-const DRAFT_KEY = "eggflame:draft:brand-new";
 
 type FormValues = CreateBrandInput;
 
@@ -66,17 +63,6 @@ function emptyDefaults(): FormValues {
   };
 }
 
-function formatTimeAgo(ts: number): string {
-  const diff = Date.now() - ts;
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
 export function BrandCreatePage() {
   const router = useRouter();
   const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -87,36 +73,7 @@ export function BrandCreatePage() {
     mode: "onBlur",
   });
 
-  const draft = useLocalStorageDraft<FormValues>({ key: DRAFT_KEY });
-  const hasRestoredRef = React.useRef(false);
   const hasSubmittedRef = React.useRef(false);
-
-  // Hydrate from localStorage on mount.
-  React.useEffect(() => {
-    if (hasRestoredRef.current) return;
-    hasRestoredRef.current = true;
-    const restored = draft.restore();
-    if (restored) {
-      form.reset(restored.value, { keepDirty: true });
-      toast.success("Restored your unsaved brand", {
-        description: `From ${formatTimeAgo(restored.savedAt)} — saved locally on this device.`,
-        action: {
-          label: "Discard",
-          onClick: () => {
-            draft.clear();
-            form.reset(emptyDefaults());
-          },
-        },
-      });
-    }
-  }, [draft, form]);
-
-  // Persist on every dirty change.
-  const watched = useWatch({ control: form.control });
-  React.useEffect(() => {
-    if (!form.formState.isDirty) return;
-    draft.save(form.getValues());
-  }, [watched, draft, form]);
 
   // Default billing email to owner email when admin tabs out of owner email
   // and billing email is still empty. Keeps the "Defaults to owner — edit to
@@ -135,7 +92,6 @@ export function BrandCreatePage() {
   const { execute, status } = useAction(adminCreateBrandAction, {
     onSuccess: ({ data }) => {
       hasSubmittedRef.current = true;
-      draft.clear();
       toast.success("Brand created");
       if (data?.orgId) {
         router.push(`/admin/brands/${data.orgId}`);
@@ -153,7 +109,7 @@ export function BrandCreatePage() {
   const errors = form.formState.errors;
   const requiredCount = countMissingRequired(errors, form.getValues());
   const readinessMessage = isValid
-    ? "Ready to create — saved as draft on this device"
+    ? "Ready to create"
     : `Fill in ${requiredCount} required field${requiredCount === 1 ? "" : "s"} to create`;
 
   function onSubmit(values: FormValues) {
@@ -161,7 +117,6 @@ export function BrandCreatePage() {
   }
 
   function handleDiscard() {
-    draft.clear();
     setDiscardOpen(false);
     router.push("/admin/brands");
   }

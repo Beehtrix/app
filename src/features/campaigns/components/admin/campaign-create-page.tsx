@@ -51,11 +51,8 @@ import { adminCreateCampaignAction } from "@/features/campaigns/actions";
 import { createCampaignSchema } from "@/features/campaigns/schema";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { useLocalStorageDraft } from "@/hooks/use-localstorage-draft";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
-
-const DRAFT_KEY = "eggflame:draft:campaign-new";
 
 type Address = {
   line1: string;
@@ -115,17 +112,6 @@ function emptyDefaults(): FormValues {
   };
 }
 
-function formatTimeAgo(ts: number): string {
-  const diff = Date.now() - ts;
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
 function formatMoney(amount: number, currencyCode: string): string {
   try {
     return new Intl.NumberFormat(undefined, {
@@ -174,38 +160,7 @@ export function CampaignCreatePage({
     name: "lineItems",
   });
 
-  const draft = useLocalStorageDraft<FormValues>({ key: DRAFT_KEY });
-  const hasRestoredRef = React.useRef(false);
   const hasSubmittedRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (hasRestoredRef.current) return;
-    hasRestoredRef.current = true;
-    const restored = draft.restore();
-    if (restored) {
-      form.reset(restored.value, { keepDirty: true });
-      // form.reset doesn't always sync useFieldArray's internal `fields` for
-      // nested arrays — explicitly replace so the rendered rows match state.
-      replace(restored.value.lineItems ?? []);
-      toast.success("Restored your unsaved campaign", {
-        description: `From ${formatTimeAgo(restored.savedAt)} — saved locally on this device.`,
-        action: {
-          label: "Discard",
-          onClick: () => {
-            draft.clear();
-            form.reset(emptyDefaults());
-            replace([]);
-          },
-        },
-      });
-    }
-  }, [draft, form, replace]);
-
-  const watched = useWatch({ control: form.control });
-  React.useEffect(() => {
-    if (!form.formState.isDirty) return;
-    draft.save(form.getValues());
-  }, [watched, draft, form]);
 
   useDirtyGuard(form.formState.isDirty && !hasSubmittedRef.current);
 
@@ -235,7 +190,6 @@ export function CampaignCreatePage({
     {
       onSuccess: ({ data }) => {
         hasSubmittedRef.current = true;
-        draft.clear();
         toast.success(
           status === "active"
             ? "Campaign created and activated"
@@ -315,7 +269,6 @@ export function CampaignCreatePage({
   }
 
   function handleDiscard() {
-    draft.clear();
     setDiscardOpen(false);
     router.push("/admin/campaigns");
   }
