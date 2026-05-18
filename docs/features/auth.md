@@ -4,11 +4,13 @@ Role-based authentication system using BetterAuth with Prisma adapter and MongoD
 
 ## Overview
 
-Authentication is the foundation of the Eggflame platform, supporting three user types:
+Authentication is the foundation of the Eggflame platform. Today the app exposes only the **admin** console — brands and creators do not have a portal and are not redirected anywhere on login. The brand and creator role plumbing (organization types, Stripe linkage, route guards) is kept in the codebase for future self-serve portals; nothing in `src/app` currently routes to it.
 
-- **Admin** - Eggflame staff who manage the platform
-- **Brand** - Companies running marketing campaigns
-- **Creator** - Content creators (invite-only registration)
+User types:
+
+- **Admin** — Eggflame staff who manage the platform. Only role that can actually use the app today.
+- **Brand** — Companies running marketing campaigns. Modelled as organizations; managed entirely from `/admin/brands`. No login destination.
+- **Creator** — Content creators (invite-only). Modelled as organizations; managed entirely from `/admin/creators`. No login destination.
 
 ## Implementation
 
@@ -23,7 +25,7 @@ Authentication is the foundation of the Eggflame platform, supporting three user
 - `requireEmailVerification: true` — unverified users blocked from email/password sign-in
 - `revokeSessionsOnPasswordReset: true` — all sessions invalidated on password reset
 - `admin()` plugin for user management (impersonation, banning, session revocation)
-- `apiKey()` plugin — Bearer token auth for the Hono API (100 requests/day rate limit)
+- `apiKey()` plugin — Bearer token auth (100 requests/day rate limit). Reserved for the eventual public REST API; no public endpoints currently consume it.
 - `organization()` plugin — brand/creator/admin org types, Stripe resources auto-created on org creation
 - `magicLink()` plugin — invite-only sign-in via magic link (sign-up disabled, 7-day expiry)
 - `nextCookies()` plugin — Next.js cookie handling
@@ -62,50 +64,49 @@ All auth endpoints available at `/api/auth/*`
 
 Composable server-side guards that chain together. Each calls `redirect()` or `notFound()` if the user doesn't meet the requirement:
 
-| Guard              | Requirement                                          | On failure         |
-| ------------------ | ---------------------------------------------------- | ------------------ |
-| `requireAuth()`    | User is logged in + has set a password + has an active organization (guaranteed non-null) | Redirect `/login` or `/set-password` |
-| `requireBrand()`   | Above + org type is `brand` + has `stripeCustomerId` | 404 Not Found        |
-| `requireCreator()` | Above + org type is `creator` + has `stripeAccountId` | 404 Not Found       |
-| `requireAdmin()`   | User is logged in + has set a password + role is `admin` (skips organization fetch) | 404 Not Found      |
+| Guard              | Requirement                                          | On failure         | Used today? |
+| ------------------ | ---------------------------------------------------- | ------------------ | ----------- |
+| `requireAuth()`    | User is logged in + has set a password + has an active organization (guaranteed non-null) | Redirect `/login` or `/set-password` | No |
+| `requireBrand()`   | Above + org type is `brand` + has `stripeCustomerId` | 404 Not Found | No — defined for a future brand portal |
+| `requireCreator()` | Above + org type is `creator` + has `stripeAccountId` | 404 Not Found | No — defined for a future creator portal |
+| `requireAdmin()`   | User is logged in + has set a password + role is `admin` (skips organization fetch) | 404 Not Found | Yes — used by `/admin/*` layout |
 
 Internally, `requireSession()` (private) handles authentication and password checks. `requireAuth()` builds on it by adding organization resolution. `requireAdmin()` uses `requireSession()` directly to avoid the unnecessary organization fetch.
 
-`requireBrand()` injects `ctx.stripeCustomer`; `requireCreator()` injects `ctx.stripeAccount`.
+`requireBrand()` injects `ctx.stripeCustomer`; `requireCreator()` injects `ctx.stripeAccount`. Both helpers are intentionally kept around so the role plumbing stays correct, but no page currently mounts them.
 
-**Auth Flow:**
+**Auth Flow (admin):**
 
 ```
 Not logged in → /login
-Logged in, no password set → /set-password (skipped for admins)
-Logged in, wrong org type → 404
-Logged in, missing Stripe resource → 404
-Everything complete → /dashboard
+Logged in, no password set → /set-password
+Logged in, role !== admin → 404
+Logged in admin → /admin
 ```
+
+Non-admin users (brand/creator org members) currently have no successful destination — the root route `/` calls `notFound()` for them, and no `/dashboard` route exists. They can complete authentication but the app gives them nowhere to go.
 
 **Usage in pages:**
 
-| Page            | Guard used                      |
-| --------------- | ------------------------------- |
-| `/dashboard`    | `requireBrand()` / `requireCreator()` |
-| `/admin/*`      | `requireAdmin()` (in layout)    |
+| Page         | Guard used                  |
+| ------------ | --------------------------- |
+| `/admin/*`   | `requireAdmin()` (in layout) |
+| `/`          | Manual `isAuthenticated()` check → admins redirect to `/admin`, everyone else 404s |
 
 ## Authentication Flows
 
 ### Creator Invitation (Magic Link)
 
+Currently unused end-to-end — creators are created from `/admin/creators` and their Stripe Connect onboarding link is generated by admins. The magic-link plumbing remains in `auth.ts` for the eventual creator portal:
+
 1. Admin invites creator → `auth.api.signInMagicLink()` sends email
-2. Creator clicks magic link in email → auto-authenticated via `GET /api/auth/magic-link/verify`
+2. Creator clicks magic link → auto-authenticated via `GET /api/auth/magic-link/verify`
 3. Redirected to `/set-password` → sets password
-4. Redirected to `/onboarding` → completes onboarding steps
-5. Redirected to `/dashboard`
+4. After password set, there is no portal to land on today.
 
-### Brand Sign-up (Email/Password)
+### Brand Sign-up
 
-1. Brand fills sign-up form at hidden URL → user + org created
-2. Redirected to `/set-password` (if no password) or `/onboarding`
-3. Onboarding: Billing → Completed
-4. Redirected to `/dashboard`
+There is no brand sign-up flow in the current app. Brands are created by admins from `/admin/brands/new`. Brand-side organization records exist in the DB but no `/dashboard` route or self-serve form is mounted.
 
 ### Password Reset (Token-based)
 
@@ -119,7 +120,7 @@ Everything complete → /dashboard
 
 1. User enters email + password on `/login`
 2. Server validates credentials via `auth.api.signInEmail()`
-3. Session created → redirected to `/dashboard`
+3. Session created → client navigates to `/`. The root route forwards admins to `/admin`; non-admins receive a 404.
 
 ### API Key Authentication
 

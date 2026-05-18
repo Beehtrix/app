@@ -37,35 +37,39 @@ const prisma = new PrismaClient();
 
 ## Database Models
 
-### BetterAuth Models
+### Better Auth Models
 
-- **User** - Authentication and profile data
-- **Session** - User sessions
-- **Account** - OAuth accounts
-- **Verification** - Email verification tokens
-- **Organization** - Brand/creator organizations
-- **Member** - Organization memberships
-- **Invitation** - Organization invitations
+- **User** — authentication and profile data
+- **Session** — user sessions
+- **Account** — OAuth / password accounts
+- **Verification** — email verification + password-reset tokens
+- **Organization** — top-level org row; the domain subtype is held on a sibling model (`Brand`, `Creator`, or `Platform`)
+- **Member** — organization memberships
+- **Invitation** — organization invitations
+- **Apikey** — Better Auth API key plugin model (currently used for internal scripts; no public REST API today)
 
-### Application Models
+### Domain organisation models
 
-All core application models are fully implemented:
+`Organization` is the Better Auth row; the per-type fields live on a dedicated sibling model linked by `organizationId`:
 
-- **Campaign** - Marketing campaigns with status lifecycle (draft → active → completed), brand/creator associations, budget, dates, brief
-- **Deliverable** - Individual content pieces within campaigns, with status tracking (pending/draft/submitted/revision/approved/published), due dates, creator and channel associations
-- **Channel** - Creator social media platforms (LinkedIn, YouTube, Substack, etc.) with handles and URLs
-- **Invoice** - Thin mapping to Stripe Invoices, linked to a brand and campaign. Financial data fetched live from Stripe.
-- **Payout** - Thin mapping to Stripe Transfers, with `platformFeeRate` snapshot. One payout per campaign (unique constraint). `stripeTransferId` is null until released.
-- **Apikey** - BetterAuth API key plugin model for Bearer token authentication on the REST API
+- **Brand** — billing info, payment terms, `currency`, `autoFinalizeInvoices`, `stripeCustomerId`. See [`admin-management.md`](../features/admin-management.md).
+- **Creator** — `currency`, `payoutMode`, `stripeAccountId`, verification cache, tax fields. See [`admin-management.md`](../features/admin-management.md).
+- **Platform** — Eggflame's own legal/tax identity; exactly one row in production. See [`admin-management.md`](../features/admin-management.md#platform-settings-adminsettings).
+
+### Application models
+
+- **Campaign** — marketing campaigns with status lifecycle (`draft → active → completed | cancelled`), brand link, snapshotted `currency`, `platformFeeAmount`, `brief`, `referenceId`. See [`campaigns.md`](../features/campaigns.md).
+- **CampaignLineItem** — per-creator engagement line within a campaign; `amount` (cents in campaign currency), `description`, `creatorId`.
+- **Channel** — creator social channels (`platform`, `handle`, `url?`, `followerCount?`). One row per channel, related to `Creator`. Replaced the earlier denormalized `platformMetadata` JSON column.
+- **Invoice** — brand-side billing; thin mapping to Stripe Invoices with denormalized `stripeInvoice*` fields. See [`invoices.md`](../features/invoices.md).
+- **Payout** — creator-side disbursement; thin mapping to Stripe Transfers with denormalized `stripeTransfer*` fields and `selfBillingStatus`. One per campaign line item; `stripeTransferId` is null until released. See [`payouts.md`](../features/payouts.md).
+- **CreatorInvoice** — self-billed invoice issued on the creator's connected account per released payout. See [`self-billed-invoices.md`](../features/self-billed-invoices.md).
+- **Notification** — in-app notifications; role-targeted via `Platform` for admin events. See [`notifications.md`](../features/notifications.md).
+- **FxRate** — cached ECB mid-market rates (one row per base currency) for the display-only estimated-payout conversion in the admin UI.
 
 ### Enums
 
 ```prisma
-enum OrganizationType {
-  brand
-  creator
-}
-
 enum ApprovalStatus {
   pending
   approved
@@ -76,6 +80,26 @@ enum CampaignStatus {
   draft
   active
   completed
+  cancelled
+}
+
+enum ChannelPlatform {
+  linkedin
+  youtube
+  substack
+  instagram
+  tiktok
+  twitter
+  other
+}
+
+enum NotificationType {
+  invoice_paid
+  invoice_past_due
+  transfer_failed
+  self_billing_failed
+  creator_verified
+  generic
 }
 ```
 
