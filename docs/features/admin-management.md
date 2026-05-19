@@ -31,13 +31,13 @@ Tabs: Profile (name/slug), Members, Invitations, Campaigns, Billing, Danger Zone
 
 Tabs: Profile (name/slug), Members, Invitations, Campaigns, Settings, Stripe, Danger Zone.
 
-**Settings tab** — payout mode (auto/manual) and the **Channels** list (a dynamic list of `{ platform, handle, url?, followerCount? }` entries, persisted to the `Channel` collection — one row per entry, related to `Creator` by `creatorId`). Saved via `adminUpdateCreatorSettingsAction` (mode) and `adminUpdateCreatorChannelsAction` (channels).
+**Settings tab** — payout mode (auto/manual) and the **Channels** list (a dynamic list of `{ platform, handle, url?, followerCount? }` entries, persisted to the `Channel` collection — one row per entry, related to `Creator` by `creatorId`). Saved via `adminUpdateCreatorSettingsAction` (mode) and `adminUpdateCreatorChannelsAction` (channels). The trash button on the last remaining channel row is disabled with a tooltip explaining the at-least-one-channel invariant — enforced by `canDeleteChannel` in `features/eligibility/eligibility.ts` and by the server action.
 
 **Stripe tab** — read-only Stripe Connect account status, onboarding progress, pending requirements. Includes a **"Generate onboarding link"** button (`adminCreateOnboardingLinkAction`) that creates a fresh `account_onboarding` link via Stripe and copies the URL to the admin's clipboard for sharing with the creator. A separate `adminCreateDashboardLinkAction` opens the creator's Express dashboard.
 
 ### Creator List
 
-The creator list table includes a **Stripe verification status** column showing Verified (details submitted + can receive payouts), Incomplete (details submitted but can't receive), or Pending. Statuses fetched in parallel from the Stripe API at page render.
+The creator list table includes a **Stripe verification status** column showing Verified or Unverified, read from the denormalized `Creator.stripeVerified` column (kept current by the Connect `account.updated` webhook). The granular Incomplete vs Pending distinction is preserved on the creator detail page's Stripe tab.
 
 ## Key Files
 
