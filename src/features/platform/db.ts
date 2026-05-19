@@ -18,6 +18,7 @@ export type PlatformMember = {
   name: string;
   email: string;
   emailVerified: boolean;
+  role: string | null;
   createdAt: Date;
 };
 
@@ -36,7 +37,13 @@ export const getPlatformMembers = async (): Promise<PlatformMember[]> => {
     orderBy: { createdAt: "desc" },
     include: {
       user: {
-        select: { id: true, name: true, email: true, emailVerified: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          emailVerified: true,
+          role: true,
+        },
       },
     },
   });
@@ -46,6 +53,7 @@ export const getPlatformMembers = async (): Promise<PlatformMember[]> => {
     name: m.user.name,
     email: m.user.email,
     emailVerified: m.user.emailVerified,
+    role: m.user.role,
     createdAt: m.createdAt,
   }));
 };

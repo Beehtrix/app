@@ -1,6 +1,4 @@
 export { adminDeleteUserAction } from "./admin-delete-user";
-export { adminRevokeAllUserSessionsAction } from "./admin-revoke-all-user-sessions";
-export { adminRevokeSessionAction } from "./admin-revoke-session";
 export { adminUpdateUserAction } from "./admin-update-user";
 export { changePasswordAction } from "./change-password";
 export { loginAction } from "./login";

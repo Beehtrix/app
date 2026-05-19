@@ -1,13 +1,11 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { Button } from "@/components/ui/button";
+import { EditUserDialog } from "@/features/auth/components/admin/edit-user-dialog";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { Invitation } from "./invitations-columns";
-import { InviteMemberDialog } from "./invite-member-dialog";
 import type { Member } from "./members-columns";
 import { createPeopleColumns, type Person } from "./people-columns";
 
@@ -26,15 +24,26 @@ function invitationStatusToPersonStatus(
   return null;
 }
 
+type EditTarget = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: string | null;
+};
+
 export function PeopleDataTable({
   members,
   invitations,
   organizationId,
 }: PeopleDataTableProps) {
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+
   const data = useMemo<Person[]>(() => {
     const memberRows: Person[] = members.map((m) => ({
       kind: "member",
       id: m.id,
+      userId: m.user.id,
+      userRole: m.user.role,
       name: m.user.name,
       email: m.user.email,
       role: m.role,
@@ -78,15 +87,28 @@ export function PeopleDataTable({
   });
 
   return (
-    <DataTable table={table}>
-      <DataTableToolbar table={table}>
-        <InviteMemberDialog organizationId={organizationId}>
-          <Button size="sm">
-            <Plus data-icon="inline-start" />
-            <span className="hidden sm:inline">Invite Member</span>
-          </Button>
-        </InviteMemberDialog>
-      </DataTableToolbar>
-    </DataTable>
+    <>
+      <DataTable
+        table={table}
+        onRowClick={(row) => {
+          if (row.original.kind !== "member") return;
+          setEditTarget({
+            id: row.original.userId,
+            name: row.original.name,
+            email: row.original.email,
+            role: row.original.userRole,
+          });
+        }}
+      >
+        <DataTableToolbar table={table} />
+      </DataTable>
+      <EditUserDialog
+        user={editTarget}
+        open={editTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null);
+        }}
+      />
+    </>
   );
 }

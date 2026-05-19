@@ -5,7 +5,6 @@ import {
   Building2,
   Home,
   Settings,
-  Users,
   Workflow,
 } from "lucide-react";
 import Link from "next/link";
@@ -41,12 +40,6 @@ const navMain = [
       { title: "Brands", url: "/admin/brands" },
       { title: "Creators", url: "/admin/creators" },
     ],
-  },
-
-  {
-    title: "Users",
-    url: "/admin/users",
-    icon: Users,
   },
 
   {

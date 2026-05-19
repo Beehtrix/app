@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Mail, Text, Trash2 } from "lucide-react";
+import { Text, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { toast } from "sonner";
@@ -30,7 +30,6 @@ import {
   adminCancelInvitationAction,
   adminRemoveMemberAction,
 } from "@/features/admins/actions";
-import { resendInvitationAction } from "@/features/auth/actions";
 import { formatDate } from "@/lib/format";
 
 const ROLE_VARIANT: Record<string, "outline" | "info"> = {
@@ -41,6 +40,8 @@ export type Person =
   | {
       kind: "member";
       id: string;
+      userId: string;
+      userRole: string | null;
       name: string | null;
       email: string;
       role: string;
@@ -66,15 +67,6 @@ function MemberActions({
 }) {
   const router = useRouter();
 
-  const { execute: resendInvite, isPending: isResending } = useAction(
-    resendInvitationAction,
-    {
-      onSuccess: () => toast.success("Invitation resent"),
-      onError: ({ error }) =>
-        toast.error(error.serverError ?? "Failed to resend invitation"),
-    },
-  );
-
   const { execute: removeMember, isPending: isRemoving } = useAction(
     adminRemoveMemberAction,
     {
@@ -87,49 +79,10 @@ function MemberActions({
     },
   );
 
-  const disabled = isResending || isRemoving;
+  const disabled = isRemoving;
 
   return (
     <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-      <AlertDialog>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                disabled={disabled}
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span className="sr-only">Resend invitation</span>
-              </Button>
-            </AlertDialogTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Resend invitation</TooltipContent>
-        </Tooltip>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogMedia className="bg-primary/10 text-primary">
-              <Mail />
-            </AlertDialogMedia>
-            <AlertDialogTitle>Resend invitation?</AlertDialogTitle>
-            <AlertDialogDescription>
-              A new sign-in link will be sent to <strong>{person.email}</strong>
-              .
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => resendInvite({ email: person.email })}
-            >
-              Send invitation
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <AlertDialog>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -182,15 +135,6 @@ function InvitationActions({
 }) {
   const router = useRouter();
 
-  const { execute: resendInvite, isPending: isResending } = useAction(
-    resendInvitationAction,
-    {
-      onSuccess: () => toast.success("Invitation resent"),
-      onError: ({ error }) =>
-        toast.error(error.serverError ?? "Failed to resend invitation"),
-    },
-  );
-
   const { execute: cancelInvite, isPending: isCanceling } = useAction(
     adminCancelInvitationAction,
     {
@@ -203,27 +147,11 @@ function InvitationActions({
     },
   );
 
-  const disabled = isResending || isCanceling;
+  const disabled = isCanceling;
   const canCancel = person.status === "invited";
 
   return (
     <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            disabled={disabled}
-            onClick={() => resendInvite({ email: person.email })}
-          >
-            <Mail className="h-3.5 w-3.5" />
-            <span className="sr-only">Resend invitation</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Resend invitation</TooltipContent>
-      </Tooltip>
-
       {canCancel && (
         <AlertDialog>
           <Tooltip>

@@ -8,7 +8,6 @@ import {
   Plus,
   Search,
   Settings,
-  Users,
   Workflow,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -29,7 +28,6 @@ const NAV_ITEMS = [
   { label: "Home", icon: Home, href: "/admin" },
   { label: "Brands", icon: Building2, href: "/admin/brands" },
   { label: "Creators", icon: Building2, href: "/admin/creators" },
-  { label: "Users", icon: Users, href: "/admin/users" },
   { label: "Campaigns", icon: Workflow, href: "/admin/campaigns" },
   { label: "Invoices", icon: FileText, href: "/admin/invoices" },
   { label: "Payouts", icon: BanknoteArrowDown, href: "/admin/payouts" },

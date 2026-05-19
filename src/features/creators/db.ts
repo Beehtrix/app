@@ -92,7 +92,11 @@ export const getCreatorDetail = async (organizationId: string) => {
         },
       },
       members: {
-        include: { user: { select: { id: true, name: true, email: true } } },
+        include: {
+          user: {
+            select: { id: true, name: true, email: true, role: true },
+          },
+        },
       },
       invitations: {
         include: { user: { select: { id: true, name: true, email: true } } },
