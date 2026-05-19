@@ -308,6 +308,10 @@ function CampaignStatusStepper({
         {STEPS.map((step, idx) => {
           const isPast = idx < currentIdx;
           const isCurrent = idx === currentIdx;
+          // Once the campaign reaches the terminal step, render it as
+          // done (check icon, success ring) rather than showing the
+          // step's index number on the "current" step.
+          const isDone = isPast || (isCurrent && status === "completed");
           return (
             <li
               key={step.id}
@@ -316,7 +320,7 @@ function CampaignStatusStepper({
               {idx > 0 && (
                 <span
                   className={cn(
-                    "absolute top-[11px] left-0 right-1/2 h-px",
+                    "absolute top-[11px] left-0 right-[calc(50%+16px)] h-px",
                     idx <= currentIdx ? "bg-success" : "bg-border",
                   )}
                 />
@@ -324,7 +328,7 @@ function CampaignStatusStepper({
               {idx < STEPS.length - 1 && (
                 <span
                   className={cn(
-                    "absolute top-[11px] left-1/2 right-0 h-px",
+                    "absolute top-[11px] left-[calc(50%+16px)] right-0 h-px",
                     idx < currentIdx ? "bg-success" : "bg-border",
                   )}
                 />
@@ -332,13 +336,14 @@ function CampaignStatusStepper({
               <div
                 className={cn(
                   "relative z-10 flex size-6 items-center justify-center rounded-full ring-1 bg-background",
-                  isPast && "bg-success/15 text-success ring-success/40",
+                  isDone && "bg-success/15 text-success ring-success/40",
                   isCurrent &&
+                    !isDone &&
                     "bg-primary/15 text-primary ring-2 ring-primary/50",
-                  !isPast && !isCurrent && "text-muted-foreground ring-border",
+                  !isDone && !isCurrent && "text-muted-foreground ring-border",
                 )}
               >
-                {isPast ? (
+                {isDone ? (
                   <Check className="size-3" />
                 ) : (
                   <span className="text-[10px] font-semibold">{idx + 1}</span>
