@@ -1,13 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  AlertTriangle,
-  Building2,
-  Text,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { AlertTriangle, Building2, Text, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
@@ -35,7 +29,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminDeleteUserAction } from "@/features/auth/actions";
-import { authClient } from "@/lib/auth-client";
 import { formatDate } from "@/lib/format";
 
 export const schema = z.object({
@@ -171,18 +164,6 @@ function CellAction({ row }: { row: { original: User } }) {
     },
   );
 
-  const handleImpersonate = async () => {
-    const res = await authClient.admin.impersonateUser({
-      userId: row.original.id,
-    });
-    if (res.error) {
-      toast.error(res.error.message || "Failed to impersonate");
-    } else {
-      toast.success("Impersonating user");
-      router.push("/");
-    }
-  };
-
   const disabled = isDeleting;
 
   return (
@@ -213,20 +194,6 @@ function CellAction({ row }: { row: { original: User } }) {
       </AlertDialog>
 
       <TooltipProvider delayDuration={0}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={handleImpersonate}
-              disabled={disabled}
-            >
-              <UserRound />
-              <span className="sr-only">Impersonate</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Impersonate</TooltipContent>
-        </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

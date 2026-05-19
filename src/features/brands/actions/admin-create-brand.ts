@@ -120,14 +120,6 @@ export const adminCreateBrandAction = adminActionClient
 
       logger.info(`Brand created with ID ${organization.id}`);
 
-      await auth.api.signInMagicLink({
-        body: {
-          email: ownerEmail,
-          callbackURL: "/set-password",
-        },
-        headers: await headers(),
-      });
-
       return {
         success: true,
         orgId: organization.id,

@@ -127,7 +127,7 @@ export function EditUserForm({ user }: EditUserFormProps) {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Admins can access the admin panel and impersonate users.
+                    Admins can access the admin panel.
                   </p>
                   <FieldError errors={[fieldState.error]} />
                 </Field>

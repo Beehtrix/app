@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangle, Mail, Text, Trash2 } from "lucide-react";
+import { AlertTriangle, Text, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
@@ -29,7 +29,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminDeleteOrganizationAction } from "@/features/admins/actions";
-import { resendInvitationAction } from "@/features/auth/actions";
 import { formatDate } from "@/lib/format";
 
 // Define the schema based on the Prisma model
@@ -136,18 +135,6 @@ function CellAction({ row }: { row: { original: Organization } }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const { execute: resendInvite, isPending: isResending } = useAction(
-    resendInvitationAction,
-    {
-      onSuccess: () => {
-        toast.success("Invitation resent successfully");
-      },
-      onError: ({ error }) => {
-        toast.error(error.serverError ?? "Failed to resend invitation");
-      },
-    },
-  );
-
   const { execute: deleteOrg, isPending: isDeleting } = useAction(
     adminDeleteOrganizationAction,
     {
@@ -161,7 +148,7 @@ function CellAction({ row }: { row: { original: Organization } }) {
     },
   );
 
-  const disabled = isResending || isDeleting;
+  const disabled = isDeleting;
 
   return (
     <div className="flex gap-2 justify-end">
@@ -191,24 +178,6 @@ function CellAction({ row }: { row: { original: Organization } }) {
       </AlertDialog>
 
       <TooltipProvider delayDuration={0}>
-        {row.original.ownerEmail && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() =>
-                  resendInvite({ email: row.original.ownerEmail as string })
-                }
-                disabled={disabled}
-              >
-                <Mail />
-                <span className="sr-only">Resend Invitation</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Resend Invitation</TooltipContent>
-          </Tooltip>
-        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

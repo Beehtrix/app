@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { getOrganizationBySlug } from "@/features/admins/db";
 import { createCreatorSchema } from "@/features/creators/schema";
 import { createStripeAccount } from "@/features/creators/stripe";
-import { failStep, stripeRequestRef } from "@/lib/action-errors";
+import { failStep } from "@/lib/action-errors";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -114,29 +114,6 @@ export const adminCreateCreatorAction = adminActionClient
       }
 
       logger.info(`Creator created with ID ${organization.id}`);
-
-      // Step 5: send the owner the magic-link sign-in email.
-      try {
-        await auth.api.signInMagicLink({
-          body: {
-            email: ownerEmail,
-            callbackURL: "/set-password",
-          },
-          headers: await headers(),
-        });
-      } catch (error) {
-        // Creator + Stripe account already exist by this point. Surface
-        // the partial-success state so the admin knows manual recovery
-        // (resending the invite) is the remediation, not retrying create.
-        const ref = stripeRequestRef(error);
-        logger.error(
-          { error, ref, step: "Magic link send", ownerEmail },
-          "Magic link send failed",
-        );
-        throw new ActionError(
-          `Creator was created, but sending the invite email failed. Resend the invite from the creator page. Reference ${ref}.`,
-        );
-      }
 
       return {
         success: true,

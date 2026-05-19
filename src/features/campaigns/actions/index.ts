@@ -12,10 +12,3 @@ export {
   adminUpdateCampaignFeeAction,
   adminUpdateLineItemAction,
 } from "./admin-line-item";
-export {
-  createCampaignAction,
-  deleteCampaignAction,
-  getCampaignAction,
-  getCampaignsAction,
-  updateCampaignAction,
-} from "./campaign-brand";
