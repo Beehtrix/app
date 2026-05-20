@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -229,9 +230,9 @@ export function EditCampaignForm({
                     disabled={!isDraft}
                   />
                   {!isDraft && (
-                    <p className="text-xs text-muted-foreground">
+                    <FieldDescription>
                       Reference ID is locked after the campaign leaves draft.
-                    </p>
+                    </FieldDescription>
                   )}
                   <FieldError errors={[fieldState.error]} />
                 </Field>

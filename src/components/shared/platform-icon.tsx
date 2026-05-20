@@ -44,6 +44,18 @@ export const PLATFORM_OPTIONS: ChannelPlatform[] = [
   "other",
 ];
 
+// Example URLs by platform — used as input placeholders to hint at the
+// expected format. Not used for validation.
+export const PLATFORM_URL_PLACEHOLDERS: Record<ChannelPlatform, string> = {
+  youtube: "youtube.com/@handle",
+  instagram: "instagram.com/handle",
+  tiktok: "tiktok.com/@handle",
+  twitter: "x.com/handle",
+  substack: "handle.substack.com",
+  linkedin: "linkedin.com/in/handle",
+  other: "https://…",
+};
+
 // Re-export Facebook even though it's not in the schema enum. Keeps callers
 // from re-importing the raw SVG.
 export const FacebookPlatformIcon = FacebookIcon;

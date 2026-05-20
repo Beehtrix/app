@@ -4,20 +4,37 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
+import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  StickyFooter,
+  StickyFooterStatus,
+} from "@/components/ui/sticky-footer";
 import { adminUpdateOrganizationAction } from "@/features/admins/actions";
+import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
 const schema = z.object({
   id: z.string(),
@@ -40,14 +57,18 @@ export function EditOrganizationForm({
   initialData,
 }: EditOrganizationFormProps) {
   const router = useRouter();
+  const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  const defaultValues: FormValues = {
+    id: initialData.id,
+    name: initialData.name,
+    slug: initialData.slug,
+  };
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      id: initialData.id,
-      name: initialData.name,
-      slug: initialData.slug,
-    },
+    defaultValues,
+    mode: "onBlur",
   });
 
   const { executeAsync: updateOrg, status: orgStatus } = useAction(
@@ -68,33 +89,30 @@ export function EditOrganizationForm({
   const isDirty = form.formState.isDirty;
   const isValid = form.formState.isValid;
 
+  useDirtyGuard(isDirty);
+
   async function onSubmit(values: FormValues) {
     if (!isDirty) return;
     await updateOrg(values);
+  }
+
+  function handleDiscard() {
+    form.reset(defaultValues);
+    setDiscardOpen(false);
   }
 
   const typeName =
     initialData.type.charAt(0).toUpperCase() + initialData.type.slice(1);
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
+    <form onSubmit={form.handleSubmit(onSubmit)} className="pb-32">
       <SectionShell
         title="Details"
         description={`Update ${initialData.type} name and slug.`}
-        action={
-          <Button
-            type="submit"
-            disabled={!isValid || isSubmitting || !isDirty}
-            className="px-4"
-          >
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-            Save details
-          </Button>
-        }
       >
         <FieldSet>
           <FieldGroup>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Controller
                 control={form.control}
                 name="name"
@@ -102,9 +120,9 @@ export function EditOrganizationForm({
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel>Name</FieldLabel>
                     <Input {...field} placeholder={`${typeName} name`} />
-                    <p className="text-xs text-muted-foreground">
+                    <FieldDescription>
                       Visible to members and on shared documents.
-                    </p>
+                    </FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
@@ -121,9 +139,9 @@ export function EditOrganizationForm({
                       placeholder="organization-slug"
                       className="font-mono text-sm"
                     />
-                    <p className="text-xs text-muted-foreground">
+                    <FieldDescription>
                       Used in URLs. Lowercase, hyphens only.
-                    </p>
+                    </FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
@@ -132,6 +150,44 @@ export function EditOrganizationForm({
           </FieldGroup>
         </FieldSet>
       </SectionShell>
+
+      <StickyFooter>
+        <StickyFooterStatus
+          message={isDirty ? "You have unsaved changes" : "No unsaved changes"}
+        />
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setDiscardOpen(true)}
+            disabled={!isDirty || isSubmitting}
+          >
+            Discard
+          </Button>
+          <Button type="submit" disabled={!isDirty || !isValid || isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            Save changes
+          </Button>
+        </div>
+      </StickyFooter>
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your changes haven&apos;t been saved. This will revert the form to
+              the last saved state.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDiscard}>
+              Discard changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }

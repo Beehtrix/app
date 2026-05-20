@@ -12,6 +12,7 @@ import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   PLATFORM_LABELS,
   PLATFORM_OPTIONS,
+  PLATFORM_URL_PLACEHOLDERS,
   PlatformIcon,
 } from "@/components/shared/platform-icon";
 import {
@@ -260,90 +261,98 @@ export function CreatorCreatePage() {
               <span />
             </div>
 
-            {fields.map((row, index) => (
-              <div
-                key={row.id}
-                className="grid grid-cols-[200px_1fr_1fr_140px_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
-              >
-                <Controller
-                  control={form.control}
-                  name={`channels.${index}.platform`}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="h-9 text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PLATFORM_OPTIONS.map((p) => (
-                          <SelectItem key={p} value={p}>
-                            <span className="inline-flex items-center gap-2">
-                              <PlatformIcon platform={p} size={14} />
-                              {PLATFORM_LABELS[p]}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name={`channels.${index}.handle`}
-                  render={({ field, fieldState }) => (
-                    <Input
-                      {...field}
-                      placeholder="@handle"
-                      aria-invalid={fieldState.invalid || undefined}
-                      className="h-9 text-sm"
-                    />
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name={`channels.${index}.url`}
-                  render={({ field }) => (
-                    <Input
-                      {...field}
-                      value={field.value ?? ""}
-                      placeholder="youtube.com/@handle"
-                      className="h-9 text-sm"
-                    />
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name={`channels.${index}.followerCount`}
-                  render={({ field }) => (
-                    <Input
-                      type="number"
-                      value={field.value ?? ""}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value === ""
-                            ? undefined
-                            : Number(e.target.value),
-                        )
-                      }
-                      onBlur={field.onBlur}
-                      name={field.name}
-                      ref={field.ref}
-                      placeholder="0"
-                      className="h-9 text-right text-sm"
-                    />
-                  )}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => remove(index)}
-                  disabled={fields.length === 1}
-                  aria-label="Remove channel"
+            {fields.map((row, index) => {
+              const platform = form.watch(`channels.${index}.platform`);
+              const urlPlaceholder =
+                PLATFORM_URL_PLACEHOLDERS[platform] ?? "https://…";
+              return (
+                <div
+                  key={row.id}
+                  className="grid grid-cols-[200px_1fr_1fr_140px_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
                 >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            ))}
+                  <Controller
+                    control={form.control}
+                    name={`channels.${index}.platform`}
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PLATFORM_OPTIONS.map((p) => (
+                            <SelectItem key={p} value={p}>
+                              <span className="inline-flex items-center gap-2">
+                                <PlatformIcon platform={p} size={14} />
+                                {PLATFORM_LABELS[p]}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <Controller
+                    control={form.control}
+                    name={`channels.${index}.handle`}
+                    render={({ field, fieldState }) => (
+                      <Input
+                        {...field}
+                        placeholder="@handle"
+                        aria-invalid={fieldState.invalid || undefined}
+                        className="h-9 text-sm"
+                      />
+                    )}
+                  />
+                  <Controller
+                    control={form.control}
+                    name={`channels.${index}.url`}
+                    render={({ field }) => (
+                      <Input
+                        {...field}
+                        value={field.value ?? ""}
+                        placeholder={urlPlaceholder}
+                        className="h-9 text-sm"
+                      />
+                    )}
+                  />
+                  <Controller
+                    control={form.control}
+                    name={`channels.${index}.followerCount`}
+                    render={({ field }) => (
+                      <Input
+                        type="number"
+                        value={field.value ?? ""}
+                        onChange={(e) =>
+                          field.onChange(
+                            e.target.value === ""
+                              ? undefined
+                              : Number(e.target.value),
+                          )
+                        }
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                        placeholder="0"
+                        className="h-9 text-right text-sm"
+                      />
+                    )}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => remove(index)}
+                    disabled={fields.length === 1}
+                    aria-label="Remove channel"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              );
+            })}
 
             <Button
               type="button"

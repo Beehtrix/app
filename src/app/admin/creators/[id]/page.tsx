@@ -6,14 +6,12 @@ import {
   AnimatedTabs,
   AnimatedTabsContent,
 } from "@/components/ui/animated-tabs";
-import { Separator } from "@/components/ui/separator";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeleteOrganizationSection } from "@/features/admins/components/delete-organization-section";
-import { EditOrganizationForm } from "@/features/admins/components/edit-organization-form";
 import { PeopleDataTable } from "@/features/admins/components/people-data-table";
 import { getAllBrands } from "@/features/brands/db";
 import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/campaigns-sub-data-table";
-import { CreatorSettingsSection } from "@/features/creators/components/admin/creator-settings-section";
+import { CreatorOverviewForm } from "@/features/creators/components/admin/creator-overview-form";
 import { PayoutsSection } from "@/features/creators/components/admin/payouts-section";
 import { getCreatorDetail } from "@/features/creators/db";
 import { getStripeAccountStatus } from "@/features/creators/stripe";
@@ -65,7 +63,7 @@ export default async function CreatorDetailPage({
       <AnimatedTabs
         defaultValue="overview"
         urlParam="tab"
-        tabs={["overview", "people", "campaigns", "payouts"]}
+        tabs={["overview", "people", "campaigns", "payouts", "danger"]}
         className="w-full space-y-6"
       >
         <div className="border-b border-border/60">
@@ -80,31 +78,17 @@ export default async function CreatorDetailPage({
               <TabCount>{org.campaigns.length}</TabCount>
             </TabsTrigger>
             <TabsTrigger value="payouts">Payouts</TabsTrigger>
+            <TabsTrigger value="danger">Danger Zone</TabsTrigger>
           </TabsList>
         </div>
 
         <AnimatedTabsContent value="overview">
-          <div className="space-y-8">
-            <EditOrganizationForm
-              initialData={{
-                id: org.id,
-                name: org.name,
-                slug: org.slug,
-                type: "creator",
-              }}
-            />
-            <Separator />
-            <CreatorSettingsSection
-              organizationId={org.id}
-              channels={creator.channels}
-            />
-            <Separator />
-            <DeleteOrganizationSection
-              organizationId={org.id}
-              organizationName={org.name}
-              type="creator"
-            />
-          </div>
+          <CreatorOverviewForm
+            organizationId={org.id}
+            name={org.name}
+            slug={org.slug}
+            channels={creator.channels}
+          />
         </AnimatedTabsContent>
 
         <AnimatedTabsContent value="people">
@@ -132,6 +116,14 @@ export default async function CreatorDetailPage({
             payoutMode={creator.payoutMode}
             stripeAccountId={creator.stripeAccountId}
             stripeStatus={stripeStatus}
+          />
+        </AnimatedTabsContent>
+
+        <AnimatedTabsContent value="danger">
+          <DeleteOrganizationSection
+            organizationId={org.id}
+            organizationName={org.name}
+            type="creator"
           />
         </AnimatedTabsContent>
       </AnimatedTabs>

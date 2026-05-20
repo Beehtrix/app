@@ -32,9 +32,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -514,7 +518,7 @@ export function CampaignCreatePage({
                 className="grid gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground"
                 style={{
                   gridTemplateColumns:
-                    "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 100px 140px 40px",
+                    "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 80px 110px 40px",
                 }}
               >
                 <span>CREATOR</span>
@@ -534,7 +538,7 @@ export function CampaignCreatePage({
                     className="grid items-center gap-3 border-b px-3 py-2 last:border-b-0"
                     style={{
                       gridTemplateColumns:
-                        "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 100px 140px 40px",
+                        "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 80px 110px 40px",
                     }}
                   >
                     <Controller
@@ -581,19 +585,18 @@ export function CampaignCreatePage({
                         />
                       )}
                     />
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                       {liCreator?.primaryChannel ? (
                         <>
                           <PlatformIcon
                             platform={liCreator.primaryChannel.platform}
                             size={14}
                           />
-                          <span className="text-foreground">
+                          <span
+                            className="truncate text-foreground"
+                            title={`${liCreator.primaryChannel.handle} · ${PLATFORM_LABELS[liCreator.primaryChannel.platform]}`}
+                          >
                             {liCreator.primaryChannel.handle}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            ·{" "}
-                            {PLATFORM_LABELS[liCreator.primaryChannel.platform]}
                           </span>
                         </>
                       ) : (
@@ -611,11 +614,9 @@ export function CampaignCreatePage({
                       control={form.control}
                       name={`lineItems.${index}.amount`}
                       render={({ field }) => (
-                        <div className="relative">
-                          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                            {currencySymbol}
-                          </span>
-                          <Input
+                        <InputGroup>
+                          <InputGroupAddon>{currencySymbol}</InputGroupAddon>
+                          <InputGroupInput
                             type="number"
                             value={field.value || ""}
                             onChange={(e) =>
@@ -629,9 +630,9 @@ export function CampaignCreatePage({
                             name={field.name}
                             ref={field.ref}
                             placeholder="0.00"
-                            className="h-9 pl-7 text-right text-sm"
+                            className="text-sm"
                           />
-                        </div>
+                        </InputGroup>
                       )}
                     />
                     <Button
@@ -681,11 +682,9 @@ export function CampaignCreatePage({
                   control={form.control}
                   name="platformFeeAmount"
                   render={({ field }) => (
-                    <div className="relative w-32">
-                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                        {currencySymbol}
-                      </span>
-                      <Input
+                    <InputGroup className="w-28">
+                      <InputGroupAddon>{currencySymbol}</InputGroupAddon>
+                      <InputGroupInput
                         type="number"
                         value={field.value || ""}
                         onChange={(e) =>
@@ -697,9 +696,9 @@ export function CampaignCreatePage({
                         name={field.name}
                         ref={field.ref}
                         placeholder="0.00"
-                        className="h-9 pl-7 text-right text-sm"
+                        className="text-sm"
                       />
-                    </div>
+                    </InputGroup>
                   )}
                 />
               </div>
@@ -822,23 +821,13 @@ function ReferenceIdField({
       name="referenceId"
       render={({ field }) => (
         <span className="inline-flex items-center font-mono text-xs">
-          <span className="text-muted-foreground">Ref:&nbsp;</span>
-          {editing ? (
-            <input
-              {...field}
-              placeholder="PO-123"
-              onBlur={() => setEditing(false)}
-              className="w-28 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/40"
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="hover:text-foreground"
-            >
-              {field.value ? field.value : "—"}
-            </button>
-          )}
+          <span className="text-muted-foreground">Reference:&nbsp;</span>
+          <input
+            {...field}
+            placeholder="PO-123"
+            onBlur={() => setEditing(false)}
+            className="w-28 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/40"
+          />
         </span>
       )}
     />

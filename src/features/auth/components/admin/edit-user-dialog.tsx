@@ -154,9 +154,6 @@ export function EditUserDialog({
                 readOnly
                 className="font-mono text-sm"
               />
-              <p className="text-xs text-muted-foreground">
-                Managed by the auth provider. Cannot be changed here.
-              </p>
             </Field>
 
             <Controller
