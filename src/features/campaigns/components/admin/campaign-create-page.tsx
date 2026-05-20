@@ -1,5 +1,22 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Loader2,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import * as React from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   PLATFORM_LABELS,
   PlatformIcon,
@@ -37,22 +54,6 @@ import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Loader2,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
-import { useAction } from "next-safe-action/hooks";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import * as React from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 
 type Address = {
   line1: string;
@@ -210,7 +211,7 @@ export function CampaignCreatePage({
 
   const isPending = actionStatus === "executing";
 
-  // Validation gates per Q4: draft = name + brand; activate adds ≥1 valid line item.
+  // Validation gates: draft = name + brand; activate adds ≥1 valid line item.
   const draftReady = nameValue.length >= 1 && Boolean(brandId);
   const allLineItemsValid =
     lineItemsValue.length > 0 &&
@@ -302,7 +303,7 @@ export function CampaignCreatePage({
   }
 
   return (
-    <div className="container mx-auto max-w-5xl pb-32">
+    <div className="pb-32">
       <Link
         href="/admin/campaigns"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -311,8 +312,8 @@ export function CampaignCreatePage({
         Campaigns
       </Link>
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-8">
-        <div className="space-y-2">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-10">
+        <header className="space-y-2">
           <Controller
             control={form.control}
             name="name"
@@ -321,20 +322,13 @@ export function CampaignCreatePage({
                 {...field}
                 placeholder="Untitled campaign"
                 aria-label="Campaign name"
-                className="w-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/40 font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold tracking-[-0.03em] leading-[1.1]"
+                className="w-full border-0 bg-transparent font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40"
               />
             )}
           />
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <StatusBadge status="draft" />
-            <span>
-              created{" "}
-              {new Date().toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </span>
+            <span>New campaign · draft until created</span>
             <span>·</span>
             <ReferenceIdField
               editing={editingRef}
@@ -349,34 +343,16 @@ export function CampaignCreatePage({
               <Textarea
                 {...field}
                 placeholder="+ Add a brief…"
-                className="mt-2 min-h-[60px] resize-none border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent text-sm placeholder:text-muted-foreground"
+                className="mt-2 min-h-[60px] resize-none border-0 px-0 text-sm shadow-none placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent"
               />
             )}
           />
-        </div>
+        </header>
 
-        <section className="space-y-3 border-t pt-6">
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-2">
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-                BRAND
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Pick the customer for this campaign
-              </p>
-            </div>
-            {selectedBrand ? (
-              <Link
-                href={`/admin/brands/${selectedBrand.id}`}
-                target="_blank"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                View brand
-                <ArrowUpRight className="size-3.5" />
-              </Link>
-            ) : null}
-          </div>
-
+        <SectionShell
+          title="Brand"
+          description="Pick the customer for this campaign."
+        >
           {brands.length === 0 ? (
             <div className="rounded-lg border border-dashed py-10 text-center">
               <p className="text-sm font-medium">No brands yet</p>
@@ -403,7 +379,7 @@ export function CampaignCreatePage({
                     {brands.map((b) => (
                       <SelectItem key={b.id} value={b.id}>
                         <span className="font-medium">{b.name}</span>
-                        <span className="ml-2 text-muted-foreground text-xs">
+                        <span className="ml-2 text-xs text-muted-foreground">
                           {b.currency}
                         </span>
                       </SelectItem>
@@ -415,31 +391,41 @@ export function CampaignCreatePage({
           ) : (
             <div className="rounded-lg border bg-muted/20 p-4">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-                <div className="flex-1 space-y-1.5 min-w-0">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
                     BRAND
                   </p>
-                  <p className="font-medium text-sm">{selectedBrand.name}</p>
-                  <p className="text-xs text-muted-foreground font-mono">
+                  <p className="text-sm font-medium">{selectedBrand.name}</p>
+                  <p className="font-mono text-xs text-muted-foreground">
                     {selectedBrand.slug}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      form.setValue("brandId", "", { shouldDirty: true });
-                      replace([]);
-                    }}
-                    className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                  >
-                    Change brand
-                  </button>
+                  <div className="flex items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        form.setValue("brandId", "", { shouldDirty: true });
+                        replace([]);
+                      }}
+                      className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                    >
+                      Change brand
+                    </button>
+                    <Link
+                      href={`/admin/brands/${selectedBrand.id}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      View brand
+                      <ArrowUpRight className="size-3" />
+                    </Link>
+                  </div>
                 </div>
-                <div className="flex-1 space-y-1.5 min-w-0">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
                     BILLING ADDRESS
                   </p>
                   {selectedBrand.billingAddress ? (
-                    <div className="text-sm space-y-0.5">
+                    <div className="space-y-0.5 text-sm">
                       <p>{selectedBrand.billingAddress.line1}</p>
                       {selectedBrand.billingAddress.line2 ? (
                         <p>{selectedBrand.billingAddress.line2}</p>
@@ -459,7 +445,7 @@ export function CampaignCreatePage({
                     </p>
                   )}
                 </div>
-                <div className="flex-1 space-y-1.5 min-w-0">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
                     TAX · STRIPE CUSTOMER
                   </p>
@@ -469,31 +455,25 @@ export function CampaignCreatePage({
                     <p className="text-sm text-muted-foreground">No tax ID</p>
                   )}
                   {selectedBrand.stripeCustomerId ? (
-                    <p className="text-xs text-muted-foreground font-mono">
+                    <p className="font-mono text-xs text-muted-foreground">
                       {selectedBrand.stripeCustomerId}
                     </p>
                   ) : null}
-                  <Badge variant="success">
-                    CURRENCY LOCKED TO {selectedBrand.currency}
-                  </Badge>
                 </div>
               </div>
             </div>
           )}
-        </section>
+        </SectionShell>
 
-        <section className="space-y-3 border-t pt-6">
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-2">
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-                LINE ITEMS
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {selectedBrand
-                  ? "One row per creator engagement"
-                  : "Pick a brand first"}
-              </p>
-            </div>
+        <SectionShell
+          title="Line items"
+          description={
+            selectedBrand
+              ? "One row per creator engagement. Currency and tax come from the brand."
+              : "Pick a brand first — currency and tax come from the brand record."
+          }
+        >
+          <div className="flex items-baseline justify-end">
             <p className="text-xs text-muted-foreground">
               {fields.length} engagement{fields.length === 1 ? "" : "s"}
             </p>
@@ -502,9 +482,8 @@ export function CampaignCreatePage({
           {!selectedBrand ? (
             <div className="rounded-lg border border-dashed py-10 text-center">
               <p className="text-sm font-medium">No line items yet</p>
-              <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">
-                Pick a brand above. Currency and tax info come from the brand
-                record, so line items unlock once that&apos;s set.
+              <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+                Pick a brand above. Line items unlock once a brand is selected.
               </p>
             </div>
           ) : fields.length === 0 ? (
@@ -532,7 +511,7 @@ export function CampaignCreatePage({
           ) : (
             <div className="rounded-lg border">
               <div
-                className="grid gap-3 border-b px-3 py-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground font-[family-name:var(--font-sans)]"
+                className="grid gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground"
                 style={{
                   gridTemplateColumns:
                     "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 100px 140px 40px",
@@ -552,7 +531,7 @@ export function CampaignCreatePage({
                 return (
                   <div
                     key={row.id}
-                    className="grid items-center gap-3 px-3 py-2 border-b last:border-b-0"
+                    className="grid items-center gap-3 border-b px-3 py-2 last:border-b-0"
                     style={{
                       gridTemplateColumns:
                         "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 100px 140px 40px",
@@ -621,7 +600,7 @@ export function CampaignCreatePage({
                         "—"
                       )}
                     </div>
-                    <div className="text-sm text-right text-muted-foreground">
+                    <div className="text-right text-sm text-muted-foreground">
                       {liCreator?.primaryChannel
                         ? formatFollowers(
                             liCreator.primaryChannel.followerCount,
@@ -633,7 +612,7 @@ export function CampaignCreatePage({
                       name={`lineItems.${index}.amount`}
                       render={({ field }) => (
                         <div className="relative">
-                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
+                          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                             {currencySymbol}
                           </span>
                           <Input
@@ -650,7 +629,7 @@ export function CampaignCreatePage({
                             name={field.name}
                             ref={field.ref}
                             placeholder="0.00"
-                            className="h-9 pl-7 text-sm text-right"
+                            className="h-9 pl-7 text-right text-sm"
                           />
                         </div>
                       )}
@@ -685,7 +664,7 @@ export function CampaignCreatePage({
 
           {selectedBrand ? (
             <div className="rounded-lg border">
-              <div className="flex items-center justify-between px-3 py-2.5 border-b">
+              <div className="flex items-center justify-between border-b px-3 py-2.5">
                 <p className="text-sm">
                   Subtotal{" "}
                   <span className="text-muted-foreground">
@@ -696,19 +675,14 @@ export function CampaignCreatePage({
                   {formatMoney(subtotal, currency)}
                 </p>
               </div>
-              <div className="flex items-center justify-between px-3 py-2.5 border-b">
-                <p className="text-sm">
-                  Platform fee{" "}
-                  <span className="text-xs text-muted-foreground">
-                    (Eggflame service charge)
-                  </span>
-                </p>
+              <div className="flex items-center justify-between border-b px-3 py-2.5">
+                <p className="text-sm">Platform fee</p>
                 <Controller
                   control={form.control}
                   name="platformFeeAmount"
                   render={({ field }) => (
                     <div className="relative w-32">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
+                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                         {currencySymbol}
                       </span>
                       <Input
@@ -723,23 +697,21 @@ export function CampaignCreatePage({
                         name={field.name}
                         ref={field.ref}
                         placeholder="0.00"
-                        className="h-9 pl-7 text-sm text-right"
+                        className="h-9 pl-7 text-right text-sm"
                       />
                     </div>
                   )}
                 />
               </div>
               <div className="flex items-center justify-between px-3 py-2.5">
-                <p className="text-sm font-medium">
-                  Total. Billed to {selectedBrand.name}
-                </p>
+                <p className="text-sm font-medium">Total</p>
                 <p className="text-sm font-semibold">
                   {formatMoney(total, currency)}
                 </p>
               </div>
             </div>
           ) : null}
-        </section>
+        </SectionShell>
 
         <StickyFooter>
           <StickyFooterStatus message={readinessMessage} />
@@ -781,7 +753,9 @@ export function CampaignCreatePage({
               Discard
             </Button>
             <Button type="submit" disabled={!ready || isPending}>
-              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              {isPending ? (
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
+              ) : null}
               {status === "active" ? "Create campaign" : "Save draft"}
             </Button>
           </div>
@@ -847,14 +821,14 @@ function ReferenceIdField({
       control={control}
       name="referenceId"
       render={({ field }) => (
-        <span className="inline-flex items-center text-xs font-mono">
+        <span className="inline-flex items-center font-mono text-xs">
           <span className="text-muted-foreground">Ref:&nbsp;</span>
           {editing ? (
             <input
               {...field}
               placeholder="PO-123"
               onBlur={() => setEditing(false)}
-              className="w-28 bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground/40"
+              className="w-28 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/40"
             />
           ) : (
             <button

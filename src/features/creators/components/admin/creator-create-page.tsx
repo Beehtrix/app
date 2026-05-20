@@ -1,5 +1,14 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import * as React from "react";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   PLATFORM_LABELS,
   PLATFORM_OPTIONS,
@@ -17,8 +26,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CountryCombobox } from "@/components/ui/country-combobox";
-import { FloatingField } from "@/components/ui/floating-field";
-import { FloatingInput } from "@/components/ui/floating-input";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -38,14 +52,6 @@ import {
 } from "@/features/creators/schema";
 import { STRIPE_CONNECT_COUNTRY_OPTIONS } from "@/features/creators/stripe-supported-countries";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
-import { useAction } from "next-safe-action/hooks";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import * as React from "react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 type FormValues = CreateCreatorInput;
 
@@ -128,7 +134,7 @@ export function CreatorCreatePage() {
   }
 
   return (
-    <div className="container mx-auto max-w-5xl pb-32">
+    <div className="pb-32">
       <Link
         href="/admin/creators"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -137,8 +143,8 @@ export function CreatorCreatePage() {
         Creators
       </Link>
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-8">
-        <div className="space-y-1">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-10">
+        <header className="space-y-1">
           <Controller
             control={form.control}
             name="name"
@@ -147,104 +153,98 @@ export function CreatorCreatePage() {
                 {...field}
                 placeholder="Untitled creator"
                 aria-label="Creator name"
-                className="w-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/40 font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold tracking-[-0.03em] leading-[1.1]"
+                className="w-full border-0 bg-transparent font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40"
               />
             )}
           />
           <p className="text-xs text-muted-foreground">
-            created{" "}
-            {new Date().toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
+            New creator · draft until created
           </p>
-        </div>
+        </header>
 
-        <section className="space-y-4 border-t pt-6">
-          <div className="flex items-baseline gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-              OWNER
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Primary contact for this creator
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Controller
-              control={form.control}
-              name="ownerName"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  label="Owner name"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="ownerEmail"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  type="email"
-                  label="Owner email"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-          </div>
-        </section>
+        <SectionShell
+          title="Owner"
+          description="Primary contact for this creator."
+        >
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="ownerName"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="ownerName">Owner name</FieldLabel>
+                    <Input
+                      id="ownerName"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="ownerEmail"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="ownerEmail">Owner email</FieldLabel>
+                    <Input
+                      id="ownerEmail"
+                      type="email"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
+              />
+            </div>
+          </FieldGroup>
+        </SectionShell>
 
-        <section className="space-y-4 border-t pt-6">
-          <div className="flex items-baseline gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-              STRIPE ACCOUNT
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Used to send payouts and issue self-billed invoices
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Controller
-              control={form.control}
-              name="country"
-              render={({ field, fieldState }) => (
-                <div className="space-y-1.5">
-                  <FloatingField
-                    label="Country"
-                    invalid={fieldState.invalid}
-                    errorText={fieldState.error?.message}
-                  >
+        <SectionShell
+          title="Stripe account"
+          description="Used to send payouts and issue self-billed invoices."
+        >
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="country"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel>Country</FieldLabel>
                     <CountryCombobox
                       value={field.value}
                       onChange={field.onChange}
-                      placeholder=""
-                      invalid={fieldState.invalid}
                       items={STRIPE_CONNECT_COUNTRY_OPTIONS}
-                      className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
+                      invalid={fieldState.invalid}
                     />
-                  </FloatingField>
-                  <p className="text-xs text-muted-foreground">
-                    Can&apos;t be changed after the Stripe account is created.
-                  </p>
-                </div>
-              )}
-            />
-          </div>
-        </section>
-
-        <section className="space-y-4 border-t pt-6">
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-2">
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-                CHANNELS &amp; REACH
-              </p>
-              <p className="text-xs text-muted-foreground">
-                At least one channel is required
-              </p>
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : (
+                      <FieldDescription>
+                        Can&apos;t be changed after the Stripe account is
+                        created.
+                      </FieldDescription>
+                    )}
+                  </Field>
+                )}
+              />
             </div>
+          </FieldGroup>
+        </SectionShell>
+
+        <SectionShell
+          title="Channels & reach"
+          description="At least one channel is required."
+        >
+          <div className="flex items-baseline justify-end">
             <p className="text-xs text-muted-foreground">
               {fields.length} channel{fields.length === 1 ? "" : "s"} ·{" "}
               {formatReach(channelsValue ?? [])}
@@ -252,7 +252,7 @@ export function CreatorCreatePage() {
           </div>
 
           <div className="rounded-md border">
-            <div className="grid grid-cols-[200px_1fr_1fr_140px_40px] gap-3 border-b px-3 py-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground font-[family-name:var(--font-sans)]">
+            <div className="grid grid-cols-[200px_1fr_1fr_140px_40px] gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
               <span>PLATFORM</span>
               <span>HANDLE</span>
               <span>URL</span>
@@ -263,7 +263,7 @@ export function CreatorCreatePage() {
             {fields.map((row, index) => (
               <div
                 key={row.id}
-                className="grid grid-cols-[200px_1fr_1fr_140px_40px] items-center gap-3 px-3 py-2 border-b last:border-b-0"
+                className="grid grid-cols-[200px_1fr_1fr_140px_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
               >
                 <Controller
                   control={form.control}
@@ -328,7 +328,7 @@ export function CreatorCreatePage() {
                       name={field.name}
                       ref={field.ref}
                       placeholder="0"
-                      className="h-9 text-sm text-right"
+                      className="h-9 text-right text-sm"
                     />
                   )}
                 />
@@ -363,7 +363,7 @@ export function CreatorCreatePage() {
               Add channel
             </Button>
           </div>
-        </section>
+        </SectionShell>
 
         <StickyFooter>
           <StickyFooterStatus message={readinessMessage} />
@@ -382,7 +382,9 @@ export function CreatorCreatePage() {
               Discard
             </Button>
             <Button type="submit" disabled={!isValid || isPending}>
-              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              {isPending ? (
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
+              ) : null}
               Create creator
             </Button>
           </div>

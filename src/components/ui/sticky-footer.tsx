@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import type * as React from "react";
+import { cn } from "@/lib/utils";
 
 interface StickyFooterProps {
   children: React.ReactNode;
@@ -9,14 +9,15 @@ interface StickyFooterProps {
 }
 
 /**
- * Page chrome footer for create/edit pages. Sticks to the viewport bottom
- * within its scrollable parent. Caller composes left/right slots inside.
+ * Page chrome footer for create/edit pages. Pins to the viewport bottom
+ * while the form is scrolled, releases when the form's end is in view.
+ * Caller composes left/right slots inside.
  */
 export function StickyFooter({ children, className }: StickyFooterProps) {
   return (
     <div
       className={cn(
-        "mt-8 flex items-center justify-between gap-4 border-t bg-background py-3",
+        "sticky bottom-0 z-20 mt-8 flex items-center justify-between gap-4 border-t bg-background/85 py-3 backdrop-blur-sm",
         className,
       )}
     >

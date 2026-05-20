@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
+import * as React from "react";
 import { Controller, type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -14,6 +15,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -36,6 +38,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import {
+  StickyFooter,
+  StickyFooterStatus,
+} from "@/components/ui/sticky-footer";
 import { Textarea } from "@/components/ui/textarea";
 import {
   adminTransitionCampaignStatusAction,
@@ -47,6 +53,7 @@ import {
   getNextStatuses,
 } from "@/features/campaigns/status";
 import type { Campaign } from "@/generated/prisma/client";
+import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -86,19 +93,25 @@ export function EditCampaignForm({
   invoicePaid = false,
 }: EditCampaignFormProps) {
   const router = useRouter();
+  const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  const defaultValues: FormValues = {
+    id: initialData.id,
+    brandId: initialData.brandId,
+    name: initialData.name,
+    brief: initialData.brief || "",
+    referenceId: initialData.referenceId || "",
+  };
+
   const form = useForm<FormValues>({
     resolver: zodResolver(schema) as Resolver<FormValues>,
-    defaultValues: {
-      id: initialData.id,
-      brandId: initialData.brandId,
-      name: initialData.name,
-      brief: initialData.brief || "",
-      referenceId: initialData.referenceId || "",
-    },
+    defaultValues,
+    mode: "onBlur",
   });
 
   const { execute, status } = useAction(adminUpdateCampaignAction, {
     onSuccess: () => {
+      form.reset(form.getValues());
       toast.success("Campaign updated successfully");
       router.refresh();
     },
@@ -137,21 +150,18 @@ export function EditCampaignForm({
   const nextStatuses = getNextStatuses(initialData.status as CampaignStatus);
   const isDraft = initialData.status === "draft";
 
+  useDirtyGuard(isDirty);
+
+  function handleDiscard() {
+    form.reset(defaultValues);
+    setDiscardOpen(false);
+  }
+
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pb-32">
       <SectionShell
         title="Details"
         description="Update campaign details and settings."
-        action={
-          <Button
-            type="submit"
-            disabled={!isDirty || !isValid || isSubmitting}
-            className="px-4"
-          >
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-            Save changes
-          </Button>
-        }
       >
         <FieldSet>
           <FieldGroup>
@@ -231,7 +241,6 @@ export function EditCampaignForm({
         </FieldSet>
       </SectionShell>
 
-      <Separator />
       <CampaignStatusStepper
         campaign={initialData}
         lineItems={lineItems}
@@ -241,6 +250,44 @@ export function EditCampaignForm({
         isTransitioning={isTransitioning}
         invoicePaid={invoicePaid}
       />
+
+      <StickyFooter>
+        <StickyFooterStatus
+          message={isDirty ? "You have unsaved changes" : "No unsaved changes"}
+        />
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setDiscardOpen(true)}
+            disabled={!isDirty || isSubmitting}
+          >
+            Discard
+          </Button>
+          <Button type="submit" disabled={!isDirty || !isValid || isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            Save changes
+          </Button>
+        </div>
+      </StickyFooter>
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your changes haven&apos;t been saved. This will revert the form to
+              the last saved state.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDiscard}>
+              Discard changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }
@@ -561,7 +608,7 @@ function ActivateDialog({
                       <span>
                         {li.description}{" "}
                         <span className="text-muted-foreground">
-                         . {li.creator.organization.name}
+                          . {li.creator.organization.name}
                         </span>
                       </span>
                       <span className="font-mono text-xs">

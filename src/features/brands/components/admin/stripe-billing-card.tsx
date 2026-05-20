@@ -4,10 +4,21 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ExternalLink, Info, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
+import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CountryCombobox } from "@/components/ui/country-combobox";
 import { CurrencyCombobox } from "@/components/ui/currency-combobox";
@@ -20,6 +31,10 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  StickyFooter,
+  StickyFooterStatus,
+} from "@/components/ui/sticky-footer";
 import { Switch } from "@/components/ui/switch";
 import { TaxIdTypeCombobox } from "@/components/ui/tax-id-type-combobox";
 import {
@@ -28,6 +43,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminSaveBillingInfoAction } from "@/features/brands/actions";
+import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -86,23 +102,27 @@ export function StripeBillingCard({
   autoFinalizeInvoices,
 }: StripeBillingCardProps) {
   const router = useRouter();
+  const [discardOpen, setDiscardOpen] = React.useState(false);
+
+  const defaultValues: FormValues = {
+    billingEmail: billingEmail ?? "",
+    line1: billingAddress?.line1 ?? "",
+    line2: billingAddress?.line2 ?? "",
+    city: billingAddress?.city ?? "",
+    state: billingAddress?.state ?? "",
+    postalCode: billingAddress?.postalCode ?? "",
+    country: billingAddress?.country ?? "",
+    taxId: taxId ?? "",
+    taxIdType: taxIdType ?? "",
+    currency,
+    paymentTerms: paymentTerms ?? 30,
+    autoFinalizeInvoices,
+  };
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      billingEmail: billingEmail ?? "",
-      line1: billingAddress?.line1 ?? "",
-      line2: billingAddress?.line2 ?? "",
-      city: billingAddress?.city ?? "",
-      state: billingAddress?.state ?? "",
-      postalCode: billingAddress?.postalCode ?? "",
-      country: billingAddress?.country ?? "",
-      taxId: taxId ?? "",
-      taxIdType: taxIdType ?? "",
-      currency,
-      paymentTerms: paymentTerms ?? 30,
-      autoFinalizeInvoices,
-    },
+    defaultValues,
+    mode: "onBlur",
   });
 
   const { executeAsync: saveBilling, status } = useAction(
@@ -122,6 +142,8 @@ export function StripeBillingCard({
   const isSubmitting = status === "executing";
   const isDirty = form.formState.isDirty;
   const isValid = form.formState.isValid;
+
+  useDirtyGuard(isDirty);
 
   async function onSubmit(values: FormValues) {
     if (!isDirty) return;
@@ -144,8 +166,13 @@ export function StripeBillingCard({
     });
   }
 
+  function handleDiscard() {
+    form.reset(defaultValues);
+    setDiscardOpen(false);
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-32">
       <SectionShell
         title="Stripe customer"
         description="A Stripe customer record exists for this brand and is used to issue invoices."
@@ -167,7 +194,7 @@ export function StripeBillingCard({
               href={`https://dashboard.stripe.com/customers/${stripeCustomerId}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               {stripeCustomerId}
               <ExternalLink className="h-3 w-3" />
@@ -194,7 +221,7 @@ export function StripeBillingCard({
                   </Field>
                 )}
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Controller
                   control={form.control}
                   name="line1"
@@ -211,7 +238,12 @@ export function StripeBillingCard({
                   name="line2"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel>Address line 2</FieldLabel>
+                      <FieldLabel>
+                        Address line 2
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          · optional
+                        </span>
+                      </FieldLabel>
                       <Input {...field} placeholder="Apt, suite, etc." />
                       <FieldError errors={[fieldState.error]} />
                     </Field>
@@ -233,7 +265,12 @@ export function StripeBillingCard({
                   name="state"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel>State / Province</FieldLabel>
+                      <FieldLabel>
+                        State / Province
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          · optional
+                        </span>
+                      </FieldLabel>
                       <Input {...field} placeholder="State" />
                       <FieldError errors={[fieldState.error]} />
                     </Field>
@@ -273,20 +310,10 @@ export function StripeBillingCard({
         <SectionShell
           title="Tax & invoicing"
           description="Tax identification and how invoices are issued."
-          action={
-            <Button
-              type="submit"
-              disabled={!isValid || isSubmitting || !isDirty}
-              className="px-4"
-            >
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-              Save changes
-            </Button>
-          }
         >
           <FieldSet>
             <FieldGroup>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Controller
                   control={form.control}
                   name="taxId"
@@ -395,7 +422,52 @@ export function StripeBillingCard({
             </FieldGroup>
           </FieldSet>
         </SectionShell>
+
+        <StickyFooter>
+          <StickyFooterStatus
+            message={
+              isDirty ? "You have unsaved changes" : "No unsaved changes"
+            }
+          />
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDiscardOpen(true)}
+              disabled={!isDirty || isSubmitting}
+            >
+              Discard
+            </Button>
+            <Button
+              type="submit"
+              disabled={!isDirty || !isValid || isSubmitting}
+            >
+              {isSubmitting && (
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
+              )}
+              Save changes
+            </Button>
+          </div>
+        </StickyFooter>
       </form>
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your changes haven&apos;t been saved. This will revert the form to
+              the last saved state.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDiscard}>
+              Discard changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

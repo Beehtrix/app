@@ -1,5 +1,14 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import * as React from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,8 +22,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { CountryCombobox } from "@/components/ui/country-combobox";
 import { CurrencyCombobox } from "@/components/ui/currency-combobox";
-import { FloatingField } from "@/components/ui/floating-field";
-import { FloatingInput } from "@/components/ui/floating-input";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   StickyFooter,
   StickyFooterStatus,
@@ -26,14 +41,6 @@ import {
   createBrandSchema,
 } from "@/features/brands/schema";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { useAction } from "next-safe-action/hooks";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import * as React from "react";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
 
 type FormValues = CreateBrandInput;
 
@@ -58,6 +65,17 @@ function emptyDefaults(): FormValues {
   };
 }
 
+function OptionalLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <FieldLabel>
+      {children}
+      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+        · optional
+      </span>
+    </FieldLabel>
+  );
+}
+
 export function BrandCreatePage() {
   const router = useRouter();
   const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -71,13 +89,11 @@ export function BrandCreatePage() {
   const hasSubmittedRef = React.useRef(false);
 
   // Default billing email to owner email when admin tabs out of owner email
-  // and billing email is still empty. Keeps the "Defaults to owner. Edit to
-  // override" promise without surprising the admin if they typed one already.
+  // and billing email is still empty.
   const ownerEmail = form.watch("ownerEmail");
   React.useEffect(() => {
     if (!ownerEmail) return;
-    const billing = form.getValues("billingEmail");
-    if (!billing) {
+    if (!form.getValues("billingEmail")) {
       form.setValue("billingEmail", ownerEmail, { shouldDirty: false });
     }
   }, [ownerEmail, form]);
@@ -101,8 +117,7 @@ export function BrandCreatePage() {
 
   const isPending = status === "executing";
   const isValid = form.formState.isValid;
-  const errors = form.formState.errors;
-  const requiredCount = countMissingRequired(errors, form.getValues());
+  const requiredCount = countMissingRequired(form.getValues());
   const readinessMessage = isValid
     ? "Ready to create"
     : `Fill in ${requiredCount} required field${requiredCount === 1 ? "" : "s"} to create`;
@@ -119,7 +134,7 @@ export function BrandCreatePage() {
   const nameValue = form.watch("name");
 
   return (
-    <div className="container mx-auto max-w-5xl pb-32">
+    <div className="pb-32">
       <Link
         href="/admin/brands"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -128,8 +143,8 @@ export function BrandCreatePage() {
         Brands
       </Link>
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-8">
-        <div className="space-y-1">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-10">
+        <header className="space-y-1">
           <Controller
             control={form.control}
             name="name"
@@ -138,244 +153,294 @@ export function BrandCreatePage() {
                 {...field}
                 placeholder="Untitled brand"
                 aria-label="Brand name"
-                className="w-full bg-transparent border-0 outline-none placeholder:text-muted-foreground/40 font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold tracking-[-0.03em] leading-[1.1]"
+                className="w-full border-0 bg-transparent font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40"
               />
             )}
           />
           <p className="text-xs text-muted-foreground">
-            created{" "}
-            {new Date().toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
+            New brand · draft until created
           </p>
-        </div>
+        </header>
 
-        <section className="space-y-4 border-t pt-6">
-          <div className="flex items-baseline gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-              OWNER
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Receives the dashboard invite
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Controller
-              control={form.control}
-              name="ownerName"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  label="Owner name"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="ownerEmail"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  type="email"
-                  label="Owner email"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-          </div>
-        </section>
-
-        <section className="space-y-4 border-t pt-6">
-          <div className="flex items-baseline gap-2">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
-              BILLING
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Required. Invoiced from day one
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Controller
-              control={form.control}
-              name="billingEmail"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  type="email"
-                  label="Billing email"
-                  hint="Defaults to owner. Edit to override"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="currency"
-              render={({ field, fieldState }) => (
-                <FloatingField
-                  label="Currency"
-                  invalid={fieldState.invalid}
-                  errorText={fieldState.error?.message}
-                  hint="Snapshotted on every campaign. Cannot change later"
-                >
-                  <CurrencyCombobox
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder=""
-                    invalid={fieldState.invalid}
-                    className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
-                  />
-                </FloatingField>
-              )}
-            />
-          </div>
-
-          <Controller
-            control={form.control}
-            name="billingAddress.line1"
-            render={({ field, fieldState }) => (
-              <FloatingInput
-                {...field}
-                label="Address line 1"
-                errorText={fieldState.error?.message}
+        <SectionShell
+          title="Contact Person"
+          description="The contact person for this brand."
+        >
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="ownerName"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="ownerName">Contact name</FieldLabel>
+                    <Input
+                      id="ownerName"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
               />
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="billingAddress.line2"
-            render={({ field }) => (
-              <FloatingInput
-                {...field}
-                value={field.value ?? ""}
-                label="Address line 2"
-                optional
+              <Controller
+                control={form.control}
+                name="ownerEmail"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="ownerEmail">Contact email</FieldLabel>
+                    <Input
+                      id="ownerEmail"
+                      type="email"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
               />
-            )}
-          />
+            </div>
+          </FieldGroup>
+        </SectionShell>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Controller
-              control={form.control}
-              name="billingAddress.city"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  label="City"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="billingAddress.postalCode"
-              render={({ field, fieldState }) => (
-                <FloatingInput
-                  {...field}
-                  label="Postal code"
-                  errorText={fieldState.error?.message}
-                />
-              )}
-            />
-          </div>
+        <SectionShell
+          title="Billing"
+          description="Invoiced from day one. Currency is snapshotted onto every campaign and cannot change later."
+        >
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="billingEmail"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="billingEmail">
+                      Billing email
+                    </FieldLabel>
+                    <Input
+                      id="billingEmail"
+                      type="email"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : (
+                      <FieldDescription>
+                        Defaults to contact email if left blank. Invoices will
+                        be sent here.
+                      </FieldDescription>
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="currency"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel>Currency</FieldLabel>
+                    <CurrencyCombobox
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : (
+                      <FieldDescription>
+                        Snapshotted on every campaign, cannot change once first
+                        invoice is finalized.
+                      </FieldDescription>
+                    )}
+                  </Field>
+                )}
+              />
+            </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Controller
               control={form.control}
-              name="billingAddress.state"
-              render={({ field }) => (
-                <FloatingInput
-                  {...field}
-                  value={field.value ?? ""}
-                  label="State / region"
-                  optional
-                />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="billingAddress.country"
+              name="billingAddress.line1"
               render={({ field, fieldState }) => (
-                <FloatingField
-                  label="Country"
-                  invalid={fieldState.invalid}
-                  errorText={fieldState.error?.message}
-                >
-                  <CountryCombobox
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder=""
-                    invalid={fieldState.invalid}
-                    className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
+                <Field data-invalid={fieldState.invalid || undefined}>
+                  <FieldLabel htmlFor="billingAddress.line1">
+                    Address line 1
+                  </FieldLabel>
+                  <Input
+                    id="billingAddress.line1"
+                    {...field}
+                    aria-invalid={fieldState.invalid || undefined}
                   />
-                </FloatingField>
+                  {fieldState.error?.message ? (
+                    <FieldError>{fieldState.error.message}</FieldError>
+                  ) : null}
+                </Field>
               )}
             />
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Controller
               control={form.control}
-              name="taxId"
+              name="billingAddress.line2"
               render={({ field }) => (
-                <FloatingInput
-                  {...field}
-                  value={field.value ?? ""}
-                  label="Tax ID"
-                  optional
-                  hint="VAT, EIN, or local tax registration number"
-                />
+                <Field>
+                  <OptionalLabel>Address line 2</OptionalLabel>
+                  <Input {...field} value={field.value ?? ""} />
+                </Field>
               )}
             />
-            <Controller
-              control={form.control}
-              name="taxIdType"
-              render={({ field, fieldState }) => (
-                <FloatingField
-                  label="Tax ID type"
-                  invalid={fieldState.invalid}
-                  errorText={fieldState.error?.message}
-                  hint="Defaults to the country's primary type if blank"
-                >
-                  <TaxIdTypeCombobox
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    placeholder=""
-                    invalid={fieldState.invalid}
-                    className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
-                  />
-                </FloatingField>
-              )}
-            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="billingAddress.city"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="billingAddress.city">City</FieldLabel>
+                    <Input
+                      id="billingAddress.city"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="billingAddress.postalCode"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel htmlFor="billingAddress.postalCode">
+                      Postal code
+                    </FieldLabel>
+                    <Input
+                      id="billingAddress.postalCode"
+                      {...field}
+                      aria-invalid={fieldState.invalid || undefined}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="billingAddress.state"
+                render={({ field }) => (
+                  <Field>
+                    <OptionalLabel>State / region</OptionalLabel>
+                    <Input {...field} value={field.value ?? ""} />
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="billingAddress.country"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel>Country</FieldLabel>
+                    <CountryCombobox
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : null}
+                  </Field>
+                )}
+              />
+            </div>
+          </FieldGroup>
+        </SectionShell>
+
+        <SectionShell
+          title="Tax & invoicing"
+          description="Tax identification and payment terms for this brand."
+        >
+          <FieldGroup>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="taxId"
+                render={({ field }) => (
+                  <Field>
+                    <OptionalLabel>Tax ID</OptionalLabel>
+                    <Input {...field} value={field.value ?? ""} />
+                    <FieldDescription>
+                      VAT, EIN, or local tax registration number.
+                    </FieldDescription>
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="taxIdType"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel>Tax ID type</FieldLabel>
+                    <TaxIdTypeCombobox
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      invalid={fieldState.invalid}
+                    />
+                    {fieldState.error?.message ? (
+                      <FieldError>{fieldState.error.message}</FieldError>
+                    ) : (
+                      <FieldDescription>
+                        Defaults to the country&apos;s primary type if blank.
+                      </FieldDescription>
+                    )}
+                  </Field>
+                )}
+              />
+            </div>
             <Controller
               control={form.control}
               name="paymentTerms"
               render={({ field, fieldState }) => (
-                <FloatingInput
-                  type="number"
-                  value={field.value ?? ""}
-                  onChange={(e) =>
-                    field.onChange(
-                      e.target.value === ""
-                        ? undefined
-                        : Number(e.target.value),
-                    )
-                  }
-                  onBlur={field.onBlur}
-                  name={field.name}
-                  ref={field.ref}
-                  label="Payment terms (days)"
-                  hint="When invoices are due after issue"
-                  errorText={fieldState.error?.message}
-                />
+                <Field data-invalid={fieldState.invalid || undefined}>
+                  <FieldLabel htmlFor="paymentTerms">
+                    Payment terms (days)
+                  </FieldLabel>
+                  <Input
+                    id="paymentTerms"
+                    type="number"
+                    value={field.value ?? ""}
+                    onChange={(e) =>
+                      field.onChange(
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value),
+                      )
+                    }
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                    aria-invalid={fieldState.invalid || undefined}
+                  />
+                  {fieldState.error?.message ? (
+                    <FieldError>{fieldState.error.message}</FieldError>
+                  ) : (
+                    <FieldDescription>
+                      When invoices are due after issue.
+                    </FieldDescription>
+                  )}
+                </Field>
               )}
             />
-          </div>
-        </section>
+          </FieldGroup>
+        </SectionShell>
 
         <StickyFooter>
           <StickyFooterStatus message={readinessMessage} />
@@ -394,7 +459,9 @@ export function BrandCreatePage() {
               Discard
             </Button>
             <Button type="submit" disabled={!isValid || isPending}>
-              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              {isPending ? (
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
+              ) : null}
               Create brand
             </Button>
           </div>
@@ -423,10 +490,7 @@ export function BrandCreatePage() {
   );
 }
 
-function countMissingRequired(_errors: unknown, values: FormValues): number {
-  // Count fields that are still empty among the required set. We use values
-  // (rather than the live errors object) because RHF only populates `errors`
-  // for fields that have been touched/blurred when in `onBlur` mode.
+function countMissingRequired(values: FormValues): number {
   let n = 0;
   if (!values.name || values.name.length < 2) n += 1;
   if (!values.ownerName || values.ownerName.length < 2) n += 1;
