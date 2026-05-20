@@ -20,33 +20,6 @@ export const organizationSchema = z.object({
 
 export type Organization = z.infer<typeof organizationSchema>;
 
-const baseOrganizationSchema = z.object({
-  organizationId: z.string(),
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  slug: z.string().min(2, "Slug must be at least 2 characters"),
-});
-
-export const brandProfileUnionSchema = baseOrganizationSchema.extend({
-  type: z.literal("brand"),
-  website: z.url("Invalid URL").optional().or(z.literal("")),
-});
-
-export const creatorProfileUnionSchema = baseOrganizationSchema.extend({
-  type: z.literal("creator"),
-  linkedin: z.url("Invalid LinkedIn URL").optional().or(z.literal("")),
-  youtube: z.url("Invalid YouTube URL").optional().or(z.literal("")),
-  substack: z.url("Invalid Substack URL").optional().or(z.literal("")),
-});
-
-export const updateOrganizationProfileSchema = z.discriminatedUnion("type", [
-  brandProfileUnionSchema,
-  creatorProfileUnionSchema,
-]);
-
-export type UpdateOrganizationProfileInput = z.infer<
-  typeof updateOrganizationProfileSchema
->;
-
 export const createOrganizationSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   slug: z.string().min(2, "Slug must be at least 2 characters"),

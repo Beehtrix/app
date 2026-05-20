@@ -1,5 +1,5 @@
 /** Convert a free-form name into a URL-safe lowercase-kebab slug. */
-export function slugify(input: string): string {
+function slugify(input: string): string {
   return input
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")

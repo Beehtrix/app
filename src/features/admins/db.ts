@@ -3,30 +3,6 @@ import { db } from "@/lib/prisma";
 
 export type OrganizationType = "brand" | "creator" | "platform";
 
-export const getOrganizationsPaginated = async (options: {
-  cursor?: string | null;
-  pageSize?: number;
-  order?: "asc" | "desc" | null;
-  type?: OrganizationType;
-}) => {
-  const take = options.pageSize ?? 20;
-  const where =
-    options.type === "brand"
-      ? { brand: { isNot: null } }
-      : options.type === "creator"
-        ? { creator: { isNot: null } }
-        : options.type === "platform"
-          ? { platform: { isNot: null } }
-          : undefined;
-
-  return await db.organization.findMany({
-    where,
-    take: take + 1,
-    ...(options.cursor ? { skip: 1, cursor: { id: options.cursor } } : {}),
-    orderBy: { createdAt: options.order ?? "desc" },
-  });
-};
-
 export const getOrganizationBySlug = async (slug: string) => {
   return await db.organization.findUnique({ where: { slug } });
 };
@@ -52,10 +28,6 @@ export const updateOrganization = async (
   data: Partial<Omit<Organization, "id" | "createdAt">>,
 ) => {
   return await db.organization.update({ where: { id }, data });
-};
-
-export const deleteOrganizationById = async (id: string) => {
-  return await db.organization.delete({ where: { id } });
 };
 
 export const canDeleteOrganization = async (

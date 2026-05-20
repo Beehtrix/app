@@ -5,10 +5,6 @@ export const getPlatform = async () => {
   return db.platform.findFirst();
 };
 
-export const getPlatformByOrganizationId = async (organizationId: string) => {
-  return db.platform.findUnique({ where: { organizationId } });
-};
-
 export type PlatformMember = {
   id: string;
   userId: string;

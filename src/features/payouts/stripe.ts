@@ -1,6 +1,6 @@
-import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { stripe } from "@/lib/stripe";
+import type Stripe from "stripe";
 
 export async function createStripeTransfer({
   eurAmountCents,
@@ -24,8 +24,8 @@ export async function createStripeTransfer({
     destination: stripeAccountId,
     expand: ["destination_payment"],
     metadata: {
-      campaignId,
-      payoutId,
+      campaign_id: campaignId,
+      payout_id: payoutId,
     },
   };
   if (sourceTransactionId) {

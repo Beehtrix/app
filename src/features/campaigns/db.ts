@@ -68,16 +68,6 @@ export const getCampaignById = async (
   });
 };
 
-export const countCampaigns = async () => {
-  return await db.campaign.count();
-};
-
-export const countActiveCampaigns = async () => {
-  return await db.campaign.count({
-    where: { status: "active" },
-  });
-};
-
 export const getRecentCampaigns = async (take: number = 5) => {
   return await db.campaign.findMany({
     orderBy: { createdAt: "desc" },
@@ -208,14 +198,6 @@ export const deleteCampaign = async (id: string, organizationId: string) => {
   return existing;
 };
 
-export const deleteCampaignsByOrganizationId = async (
-  organizationId: string,
-) => {
-  return await db.campaign.deleteMany({
-    where: { brand: { organizationId } },
-  });
-};
-
 export const getLineItemsByCampaignId = async (campaignId: string) => {
   return await db.campaignLineItem.findMany({
     where: { campaignId },
@@ -282,22 +264,6 @@ export const updateLineItem = async (id: string, data: UpdateLineItemInput) => {
 
 export const deleteLineItem = async (id: string) => {
   return await db.campaignLineItem.delete({ where: { id } });
-};
-
-export const getCreatorCampaignsWithPayouts = async (creatorId: string) => {
-  return await db.campaign.findMany({
-    where: {
-      lineItems: { some: { creatorId } },
-    },
-    include: {
-      brand: { select: { organization: { select: { name: true } } } },
-      lineItems: {
-        where: { creatorId },
-        select: { id: true, amount: true },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
 };
 
 export const getCreatorDashboardStats = async (creatorId: string) => {

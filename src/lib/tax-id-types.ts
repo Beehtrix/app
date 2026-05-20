@@ -58,10 +58,3 @@ export const TAX_ID_TYPES: TaxIdTypeOption[] = Array.from(byCode.values()).sort(
 export function getTaxIdType(code: string): TaxIdTypeOption | undefined {
   return byCode.get(code);
 }
-
-export function getTaxIdTypesForCountry(country: string): TaxIdTypeOption[] {
-  const codes = countryTaxIdMap.get(country) ?? [];
-  return codes
-    .map((c) => byCode.get(c))
-    .filter((t): t is TaxIdTypeOption => Boolean(t));
-}

@@ -67,15 +67,6 @@ export const getCreatorsForCampaignCreate = async () => {
   }));
 };
 
-export const getCreatorsWithMembers = async () => {
-  return await db.organization.findMany({
-    where: { creator: { isNot: null } },
-    include: {
-      members: { where: { role: "owner" }, include: { user: true } },
-    },
-  });
-};
-
 export const getCreatorDetail = async (organizationId: string) => {
   const org = await db.organization.findFirst({
     where: { id: organizationId, creator: { isNot: null } },
