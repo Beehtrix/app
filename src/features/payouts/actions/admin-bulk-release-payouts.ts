@@ -59,6 +59,7 @@ export const adminBulkReleasePayoutsAction = adminActionClient
           case "deferred":
           case "ineligible":
           case "issuance_failed":
+          case "transfer_failed":
             failures.push({
               payoutId,
               creatorName: nameById.get(payoutId) ?? "Unknown creator",

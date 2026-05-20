@@ -29,6 +29,7 @@ export const adminReleaseSinglePayoutAction = adminActionClient
       case "deferred":
       case "ineligible":
       case "issuance_failed":
+      case "transfer_failed":
         throw new ActionError(result.reason);
     }
   });

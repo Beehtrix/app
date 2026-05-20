@@ -17,9 +17,23 @@ import {
   tagTransferWithSelfBilledInvoice,
 } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
+import {
+  describeStripeFailure,
+  stripeRequestRef,
+} from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
+
+function isStripeError(e: unknown): e is { type: string } {
+  return (
+    typeof e === "object" &&
+    e !== null &&
+    "type" in e &&
+    typeof (e as { type: unknown }).type === "string" &&
+    (e as { type: string }).type.startsWith("Stripe")
+  );
+}
 
 // See docs/features/payouts.md and docs/features/self-billed-invoices.md
 
@@ -53,6 +67,11 @@ export type ReleasePayoutResult =
       kind: "issuance_failed";
       payoutId: string;
       transferId: string;
+      reason: string;
+    }
+  | {
+      kind: "transfer_failed";
+      payoutId: string;
       reason: string;
     };
 
@@ -105,7 +124,9 @@ export async function releasePayout({
   } else {
     const prepared = await prepareTransfer(eligible);
     if (prepared.kind !== "continue") return prepared;
-    transferred = await executeTransfer(prepared);
+    const executed = await executeTransfer(prepared);
+    if ("kind" in executed) return executed;
+    transferred = executed;
   }
 
   const issued = await issueInvoice(transferred);
@@ -251,20 +272,40 @@ async function prepareTransfer(
   };
 }
 
-async function executeTransfer(prepared: Prepared): Promise<Transferred> {
+async function executeTransfer(
+  prepared: Prepared,
+): Promise<Transferred | Extract<ReleasePayoutResult, { kind: "transfer_failed" }>> {
   const { payout, eurAmountCents, brandToEurFxRate, sourceTransactionId } =
     prepared;
   const creator = payout.lineItem!.creator!;
   const stripeAccountId = creator.stripeAccountId!;
 
-  const transfer = await createStripeTransfer({
-    eurAmountCents,
-    stripeAccountId,
-    campaignId: payout.campaignId,
-    payoutId: payout.id,
-    sourceTransactionId,
-    idempotencyKey: stripeIdempotencyKey("payout", payout.id),
-  });
+  let transfer: Awaited<ReturnType<typeof createStripeTransfer>>;
+  try {
+    transfer = await createStripeTransfer({
+      eurAmountCents,
+      stripeAccountId,
+      campaignId: payout.campaignId,
+      payoutId: payout.id,
+      sourceTransactionId,
+      idempotencyKey: stripeIdempotencyKey("payout", payout.id),
+    });
+  } catch (error) {
+    if (!isStripeError(error)) throw error;
+    const ref = stripeRequestRef(error);
+    const mapped = describeStripeFailure(error);
+    logger.error(
+      { error, ref, payoutId: payout.id, eurAmountCents, stripeAccountId },
+      "Stripe Transfer creation failed",
+    );
+    return {
+      kind: "transfer_failed",
+      payoutId: payout.id,
+      reason:
+        mapped ??
+        `Stripe Transfer creation failed. Contact support with reference ${ref}.`,
+    };
+  }
 
   let creatorAmountCents: number | null = null;
   let creatorCurrency: string | null = null;
@@ -550,6 +591,12 @@ function logAutoReleaseResult(result: ReleasePayoutResult, campaignId: string) {
           reason: result.reason,
         },
         "Auto-release: Transfer succeeded but self-billed invoice issuance failed",
+      );
+      break;
+    case "transfer_failed":
+      logger.error(
+        { payoutId: result.payoutId, reason: result.reason },
+        "Auto-release: Stripe Transfer creation failed",
       );
       break;
   }

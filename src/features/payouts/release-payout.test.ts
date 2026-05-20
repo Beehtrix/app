@@ -263,6 +263,42 @@ describe("releasePayout", () => {
     expect(issueSelfBilledInvoice).toHaveBeenCalledOnce();
   });
 
+  it("returns transfer_failed when Stripe Transfer creation throws a StripeError", async () => {
+    vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
+    happyPathSetup();
+    vi.mocked(createStripeTransfer).mockRejectedValue({
+      type: "StripeInvalidRequestError",
+      code: "balance_insufficient",
+      message: "Insufficient funds in your platform account",
+      requestId: "req_xyz",
+    });
+
+    const result = await releasePayout({ payoutId: "po_1" });
+
+    expect(result.kind).toBe("transfer_failed");
+    if (result.kind === "transfer_failed") {
+      expect(result.reason).toContain("req_xyz");
+    }
+    expect(updatePayoutTransfer).not.toHaveBeenCalled();
+    expect(issueSelfBilledInvoice).not.toHaveBeenCalled();
+    expect(sendPayoutReleasedEmail).not.toHaveBeenCalled();
+    expect(emitAdminEvent).not.toHaveBeenCalled();
+  });
+
+  it("re-throws non-Stripe errors from Transfer creation", async () => {
+    vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
+    happyPathSetup();
+    vi.mocked(createStripeTransfer).mockRejectedValue(
+      new Error("ECONNRESET"),
+    );
+
+    await expect(releasePayout({ payoutId: "po_1" })).rejects.toThrow(
+      "ECONNRESET",
+    );
+    expect(updatePayoutTransfer).not.toHaveBeenCalled();
+    expect(issueSelfBilledInvoice).not.toHaveBeenCalled();
+  });
+
   it("returns issuance_failed and emits an admin event when self-billed invoice issuance throws", async () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
     happyPathSetup();
