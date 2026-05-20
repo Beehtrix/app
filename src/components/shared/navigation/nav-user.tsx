@@ -1,9 +1,5 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, ShieldUser } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { useNavUser } from "@/components/shared/navigation/nav-user-provider";
 import {
   AlertDialog,
@@ -32,6 +28,9 @@ import {
 } from "@/components/ui/sidebar";
 import { authClient } from "@/lib/auth-client";
 import { getInitials } from "@/lib/utils";
+import { ChevronsUpDown, LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 export function NavUser() {
   const user = useNavUser();
@@ -92,14 +91,6 @@ export function NavUser() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {user.role === "admin" && (
-              <DropdownMenuItem asChild>
-                <Link href="/admin">
-                  <ShieldUser />
-                  Admin
-                </Link>
-              </DropdownMenuItem>
-            )}
             <DropdownMenuItem
               onSelect={(e) => {
                 e.preventDefault();

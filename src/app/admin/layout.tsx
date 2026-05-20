@@ -6,11 +6,7 @@ import { BreadcrumbProvider } from "@/components/shared/navigation/breadcrumb-co
 import { ModeToggle } from "@/components/shared/navigation/mode-toggle";
 import { NavUserProvider } from "@/components/shared/navigation/nav-user-provider";
 import { PageTransition } from "@/components/shared/page-transition";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { getAllBrands } from "@/features/brands/db";
 import { getCampaigns } from "@/features/campaigns/db";
 import {
@@ -57,7 +53,6 @@ async function Layout(props: Props) {
             <AppSidebar />
             <SidebarInset>
               <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b bg-background/80 backdrop-blur-sm px-4">
-                <SidebarTrigger className="-ml-1" />
                 <AdminBreadcrumb />
                 <div className="ml-auto flex items-center gap-2">
                   <CommandSearch />

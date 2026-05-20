@@ -1,5 +1,15 @@
 "use client";
 
+import Brand from "@/components/shared/navigation/brand";
+import { NavMain } from "@/components/shared/navigation/nav-main";
+import { NavUser } from "@/components/shared/navigation/nav-user";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarRail,
+} from "@/components/ui/sidebar";
 import {
   BanknoteArrowDown,
   Building2,
@@ -10,17 +20,6 @@ import {
 import Link from "next/link";
 import type * as React from "react";
 import { Suspense } from "react";
-import Brand from "@/components/shared/navigation/brand";
-import { NavMain } from "@/components/shared/navigation/nav-main";
-import { NavUser } from "@/components/shared/navigation/nav-user";
-import { Badge } from "@/components/ui/badge";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarRail,
-} from "@/components/ui/sidebar";
 
 const navMain = [
   {
@@ -63,16 +62,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="h-14 border-b border-sidebar-border px-4 py-2 flex flex-row items-center justify-between">
         <Link href="/admin" className="w-fit flex items-center gap-2">
-          <Brand className="p-2 hover:brightness-110 transition-all duration-200" />
-          <Badge
-            variant="warning"
-            className="group-data-[collapsible=icon]:hidden"
-          >
-            Admin
-          </Badge>
+          <Brand className="w-32 h-auto hover:brightness-110 transition-all duration-200" />
         </Link>
       </SidebarHeader>
       <SidebarContent>
+        <div className="px-4 pt-3 -mb-2 group-data-[collapsible=icon]:hidden">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
+            Admin panel
+          </p>
+        </div>
         <Suspense fallback={null}>
           <NavMain items={navMain} />
         </Suspense>
