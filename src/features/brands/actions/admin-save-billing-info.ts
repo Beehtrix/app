@@ -14,6 +14,7 @@ const adminBillingInfoSchema = z.object({
   billingEmail: z.email("Invalid email address"),
   billingAddress: addressSchema,
   taxId: z.string().min(1, "Tax ID is required"),
+  taxIdType: z.string().optional(),
   currency: currencySchema,
   paymentTerms: z
     .number()
@@ -31,6 +32,7 @@ export const adminSaveBillingInfoAction = adminActionClient
       billingEmail,
       billingAddress,
       taxId,
+      taxIdType,
       currency,
       paymentTerms,
       autoFinalizeInvoices,
@@ -55,6 +57,10 @@ export const adminSaveBillingInfoAction = adminActionClient
     // Sync Stripe first so a Stripe failure aborts before the DB write.
     // That keeps the DB and Stripe in sync and gives the admin a single
     // actionable error instead of a "saved locally / sync failed" split.
+    const taxIdChanged =
+      (taxId || null) !== (brand.taxId || null) ||
+      (taxIdType || null) !== (brand.taxIdType || null);
+
     if (brand.stripeCustomerId) {
       try {
         await syncBillingToStripe(
@@ -62,6 +68,8 @@ export const adminSaveBillingInfoAction = adminActionClient
           billingAddress,
           taxId,
           billingEmail,
+          taxIdType,
+          taxIdChanged,
         );
       } catch (error) {
         failStep("Stripe billing sync", error, {
@@ -85,6 +93,7 @@ export const adminSaveBillingInfoAction = adminActionClient
             country: billingAddress.country,
           },
           taxId: taxId || null,
+          taxIdType: taxIdType || null,
           currency,
           paymentTerms,
           autoFinalizeInvoices,

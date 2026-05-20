@@ -118,6 +118,7 @@ export default async function BrandDetailPage({
             billingEmail={brand.billingEmail}
             billingAddress={brand.billingAddress}
             taxId={brand.taxId}
+            taxIdType={brand.taxIdType}
             currency={brand.currency}
             currencyLocked={currencyLocked}
             paymentTerms={brand.paymentTerms}

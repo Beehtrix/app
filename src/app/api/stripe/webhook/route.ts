@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import {
+  handleBrandCustomerTaxIdChanged,
+  handleBrandCustomerUpdated,
+} from "@/features/brands/webhooks";
 import { handleInvoicePaid } from "@/features/invoices/webhooks";
 import { handleTransferUpdate } from "@/features/payouts/webhooks";
 import { logger } from "@/lib/logger";
@@ -11,6 +15,8 @@ import { stripe } from "@/lib/stripe";
  * Subscribed events (configure in Stripe dashboard for the platform account):
  *   - invoice.*           (currently invoice.paid)
  *   - transfer.*          (transfer.created, transfer.updated)
+ *   - customer.updated    (sync brand billing fields back from Stripe)
+ *   - customer.tax_id.*   (sync brand tax id back from Stripe)
  *   - charge.*            (reserved for future use)
  *   - payment_intent.*    (reserved for future use)
  *
@@ -21,6 +27,10 @@ const PLATFORM_EVENT_ALLOWLIST = new Set<string>([
   "invoice.paid",
   "transfer.created",
   "transfer.updated",
+  "customer.updated",
+  "customer.tax_id.created",
+  "customer.tax_id.updated",
+  "customer.tax_id.deleted",
 ]);
 
 export async function POST(req: Request) {
@@ -75,6 +85,16 @@ export async function POST(req: Request) {
       case "transfer.created":
       case "transfer.updated":
         await handleTransferUpdate(event.data.object as Stripe.Transfer);
+        break;
+      case "customer.updated":
+        await handleBrandCustomerUpdated(event.data.object as Stripe.Customer);
+        break;
+      case "customer.tax_id.created":
+      case "customer.tax_id.updated":
+      case "customer.tax_id.deleted":
+        await handleBrandCustomerTaxIdChanged(
+          event.data.object as Stripe.TaxId,
+        );
         break;
       default:
         logger.info({ type: event.type }, "Unhandled webhook event type");

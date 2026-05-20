@@ -114,7 +114,7 @@ Two separate endpoints, each with its own signing secret. Both verify the `strip
 
 `POST /api/stripe/webhook` — signatures verified via `STRIPE_PLATFORM_WEBHOOK_SECRET`.
 
-Configure in the Stripe dashboard as a normal (account) endpoint subscribed to: `invoice.*`, `transfer.*`, `charge.*`, `payment_intent.*`.
+Configure in the Stripe dashboard as a normal (account) endpoint subscribed to: `invoice.*`, `transfer.*`, `customer.updated`, `customer.tax_id.*`, `charge.*`, `payment_intent.*`.
 
 | Event                                   | Action                                                                                                                                                                                                  |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -176,6 +176,7 @@ model Brand {
   billingEmail         String?
   billingAddress       Address?
   taxId                String?
+  taxIdType            String?
   currency             String   @default("EUR")
   paymentTerms         Int?
   autoFinalizeInvoices Boolean  @default(false)

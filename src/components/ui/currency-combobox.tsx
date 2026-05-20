@@ -1,0 +1,67 @@
+"use client";
+
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
+import { CURRENCIES, type CurrencyOption, getCurrency } from "@/lib/currencies";
+import { cn } from "@/lib/utils";
+
+interface CurrencyComboboxProps {
+  value?: string;
+  onChange?: (code: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  className?: string;
+  items?: CurrencyOption[];
+}
+
+export function CurrencyCombobox({
+  value,
+  onChange,
+  placeholder = "Currency",
+  disabled,
+  invalid,
+  className,
+  items = CURRENCIES,
+}: CurrencyComboboxProps) {
+  const selected = value ? getCurrency(value) : undefined;
+
+  return (
+    <Combobox
+      items={items}
+      itemToStringValue={(c: CurrencyOption) => c.code}
+      itemToStringLabel={(c: CurrencyOption) =>
+        `${c.symbol}  ${c.code} · ${c.name}`
+      }
+      value={selected ?? null}
+      onValueChange={(v) => onChange?.(v ? v.code : "")}
+    >
+      <ComboboxInput
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        placeholder={placeholder}
+        className={cn(className)}
+      />
+      <ComboboxContent>
+        <ComboboxList>
+          {(currency: CurrencyOption) => (
+            <ComboboxItem key={currency.code} value={currency}>
+              <span className="mr-2 font-mono">{currency.symbol}</span>
+              <span>{currency.code}</span>
+              <span className="ml-1.5 text-muted-foreground text-xs">
+                {currency.name}
+              </span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+        <ComboboxEmpty>No currencies match.</ComboboxEmpty>
+      </ComboboxContent>
+    </Combobox>
+  );
+}

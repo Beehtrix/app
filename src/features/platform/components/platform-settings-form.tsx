@@ -8,6 +8,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { Button } from "@/components/ui/button";
+import { CountryCombobox } from "@/components/ui/country-combobox";
 import {
   Field,
   FieldError,
@@ -16,6 +17,7 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { TaxIdTypeCombobox } from "@/components/ui/tax-id-type-combobox";
 import { adminSavePlatformSettingsAction } from "@/features/platform/actions/admin-save-platform-settings";
 import {
   type PlatformSettingsInput,
@@ -192,7 +194,11 @@ export function PlatformSettingsForm({ platform }: PlatformSettingsFormProps) {
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel>Country</FieldLabel>
-                    <Input {...field} placeholder="Country code (e.g. NL)" />
+                    <CountryCombobox
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={fieldState.invalid}
+                    />
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
@@ -236,7 +242,11 @@ export function PlatformSettingsForm({ platform }: PlatformSettingsFormProps) {
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel>Tax ID type</FieldLabel>
-                    <Input {...field} placeholder="eu_vat" />
+                    <TaxIdTypeCombobox
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={fieldState.invalid}
+                    />
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}

@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import {
   Combobox,
   ComboboxContent,
@@ -31,7 +30,6 @@ export function CountryCombobox({
   className,
   items = COUNTRIES,
 }: CountryComboboxProps) {
-  const [query, setQuery] = React.useState("");
   const selected = value ? getCountry(value) : undefined;
 
   return (
@@ -39,12 +37,10 @@ export function CountryCombobox({
       items={items}
       itemToStringValue={(c: CountryOption) => c.code}
       itemToStringLabel={(c: CountryOption) =>
-        `${c.flag} ${c.name} (${c.code})`
+        `${c.flag}  ${c.name} · ${c.code}`
       }
       value={selected ?? null}
       onValueChange={(v) => onChange?.(v ? v.code : "")}
-      inputValue={query}
-      onInputValueChange={setQuery}
     >
       <ComboboxInput
         disabled={disabled}

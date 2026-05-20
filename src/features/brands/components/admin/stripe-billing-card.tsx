@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { Button } from "@/components/ui/button";
+import { CountryCombobox } from "@/components/ui/country-combobox";
+import { CurrencyCombobox } from "@/components/ui/currency-combobox";
 import {
   Field,
   FieldError,
@@ -18,6 +20,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { TaxIdTypeCombobox } from "@/components/ui/tax-id-type-combobox";
 import {
   Tooltip,
   TooltipContent,
@@ -35,6 +38,7 @@ const schema = z.object({
   postalCode: z.string().min(1, "Postal code is required"),
   country: z.string().min(1, "Country is required"),
   taxId: z.string().min(1, "Tax ID is required"),
+  taxIdType: z.string().optional(),
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code"),
@@ -61,6 +65,7 @@ interface StripeBillingCardProps {
     country: string;
   } | null;
   taxId: string | null;
+  taxIdType: string | null;
   currency: string;
   currencyLocked: boolean;
   paymentTerms: number | null;
@@ -73,6 +78,7 @@ export function StripeBillingCard({
   billingEmail,
   billingAddress,
   taxId,
+  taxIdType,
   currency,
   currencyLocked,
   paymentTerms,
@@ -91,6 +97,7 @@ export function StripeBillingCard({
       postalCode: billingAddress?.postalCode ?? "",
       country: billingAddress?.country ?? "",
       taxId: taxId ?? "",
+      taxIdType: taxIdType ?? "",
       currency,
       paymentTerms: paymentTerms ?? 30,
       autoFinalizeInvoices,
@@ -129,6 +136,7 @@ export function StripeBillingCard({
         country: values.country,
       },
       taxId: values.taxId,
+      taxIdType: values.taxIdType,
       currency: values.currency,
       paymentTerms: values.paymentTerms,
       autoFinalizeInvoices: values.autoFinalizeInvoices,
@@ -247,7 +255,11 @@ export function StripeBillingCard({
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel>Country</FieldLabel>
-                      <Input {...field} placeholder="Country code (e.g. US)" />
+                      <CountryCombobox
+                        value={field.value}
+                        onChange={field.onChange}
+                        invalid={fieldState.invalid}
+                      />
                       <FieldError errors={[fieldState.error]} />
                     </Field>
                   )}
@@ -309,19 +321,30 @@ export function StripeBillingCard({
                 />
                 <Controller
                   control={form.control}
+                  name="taxIdType"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel>Tax ID type</FieldLabel>
+                      <TaxIdTypeCombobox
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        invalid={fieldState.invalid}
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={form.control}
                   name="currency"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel>Currency</FieldLabel>
-                      <Input
-                        {...field}
-                        readOnly={currencyLocked}
+                      <CurrencyCombobox
+                        value={field.value}
+                        onChange={field.onChange}
                         disabled={currencyLocked}
-                        onChange={(e) =>
-                          field.onChange(e.target.value.toUpperCase())
-                        }
-                        placeholder="EUR"
-                        maxLength={3}
+                        invalid={fieldState.invalid}
                       />
                       <FieldError errors={[fieldState.error]} />
                     </Field>

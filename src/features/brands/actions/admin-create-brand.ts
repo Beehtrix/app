@@ -22,6 +22,7 @@ export const adminCreateBrandAction = adminActionClient
         currency,
         billingAddress,
         taxId,
+        taxIdType,
         paymentTerms,
       },
     }) => {
@@ -107,6 +108,7 @@ export const adminCreateBrandAction = adminActionClient
           paymentTerms,
           billingEmail,
           taxId: taxId ?? null,
+          taxIdType: taxIdType || null,
           billingAddress: {
             line1: billingAddress.line1,
             line2: billingAddress.line2 ?? null,

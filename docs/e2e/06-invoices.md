@@ -84,7 +84,7 @@ There's no campaign-less invoice path today, but the UI allows creating an extra
 
 ### F2. Unknown event type
 
-1. The platform endpoint allowlist is `invoice.*`, `transfer.*`, `charge.*`, `payment_intent.*`. Any other event (e.g. `customer.updated`) is rejected with HTTP 400. The CLI shows this in its delivery log when it forwards an out-of-allowlist event.
+1. The platform endpoint allowlist is `invoice.*`, `transfer.*`, `customer.updated`, `customer.tax_id.*`, `charge.*`, `payment_intent.*`. Any other event is rejected with HTTP 400. The CLI shows this in its delivery log when it forwards an out-of-allowlist event.
 
 ### F3. Manual invoice with amount 0
 

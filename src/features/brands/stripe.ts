@@ -29,9 +29,13 @@ export async function createStripeTaxId(
   stripeCustomerId: string,
   taxId: string,
   country: string,
+  taxIdType?: string | null,
 ) {
-  const taxIdTypes = countryTaxIdMap.get(country);
-  if (!taxIdTypes?.[0]) {
+  const countryTypes = countryTaxIdMap.get(country);
+  const resolvedType = (taxIdType || countryTypes?.[0]) as
+    | Stripe.CustomerCreateTaxIdParams.Type
+    | undefined;
+  if (!resolvedType) {
     if (taxId) {
       logger.warn(`Tax ID provided for unsupported country: ${country}`);
     }
@@ -40,7 +44,7 @@ export async function createStripeTaxId(
 
   try {
     return await stripe.taxIds.create({
-      type: taxIdTypes[0],
+      type: resolvedType,
       value: taxId,
       owner: { type: "customer", customer: stripeCustomerId },
     });
@@ -60,18 +64,54 @@ export async function createStripeTaxId(
 }
 
 /**
- * Syncs billing address and tax ID to a Stripe customer in parallel.
+ * Detach every existing tax id from a Stripe customer. Stripe tax ids are
+ * immutable (`type` + `value` are set at creation), so changing either means
+ * deleting the old one before creating a new one.
+ */
+async function deleteAllStripeTaxIds(stripeCustomerId: string) {
+  const list = await stripe.customers.listTaxIds(stripeCustomerId, {
+    limit: 100,
+  });
+  await Promise.all(
+    list.data.map((t) =>
+      stripe.customers.deleteTaxId(stripeCustomerId, t.id).catch((error) => {
+        logger.warn(
+          { error, stripeCustomerId, taxIdId: t.id },
+          "Failed to delete existing Stripe tax id; continuing",
+        );
+      }),
+    ),
+  );
+}
+
+/**
+ * Sync billing address and tax id to a Stripe customer.
+ *
+ * The tax id sync is conditional: it only runs when `taxIdChanged` is true
+ * (caller compares against the persisted brand row). On a change we delete
+ * every existing tax id on the customer first, then create the new one — this
+ * keeps the brand row and Stripe customer in sync even when the type changes
+ * (e.g. `eu_vat` → `gb_vat`).
  */
 export async function syncBillingToStripe(
   stripeCustomerId: string,
   billingAddress: BillingAddress,
   taxId?: string | null,
   email?: string | null,
+  taxIdType?: string | null,
+  taxIdChanged = true,
 ) {
-  await Promise.all([
-    updateStripeBillingDetails(stripeCustomerId, billingAddress, email),
-    taxId
-      ? createStripeTaxId(stripeCustomerId, taxId, billingAddress.country)
-      : null,
-  ]);
+  await updateStripeBillingDetails(stripeCustomerId, billingAddress, email);
+
+  if (!taxIdChanged) return;
+
+  await deleteAllStripeTaxIds(stripeCustomerId);
+  if (taxId) {
+    await createStripeTaxId(
+      stripeCustomerId,
+      taxId,
+      billingAddress.country,
+      taxIdType,
+    );
+  }
 }

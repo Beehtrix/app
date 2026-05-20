@@ -27,6 +27,7 @@ export const createBrandSchema = z.object({
   currency: currencySchema,
   billingAddress: addressSchema,
   taxId: z.string().optional(),
+  taxIdType: z.string().optional(),
   paymentTerms: z
     .number()
     .int()

@@ -20,26 +20,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CountryCombobox } from "@/components/ui/country-combobox";
+import { CurrencyCombobox } from "@/components/ui/currency-combobox";
 import { FloatingField } from "@/components/ui/floating-field";
 import { FloatingInput } from "@/components/ui/floating-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   StickyFooter,
   StickyFooterStatus,
 } from "@/components/ui/sticky-footer";
+import { TaxIdTypeCombobox } from "@/components/ui/tax-id-type-combobox";
 import { adminCreateBrandAction } from "@/features/brands/actions";
 import {
   type CreateBrandInput,
   createBrandSchema,
 } from "@/features/brands/schema";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { CURRENCIES } from "@/lib/currencies";
 
 type FormValues = CreateBrandInput;
 
@@ -52,6 +46,7 @@ function emptyDefaults(): FormValues {
     currency: "EUR",
     paymentTerms: 30,
     taxId: "",
+    taxIdType: "",
     billingAddress: {
       line1: "",
       line2: "",
@@ -230,22 +225,13 @@ export function BrandCreatePage() {
                   errorText={fieldState.error?.message}
                   hint="Snapshotted on every campaign — cannot change later"
                 >
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="!h-auto w-full items-end pt-6 pb-1.5 text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {CURRENCIES.map((c) => (
-                        <SelectItem key={c.code} value={c.code}>
-                          <span className="font-mono">{c.symbol}</span>
-                          <span className="ml-2">{c.code}</span>
-                          <span className="ml-2 text-muted-foreground text-xs">
-                            {c.name}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CurrencyCombobox
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder=""
+                    invalid={fieldState.invalid}
+                    className="h-auto pt-6 pb-1.5"
+                  />
                 </FloatingField>
               )}
             />
@@ -346,6 +332,26 @@ export function BrandCreatePage() {
                   optional
                   hint="VAT, EIN, or local tax registration number"
                 />
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="taxIdType"
+              render={({ field, fieldState }) => (
+                <FloatingField
+                  label="Tax ID type"
+                  invalid={fieldState.invalid}
+                  errorText={fieldState.error?.message}
+                  hint="Defaults to the country's primary type if blank"
+                >
+                  <TaxIdTypeCombobox
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    placeholder=""
+                    invalid={fieldState.invalid}
+                    className="h-auto pt-6 pb-1.5"
+                  />
+                </FloatingField>
               )}
             />
             <Controller

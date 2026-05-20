@@ -540,10 +540,11 @@ export function CampaignCreatePage({
                 className="grid gap-3 border-b px-3 py-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground font-[family-name:var(--font-sans)]"
                 style={{
                   gridTemplateColumns:
-                    "minmax(0,1.4fr) minmax(0,1.4fr) 120px 160px 40px",
+                    "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 100px 140px 40px",
                 }}
               >
                 <span>CREATOR</span>
+                <span>DESCRIPTION</span>
                 <span>PRIMARY CHANNEL</span>
                 <span className="text-right">FOLLOWERS</span>
                 <span className="text-right">PAYOUT</span>
@@ -559,7 +560,7 @@ export function CampaignCreatePage({
                     className="grid items-center gap-3 px-3 py-2 border-b last:border-b-0"
                     style={{
                       gridTemplateColumns:
-                        "minmax(0,1.4fr) minmax(0,1.4fr) 120px 160px 40px",
+                        "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 100px 140px 40px",
                     }}
                   >
                     <Controller
@@ -593,6 +594,17 @@ export function CampaignCreatePage({
                             )}
                           </SelectContent>
                         </Select>
+                      )}
+                    />
+                    <Controller
+                      control={form.control}
+                      name={`lineItems.${index}.description`}
+                      render={({ field }) => (
+                        <Input
+                          {...field}
+                          placeholder="e.g. Reel + 2 stories"
+                          className="h-9 text-sm"
+                        />
                       )}
                     />
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
