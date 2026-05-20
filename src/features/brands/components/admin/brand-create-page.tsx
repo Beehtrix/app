@@ -1,13 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
-import * as React from "react";
-import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +26,14 @@ import {
   createBrandSchema,
 } from "@/features/brands/schema";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { useAction } from "next-safe-action/hooks";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 type FormValues = CreateBrandInput;
 
@@ -230,7 +230,7 @@ export function BrandCreatePage() {
                     onChange={field.onChange}
                     placeholder=""
                     invalid={fieldState.invalid}
-                    className="h-auto pt-6 pb-1.5"
+                    className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
                   />
                 </FloatingField>
               )}
@@ -313,7 +313,7 @@ export function BrandCreatePage() {
                     onChange={field.onChange}
                     placeholder=""
                     invalid={fieldState.invalid}
-                    className="h-auto pt-6 pb-1.5"
+                    className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
                   />
                 </FloatingField>
               )}
@@ -349,7 +349,7 @@ export function BrandCreatePage() {
                     onChange={field.onChange}
                     placeholder=""
                     invalid={fieldState.invalid}
-                    className="h-auto pt-6 pb-1.5"
+                    className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
                   />
                 </FloatingField>
               )}
@@ -381,10 +381,7 @@ export function BrandCreatePage() {
         </section>
 
         <StickyFooter>
-          <StickyFooterStatus
-            saved={form.formState.isDirty}
-            message={readinessMessage}
-          />
+          <StickyFooterStatus message={readinessMessage} />
           <div className="flex items-center gap-2">
             <Button
               type="button"

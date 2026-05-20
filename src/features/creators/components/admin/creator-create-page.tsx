@@ -1,13 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
-import * as React from "react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import {
   PLATFORM_LABELS,
   PLATFORM_OPTIONS,
@@ -46,6 +38,14 @@ import {
 } from "@/features/creators/schema";
 import { STRIPE_CONNECT_COUNTRY_OPTIONS } from "@/features/creators/stripe-supported-countries";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import { useAction } from "next-safe-action/hooks";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 type FormValues = CreateCreatorInput;
 
@@ -226,7 +226,7 @@ export function CreatorCreatePage() {
                       placeholder=""
                       invalid={fieldState.invalid}
                       items={STRIPE_CONNECT_COUNTRY_OPTIONS}
-                      className="h-auto pt-6 pb-1.5"
+                      className="h-auto p-0 [&_[data-slot=input-group-control]]:h-auto [&_[data-slot=input-group-control]]:pt-6 [&_[data-slot=input-group-control]]:pb-1.5 [&_[data-slot=input-group-control]]:px-2.5"
                     />
                   </FloatingField>
                   <p className="text-xs text-muted-foreground">
@@ -371,10 +371,7 @@ export function CreatorCreatePage() {
         </section>
 
         <StickyFooter>
-          <StickyFooterStatus
-            saved={form.formState.isDirty}
-            message={readinessMessage}
-          />
+          <StickyFooterStatus message={readinessMessage} />
           <div className="flex items-center gap-2">
             <Button
               type="button"

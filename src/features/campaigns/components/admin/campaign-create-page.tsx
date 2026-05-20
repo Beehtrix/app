@@ -1,21 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Loader2,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
-import * as React from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 import {
   PLATFORM_LABELS,
   PlatformIcon,
@@ -53,6 +37,22 @@ import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Loader2,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useAction } from "next-safe-action/hooks";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 
 type Address = {
   line1: string;
@@ -748,10 +748,7 @@ export function CampaignCreatePage({
         </section>
 
         <StickyFooter>
-          <StickyFooterStatus
-            saved={form.formState.isDirty}
-            message={readinessMessage}
-          />
+          <StickyFooterStatus message={readinessMessage} />
           <div className="flex items-center gap-3">
             <Controller
               control={form.control}

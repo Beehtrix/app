@@ -1,7 +1,7 @@
 "use client";
 
-import type * as React from "react";
 import { cn } from "@/lib/utils";
+import type * as React from "react";
 
 interface StickyFooterProps {
   children: React.ReactNode;
@@ -26,23 +26,12 @@ export function StickyFooter({ children, className }: StickyFooterProps) {
 }
 
 interface StickyFooterStatusProps {
-  saved?: boolean;
   message?: React.ReactNode;
 }
 
-export function StickyFooterStatus({
-  saved,
-  message,
-}: StickyFooterStatusProps) {
+export function StickyFooterStatus({ message }: StickyFooterStatusProps) {
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      {saved ? (
-        <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-emerald-500" />
-          Saved locally
-        </span>
-      ) : null}
-      {saved && message ? <span>·</span> : null}
       {message ? <span>{message}</span> : null}
     </div>
   );

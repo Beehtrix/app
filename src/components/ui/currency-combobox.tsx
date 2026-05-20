@@ -37,7 +37,7 @@ export function CurrencyCombobox({
       items={items}
       itemToStringValue={(c: CurrencyOption) => c.code}
       itemToStringLabel={(c: CurrencyOption) =>
-        `${c.symbol}  ${c.code} · ${c.name}`
+        `${c.symbol}  ${c.name} · ${c.code}`
       }
       value={selected ?? null}
       onValueChange={(v) => onChange?.(v ? v.code : "")}
@@ -53,9 +53,9 @@ export function CurrencyCombobox({
           {(currency: CurrencyOption) => (
             <ComboboxItem key={currency.code} value={currency}>
               <span className="mr-2 font-mono">{currency.symbol}</span>
-              <span>{currency.code}</span>
+              <span>{currency.name}</span>
               <span className="ml-1.5 text-muted-foreground text-xs">
-                {currency.name}
+                ({currency.code})
               </span>
             </ComboboxItem>
           )}
