@@ -1,7 +1,9 @@
 import { CommandSearch } from "@/components/shared/admin/navigation/command-search";
+import { MobileSidebarTrigger } from "@/components/shared/admin/navigation/mobile-sidebar-trigger";
 import { AppSidebar } from "@/components/shared/admin/navigation/sidebar";
 import { EntityModalProvider } from "@/components/shared/entity-modal";
 import { AdminBreadcrumb } from "@/components/shared/navigation/admin-breadcrumb";
+import Brand from "@/components/shared/navigation/brand";
 import { BreadcrumbProvider } from "@/components/shared/navigation/breadcrumb-context";
 import { ModeToggle } from "@/components/shared/navigation/mode-toggle";
 import { NavUserProvider } from "@/components/shared/navigation/nav-user-provider";
@@ -53,9 +55,17 @@ async function Layout(props: Props) {
             <AppSidebar />
             <SidebarInset>
               <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b bg-background/80 backdrop-blur-sm px-4">
-                <AdminBreadcrumb />
+                <MobileSidebarTrigger />
+                <div className="md:hidden absolute left-1/2 -translate-x-1/2">
+                  <Brand />
+                </div>
+                <div className="hidden md:block">
+                  <AdminBreadcrumb />
+                </div>
                 <div className="ml-auto flex items-center gap-2">
-                  <CommandSearch />
+                  <div className="hidden md:block">
+                    <CommandSearch />
+                  </div>
                   <AdminNotificationBellLoader userId={user.id} />
                   <ModeToggle />
                 </div>
