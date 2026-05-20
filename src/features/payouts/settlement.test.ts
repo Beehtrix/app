@@ -97,7 +97,7 @@ describe("readCreatorSettlement", () => {
   it("throws when destination_payment is missing (caller must expand)", async () => {
     await expect(
       readCreatorSettlement({
-        transfer: buildTransfer(null),
+        transfer: buildTransfer(undefined),
         stripeAccountId: "acct_x",
       }),
     ).rejects.toThrow(/destination_payment/);

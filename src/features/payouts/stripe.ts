@@ -35,6 +35,28 @@ export async function createStripeTransfer({
   return await stripe.transfers.create(params, { idempotencyKey });
 }
 
+/**
+ * Tag the platform-side Transfer with the self-billed invoice it corresponds to,
+ * so accounting can reconcile each Transfer to the creator-side invoice.
+ * Stripe merges metadata by key, so existing keys (campaign_id, payout_id) are preserved.
+ */
+export async function tagTransferWithSelfBilledInvoice({
+  transferId,
+  stripeInvoiceId,
+  stripeAccountId,
+}: {
+  transferId: string;
+  stripeInvoiceId: string;
+  stripeAccountId: string;
+}): Promise<void> {
+  await stripe.transfers.update(transferId, {
+    metadata: {
+      self_billed_invoice_id: stripeInvoiceId,
+      self_billed_invoice_account: stripeAccountId,
+    },
+  });
+}
+
 export async function getStripeTransfer(stripeTransferId: string) {
   try {
     return await stripe.transfers.retrieve(stripeTransferId);

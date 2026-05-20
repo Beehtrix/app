@@ -44,6 +44,7 @@ vi.mock("@/features/payouts/stripe", () => ({
   getBrandInvoiceEurSettlement: vi.fn(),
   getInvoiceCharge: vi.fn(),
   isCardPayment: vi.fn(() => false),
+  tagTransferWithSelfBilledInvoice: vi.fn(),
 }));
 
 vi.mock("@/features/platform/db", () => ({
@@ -138,7 +139,10 @@ function happyPathSetup() {
     taxIdType: "vat",
     address: null,
   } as never);
-  vi.mocked(issueSelfBilledInvoice).mockResolvedValue(undefined as never);
+  vi.mocked(issueSelfBilledInvoice).mockResolvedValue({
+    creatorInvoiceId: "ci_1",
+    stripeInvoiceId: "in_creator_1",
+  } as never);
 }
 
 describe("releasePayout", () => {

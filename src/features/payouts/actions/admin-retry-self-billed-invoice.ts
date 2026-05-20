@@ -3,6 +3,7 @@
 import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
 import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
 import { retrySelfBilledInvoiceSchema } from "@/features/payouts/schema";
+import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -82,7 +83,7 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
     });
 
     try {
-      await issueSelfBilledInvoice({
+      const { stripeInvoiceId } = await issueSelfBilledInvoice({
         payout: {
           id: payout.id,
           selfBillingAttempt: bumped.selfBillingAttempt,
@@ -113,6 +114,23 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
         },
       });
       await setPayoutSelfBillingStatus(payout.id, "issued");
+      try {
+        await tagTransferWithSelfBilledInvoice({
+          transferId: payout.stripeTransferId,
+          stripeInvoiceId,
+          stripeAccountId: creator.stripeAccountId,
+        });
+      } catch (error) {
+        logger.error(
+          {
+            error,
+            payoutId,
+            transferId: payout.stripeTransferId,
+            stripeInvoiceId,
+          },
+          "Retry: failed to tag Stripe Transfer with self-billed invoice metadata",
+        );
+      }
       logger.info(
         { payoutId, transferId: payout.stripeTransferId },
         "Retry: self-billed invoice issued successfully",

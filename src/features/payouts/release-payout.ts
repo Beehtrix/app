@@ -14,6 +14,7 @@ import {
   getBrandInvoiceEurSettlement,
   getInvoiceCharge,
   isCardPayment,
+  tagTransferWithSelfBilledInvoice,
 } from "@/features/payouts/stripe";
 import { proportionalEurSplit } from "@/features/payouts/transfer-math";
 import { getPlatform } from "@/features/platform/db";
@@ -407,7 +408,7 @@ async function issueInvoice(
   const lineItem = payout.lineItem!;
 
   try {
-    await issueSelfBilledInvoice({
+    const { stripeInvoiceId } = await issueSelfBilledInvoice({
       payout: {
         id: payout.id,
         selfBillingAttempt: payout.selfBillingAttempt,
@@ -438,6 +439,19 @@ async function issueInvoice(
       },
     });
     await setPayoutSelfBillingStatus(payout.id, "issued");
+    // Tagging is for accounting only; failure must not roll back the issued invoice.
+    try {
+      await tagTransferWithSelfBilledInvoice({
+        transferId,
+        stripeInvoiceId,
+        stripeAccountId: creator.stripeAccountId!,
+      });
+    } catch (error) {
+      logger.error(
+        { error, payoutId: payout.id, transferId, stripeInvoiceId },
+        "Failed to tag Stripe Transfer with self-billed invoice metadata",
+      );
+    }
     return { kind: "continue" };
   } catch (error) {
     logger.error(
