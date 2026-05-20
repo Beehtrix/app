@@ -24,6 +24,7 @@ export const getBrandsForCampaignCreate = async () => {
   const rows = await db.brand.findMany({
     select: {
       id: true,
+      organizationId: true,
       currency: true,
       stripeCustomerId: true,
       taxId: true,
@@ -34,6 +35,7 @@ export const getBrandsForCampaignCreate = async () => {
   });
   return rows.map((r) => ({
     id: r.id,
+    organizationId: r.organizationId,
     name: r.organization.name,
     slug: r.organization.slug,
     currency: r.currency,

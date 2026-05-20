@@ -1,13 +1,30 @@
 import Link from "next/link";
+import Brand from "@/components/shared/navigation/brand";
+import { ModeToggle } from "@/components/shared/navigation/mode-toggle";
+import { isAuthenticated } from "@/lib/auth-helpers";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const session = await isAuthenticated();
+  const href = session ? "/" : "/login";
+  const label = session ? "Go home" : "Sign in";
+
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-4">
-      <h1 className="text-4xl font-bold">404</h1>
-      <p className="text-muted-foreground">This page could not be found.</p>
-      <Link href="/login" className="text-sm underline underline-offset-4">
-        Sign in
-      </Link>
+    <div className="flex min-h-svh flex-col">
+      <header>
+        <div className="mx-auto flex h-14 container items-center justify-between px-6">
+          <Link href="/">
+            <Brand />
+          </Link>
+          <ModeToggle />
+        </div>
+      </header>
+      <div className="flex grow flex-col items-center justify-center gap-4 p-6 md:p-10">
+        <h1 className="text-4xl font-bold">404</h1>
+        <p className="text-muted-foreground">This page could not be found.</p>
+        <Link href={href} className="text-sm underline underline-offset-4">
+          {label}
+        </Link>
+      </div>
     </div>
   );
 }

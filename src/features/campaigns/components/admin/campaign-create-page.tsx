@@ -70,6 +70,7 @@ type Address = {
 
 export interface CampaignCreateBrand {
   id: string;
+  organizationId: string;
   name: string;
   slug: string;
   currency: string;
@@ -415,7 +416,7 @@ export function CampaignCreatePage({
                       Change brand
                     </button>
                     <Link
-                      href={`/admin/brands/${selectedBrand.id}`}
+                      href={`/admin/brands/${selectedBrand.organizationId}`}
                       target="_blank"
                       className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                     >
