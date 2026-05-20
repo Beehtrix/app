@@ -1,33 +1,28 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { parseAsString, useQueryState } from "nuqs";
 import { useCallback } from "react";
 
 /**
- * Mirrors the selected `<Tabs>` value to `?tab=…`. Reloading or sharing the URL
- * preserves the active tab. Uses `router.replace`, so back/forward isn't
- * polluted with tab toggles. If `?tab=` is missing or not in `validTabs`,
- * falls back to `defaultTab` without rewriting the URL.
+ * Mirrors the selected `<Tabs>` value to `?tab=…`. Uses nuqs with a shallow
+ * URL update (no server-segment re-render) so tab switching stays smooth.
+ * Reloading or sharing the URL preserves the active tab; back/forward isn't
+ * polluted with tab toggles (history: "replace"). If `?tab=` is missing or
+ * not in `validTabs`, falls back to `defaultTab` without rewriting the URL.
  */
 export function useTabsUrlState(defaultTab: string, validTabs: string[]) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const [param, setParam] = useQueryState(
+    "tab",
+    parseAsString.withOptions({ history: "replace", shallow: true }),
+  );
 
-  const param = searchParams.get("tab");
   const value = param && validTabs.includes(param) ? param : defaultTab;
 
   const onValueChange = useCallback(
     (next: string) => {
-      const params = new URLSearchParams(searchParams);
-      if (next === defaultTab) {
-        params.delete("tab");
-      } else {
-        params.set("tab", next);
-      }
-      const query = params.toString();
-      router.replace(query ? `?${query}` : "?", { scroll: false });
+      setParam(next === defaultTab ? null : next);
     },
-    [router, searchParams, defaultTab],
+    [setParam, defaultTab],
   );
 
   return { value, onValueChange };
