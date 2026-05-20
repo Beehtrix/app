@@ -19,7 +19,7 @@ import {
   type CampaignStatus,
   canTransition,
 } from "@/features/campaigns/status";
-import { maybeCreateCampaignInvoice } from "@/features/invoices/campaign-invoice";
+import { activateCampaign } from "@/features/campaigns/activate";
 import { releaseAutoPayoutsForCampaign } from "@/features/payouts/release-payout";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -85,37 +85,17 @@ export const adminCreateCampaignAction = adminActionClient
       const paymentTerms = brand?.paymentTerms ?? 30;
       const dueDate = addDays(new Date(), paymentTerms);
 
-      const { invoice, reason } = await maybeCreateCampaignInvoice(
-        campaign.id,
-        { autoFinalize: brand?.autoFinalizeInvoices ?? false, dueDate },
-      );
+      const result = await activateCampaign(campaign.id, {
+        autoFinalize: brand?.autoFinalizeInvoices ?? false,
+        dueDate,
+      });
 
-      if (!invoice) {
+      if (result.kind === "failed") {
         await db.campaign.delete({ where: { id: campaign.id } });
-        throw new ActionError(reason ?? "Failed to activate campaign");
+        throw new ActionError(result.reason);
       }
 
-      // Atomic update: only activate if still in draft (prevents concurrent duplication)
-      const result = await db.campaign.updateMany({
-        where: { id: campaign.id, status: "draft" },
-        data: { status: "active" },
-      });
-
-      if (result.count === 0) {
-        throw new ActionError(
-          "Campaign was already activated by another request.",
-        );
-      }
-
-      const activated = await db.campaign.findUnique({
-        where: { id: campaign.id },
-        include: {
-          brand: { include: { organization: true } },
-          lineItems: true,
-        },
-      });
-
-      return { campaign: activated };
+      return { campaign: result.campaign };
     }
 
     return { campaign };
@@ -214,19 +194,21 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       );
     }
 
-    // Activation flow: create invoice + payout records before transitioning
+    // Activation owns its own atomic flip; for other transitions, fall through.
     if (parsedInput.newStatus === "active") {
       const paymentTerms = existing.brand.paymentTerms ?? 30;
       const dueDate = addDays(new Date(), paymentTerms);
 
-      const { invoice, reason } = await maybeCreateCampaignInvoice(
-        parsedInput.campaignId,
-        { autoFinalize: existing.brand.autoFinalizeInvoices, dueDate },
-      );
+      const result = await activateCampaign(parsedInput.campaignId, {
+        autoFinalize: existing.brand.autoFinalizeInvoices,
+        dueDate,
+      });
 
-      if (!invoice) {
-        throw new ActionError(reason ?? "Failed to create campaign invoice");
+      if (result.kind === "failed") {
+        throw new ActionError(result.reason);
       }
+
+      return result.campaign;
     }
 
     // Completion gate: payout release depends on the brand-side invoice being

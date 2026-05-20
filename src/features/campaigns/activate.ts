@@ -1,0 +1,204 @@
+import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
+import { createInvoiceRecord } from "@/features/invoices/db";
+import {
+  createStripeInvoice,
+  extractStripeInvoiceFields,
+} from "@/features/invoices/stripe";
+import { snapshotPayoutCurrency } from "@/features/payouts/currency-snapshot";
+import { logger } from "@/lib/logger";
+import { db } from "@/lib/prisma";
+
+type Invoice = Awaited<ReturnType<typeof createInvoiceRecord>>;
+type ActivatedCampaign = NonNullable<
+  Awaited<ReturnType<typeof loadActivatedCampaign>>
+>;
+
+export type ActivationResult =
+  | { kind: "activated"; campaign: ActivatedCampaign; invoice: Invoice }
+  | { kind: "failed"; reason: string };
+
+/**
+ * Atomically activates a draft campaign: validates preconditions, creates the
+ * brand-side Stripe invoice + DB record, seeds payout rows, and flips status
+ * `draft → active`. Recovery contract: if the Stripe invoice succeeds but the
+ * DB persist fails, the function throws — the Stripe invoice's idempotency key
+ * (`campaign-${id}-activation-invoice`) makes a retry reuse the same invoice.
+ * User-fixable preconditions (no line items, brand without Stripe customer,
+ * creator not verified) return `{ kind: "failed", reason }` instead.
+ */
+export async function activateCampaign(
+  campaignId: string,
+  opts: { autoFinalize: boolean; dueDate: Date },
+): Promise<ActivationResult> {
+  const campaign = await db.campaign.findUnique({
+    where: { id: campaignId },
+    include: {
+      brand: { include: { organization: true } },
+      lineItems: {
+        include: { creator: { include: { organization: true } } },
+      },
+    },
+  });
+
+  if (!campaign) return { kind: "failed", reason: "Campaign not found" };
+  if (campaign.status !== "draft") {
+    return {
+      kind: "failed",
+      reason: `Campaign cannot be activated from status "${campaign.status}"`,
+    };
+  }
+
+  const preconditions = checkPreconditions(campaign);
+  if (preconditions.kind === "failed") return preconditions;
+
+  const verification = await verifyCreators(campaign.lineItems);
+  if (verification.kind === "failed") return verification;
+
+  const stripeInvoice = await createStripeInvoice({
+    stripeCustomerId: campaign.brand.stripeCustomerId!,
+    amountCents: preconditions.totalAmountCents,
+    currency: campaign.currency,
+    description: `Invoice for campaign: ${campaign.name}`,
+    dueDate: opts.dueDate,
+    draftOnly: !opts.autoFinalize,
+    ...(campaign.referenceId
+      ? { metadata: { referenceId: campaign.referenceId } }
+      : {}),
+    idempotencyKey: `campaign-${campaignId}-activation-invoice`,
+  });
+
+  let invoice: Invoice;
+  try {
+    invoice = await createInvoiceRecord({
+      stripeInvoiceId: stripeInvoice.id,
+      brandId: campaign.brandId,
+      campaignId: campaign.id,
+      currency: campaign.currency,
+      ...extractStripeInvoiceFields(stripeInvoice),
+    });
+  } catch (error) {
+    logger.error(
+      { error, stripeInvoiceId: stripeInvoice.id, campaignId: campaign.id },
+      "Stripe invoice created but DB record creation failed. Retry is safe via idempotency key",
+    );
+    throw error;
+  }
+
+  for (const lineItem of campaign.lineItems) {
+    await db.payout.create({
+      data: {
+        campaignId: campaign.id,
+        lineItemId: lineItem.id,
+        currency: snapshotPayoutCurrency(campaign),
+      },
+    });
+  }
+
+  const flipped = await db.campaign.updateMany({
+    where: { id: campaign.id, status: "draft" },
+    data: { status: "active" },
+  });
+  if (flipped.count === 0) {
+    return {
+      kind: "failed",
+      reason: "Campaign was already activated by another request.",
+    };
+  }
+
+  const activated = await loadActivatedCampaign(campaign.id);
+  if (!activated) {
+    throw new Error("Activated campaign vanished between flip and re-read");
+  }
+
+  logger.info(
+    {
+      invoiceId: invoice.id,
+      stripeInvoiceId: stripeInvoice.id,
+      campaignId: campaign.id,
+      brandId: campaign.brandId,
+      totalAmountCents: preconditions.totalAmountCents,
+      lineItemCount: campaign.lineItems.length,
+      autoFinalize: opts.autoFinalize,
+    },
+    "Campaign activated: invoice and payouts created",
+  );
+
+  return { kind: "activated", campaign: activated, invoice };
+}
+
+function loadActivatedCampaign(id: string) {
+  return db.campaign.findUnique({
+    where: { id },
+    include: {
+      brand: { include: { organization: true } },
+      lineItems: true,
+    },
+  });
+}
+
+type CampaignWithRelations = NonNullable<
+  Awaited<ReturnType<typeof db.campaign.findUnique>>
+> & {
+  brand: { stripeCustomerId: string | null };
+  lineItems: Array<{ amount: number }>;
+  platformFeeAmount: number;
+};
+
+function checkPreconditions(
+  campaign: CampaignWithRelations,
+):
+  | { kind: "continue"; totalAmountCents: number }
+  | { kind: "failed"; reason: string } {
+  if (campaign.lineItems.length === 0) {
+    return {
+      kind: "failed",
+      reason: "Campaign needs at least one creator line item before activation",
+    };
+  }
+  if (!campaign.brand.stripeCustomerId) {
+    return {
+      kind: "failed",
+      reason: "Brand does not have a Stripe customer set up",
+    };
+  }
+  const lineItemsTotal = campaign.lineItems.reduce(
+    (sum, item) => sum + item.amount,
+    0,
+  );
+  const totalAmountCents = lineItemsTotal + campaign.platformFeeAmount;
+  if (totalAmountCents <= 0) {
+    return { kind: "failed", reason: "Total amount must be greater than 0" };
+  }
+  return { kind: "continue", totalAmountCents };
+}
+
+type LineItemWithCreator = {
+  creatorId: string;
+  creator: {
+    stripeAccountId: string | null;
+    organization: { name: string };
+  } | null;
+};
+
+async function verifyCreators(
+  lineItems: LineItemWithCreator[],
+): Promise<{ kind: "continue" } | { kind: "failed"; reason: string }> {
+  for (const lineItem of lineItems) {
+    if (!lineItem.creator?.stripeAccountId) {
+      return {
+        kind: "failed",
+        reason: `Creator "${lineItem.creator?.organization.name ?? lineItem.creatorId}" does not have a Stripe account`,
+      };
+    }
+    const stripeAccount = await getCreatorStripeAccount(
+      lineItem.creator.stripeAccountId,
+    );
+    if (!stripeAccount.isVerified) {
+      return {
+        kind: "failed",
+        reason: `Creator "${lineItem.creator.organization.name}" is not fully verified on Stripe`,
+      };
+    }
+  }
+  return { kind: "continue" };
+}
