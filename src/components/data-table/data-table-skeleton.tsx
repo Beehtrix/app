@@ -15,6 +15,7 @@ interface DataTableSkeletonProps extends React.ComponentProps<"div"> {
   filterCount?: number;
   cellWidths?: string[];
   withViewOptions?: boolean;
+  withPrimaryAction?: boolean;
   withPagination?: boolean;
   shrinkZero?: boolean;
 }
@@ -25,6 +26,7 @@ export function DataTableSkeleton({
   filterCount = 0,
   cellWidths = ["auto"],
   withViewOptions = true,
+  withPrimaryAction = false,
   withPagination = true,
   shrinkZero = false,
   className,
@@ -48,9 +50,12 @@ export function DataTableSkeleton({
               ))
             : null}
         </div>
-        {withViewOptions ? (
-          <Skeleton className="ml-auto hidden h-7 w-18 lg:flex" />
-        ) : null}
+        <div className="ml-auto flex items-center gap-2">
+          {withPrimaryAction ? <Skeleton className="h-7 w-28" /> : null}
+          {withViewOptions ? (
+            <Skeleton className="hidden h-7 w-18 lg:flex" />
+          ) : null}
+        </div>
       </div>
       <div className="rounded-md border">
         <Table>
