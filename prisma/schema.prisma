@@ -206,11 +206,11 @@ model Creator {
   payoutMode            String    @default("manual")
   platformMetadata      Json?
 
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  campaignLineItems CampaignLineItem[]
-  channels          Channel[]
-  creatorInvoices   CreatorInvoice[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  campaignLineItems  CampaignLineItem[]
+  channels           Channel[]
+  selfBilledInvoices SelfBilledInvoice[]
 
   @@map("creator")
 }
@@ -249,23 +249,23 @@ model Channel {
 }
 
 model Campaign {
-  id          String         @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  brief       String?
-  referenceId String?
-  status      CampaignStatus @default(draft)
-  currency    String         @default("EUR") // snapshotted from Brand.currency at creation; never mutated
-  platformFeeAmount Int      @default(0) // cents in campaign currency — Eggflame platform fee
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id                String         @id @default(auto()) @map("_id") @db.ObjectId
+  name              String
+  brief             String?
+  referenceId       String?
+  status            CampaignStatus @default(draft)
+  currency          String         @default("EUR") // snapshotted from Brand.currency at creation; never mutated
+  platformFeeAmount Int            @default(0) // cents in campaign currency — Eggflame platform fee
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   brandId String @db.ObjectId
   brand   Brand  @relation(fields: [brandId], references: [id])
 
-  lineItems       CampaignLineItem[]
-  invoices        Invoice[]
-  payouts         Payout[]
-  creatorInvoices CreatorInvoice[]
+  lineItems          CampaignLineItem[]
+  invoices           Invoice[]
+  payouts            Payout[]
+  selfBilledInvoices SelfBilledInvoice[]
 
   @@index([brandId])
   @@map("campaign")
@@ -387,20 +387,20 @@ model Payout {
   // amount actually credited to the connected account, read back from the
   // Transfer's `destination_payment` expansion. Together they make the
   // realised margin per campaign reproducible from data we control.
-  brandToEurFxRate       Float?
-  creatorCurrencyAmount  Int?
-  creatorCurrency        String?
+  brandToEurFxRate      Float?
+  creatorCurrencyAmount Int?
+  creatorCurrency       String?
 
-  selfBillingStatus      SelfBillingStatus @default(pending)
-  selfBillingAttempt     Int               @default(0)
-  creatorInvoice         CreatorInvoice?
+  selfBillingStatus  SelfBillingStatus  @default(pending)
+  selfBillingAttempt Int                @default(0)
+  selfBilledInvoice  SelfBilledInvoice?
 
   @@index([campaignId])
   @@index([lineItemId])
   @@map("payout")
 }
 
-model CreatorInvoice {
+model SelfBilledInvoice {
   id              String   @id @default(auto()) @map("_id") @db.ObjectId
   stripeInvoiceId String   @unique
   stripeAccountId String
@@ -427,5 +427,5 @@ model CreatorInvoice {
 
   @@index([campaignId])
   @@index([creatorId])
-  @@map("creator_invoice")
+  @@map("self_billed_invoice")
 }

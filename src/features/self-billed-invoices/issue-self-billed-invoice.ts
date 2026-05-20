@@ -1,3 +1,4 @@
+// See docs/features/self-billed-invoices.md
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
@@ -11,7 +12,7 @@ import { formatSelfBilledLineDescription } from "./line-description";
  * Idempotency keys combine payoutId and selfBillingAttempt so retries escape Stripe's 24h cache.
  */
 export type IssueSelfBilledInvoiceResult = {
-  creatorInvoiceId: string;
+  selfBilledInvoiceId: string;
   stripeInvoiceId: string;
 };
 
@@ -169,12 +170,12 @@ export async function issueSelfBilledInvoice(
   // Idempotency at the persistence layer: if we already have a row for
   // this payout, return it. The Stripe-side idempotency keys protect the
   // intermediate steps if we crashed before persisting.
-  const existing = await db.creatorInvoice.findUnique({
+  const existing = await db.selfBilledInvoice.findUnique({
     where: { payoutId: payout.id },
   });
   if (existing) {
     return {
-      creatorInvoiceId: existing.id,
+      selfBilledInvoiceId: existing.id,
       stripeInvoiceId: existing.stripeInvoiceId,
     };
   }
@@ -272,7 +273,7 @@ export async function issueSelfBilledInvoice(
           },
         );
 
-  const created = await db.creatorInvoice.create({
+  const created = await db.selfBilledInvoice.create({
     data: {
       stripeInvoiceId: invoiceId,
       stripeAccountId,
@@ -303,7 +304,7 @@ export async function issueSelfBilledInvoice(
   );
 
   return {
-    creatorInvoiceId: created.id,
+    selfBilledInvoiceId: created.id,
     stripeInvoiceId: invoiceId,
   };
 }

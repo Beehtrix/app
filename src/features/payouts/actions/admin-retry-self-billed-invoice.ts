@@ -1,6 +1,6 @@
 "use server";
 
-import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
+import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue-self-billed-invoice";
 import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
 import { retrySelfBilledInvoiceSchema } from "@/features/payouts/schema";
 import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
@@ -8,6 +8,8 @@ import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
+
+// See docs/features/self-billed-invoices.md § Failure recovery
 
 /**
  * Retry self-billed invoice issuance for a payout whose Transfer succeeded but invoice step failed.
@@ -25,7 +27,7 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
           include: { creator: { include: { organization: true } } },
         },
         campaign: true,
-        creatorInvoice: true,
+        selfBilledInvoice: true,
       },
     });
 
@@ -58,11 +60,11 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
     }
 
     // Defensive: if a previous attempt persisted the invoice but failed to flip the status, reconcile and exit.
-    if (payout.creatorInvoice) {
+    if (payout.selfBilledInvoice) {
       await setPayoutSelfBillingStatus(payout.id, "issued");
       logger.info(
         { payoutId },
-        "Retry: CreatorInvoice already existed; reconciled status to issued",
+        "Retry: SelfBilledInvoice already existed; reconciled status to issued",
       );
       return { payoutId, status: "issued" as const };
     }

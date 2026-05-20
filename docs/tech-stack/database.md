@@ -63,7 +63,7 @@ const prisma = new PrismaClient();
 - **Channel** — creator social channels (`platform`, `handle`, `url?`, `followerCount?`). One row per channel, related to `Creator`. Replaced the earlier denormalized `platformMetadata` JSON column.
 - **Invoice** — brand-side billing; thin mapping to Stripe Invoices with denormalized `stripeInvoice*` fields. See [`invoices.md`](../features/invoices.md).
 - **Payout** — creator-side disbursement; thin mapping to Stripe Transfers with denormalized `stripeTransfer*` fields and `selfBillingStatus`. One per campaign line item; `stripeTransferId` is null until released. See [`payouts.md`](../features/payouts.md).
-- **CreatorInvoice** — self-billed invoice issued on the creator's connected account per released payout. See [`self-billed-invoices.md`](../features/self-billed-invoices.md).
+- **SelfBilledInvoice** — self-billed invoice issued on the creator's connected account per released payout. See [`self-billed-invoices.md`](../features/self-billed-invoices.md) and [`payouts.md`](../features/payouts.md).
 - **Notification** — in-app notifications; role-targeted via `Platform` for admin events. See [`notifications.md`](../features/notifications.md).
 - **FxRate** — cached ECB mid-market rates (one row per base currency) for the display-only estimated-payout conversion in the admin UI.
 

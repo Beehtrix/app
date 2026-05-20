@@ -1,4 +1,4 @@
-import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
+import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue-self-billed-invoice";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
 import { emitAdminEvent } from "@/features/notifications/admin";
@@ -20,6 +20,8 @@ import { proportionalEurSplit } from "@/features/payouts/transfer-math";
 import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
+
+// See docs/features/payouts.md and docs/features/self-billed-invoices.md
 
 /**
  * `released` means the Stripe Transfer succeeded. Issuance is best-effort:
@@ -127,7 +129,7 @@ function loadPayoutRow(payoutId: string) {
         include: { creator: { include: { organization: true } } },
       },
       campaign: true,
-      creatorInvoice: true,
+      selfBilledInvoice: true,
     },
   });
 }
@@ -139,7 +141,7 @@ async function load(
   if (!payout) {
     return { kind: "ineligible", payoutId, reason: "Payout not found" };
   }
-  if (payout.stripeTransferId && payout.creatorInvoice) {
+  if (payout.stripeTransferId && payout.selfBilledInvoice) {
     return {
       kind: "already_released",
       payoutId,
@@ -379,7 +381,7 @@ async function issueInvoice(
   const { payout, transferId, creatorAmountCents, creatorCurrency } =
     transferred;
 
-  if (payout.creatorInvoice) {
+  if (payout.selfBilledInvoice) {
     await setPayoutSelfBillingStatus(payout.id, "issued");
     return { kind: "continue" };
   }

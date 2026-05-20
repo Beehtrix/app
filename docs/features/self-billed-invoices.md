@@ -1,14 +1,16 @@
 # Self-Billed Creator Invoices
 
+Related: [`payouts.md`](./payouts.md) (the lifecycle step that triggers issuance) · [`creator-stripe-setup.md`](./creator-stripe-setup.md) (the connected account this issues against) · [`database.md`](../tech-stack/database.md) (`SelfBilledInvoice` model).
+
 Each released creator payout produces a self-billed invoice issued via the Stripe Invoicing API on the creator's connected account. The supplier is the creator (issuer of record on Stripe); the customer is Eggflame's legal entity. Stripe assigns the invoice number per connected account, hosts the PDF, and gives Eggflame a hosted URL.
 
-This decouples the brand-side `Invoice` model (how the brand pays the platform) from the creator-side `CreatorInvoice` model (proof-of-expense for each payout). Their lifecycles, recipients, and field sets stay independent — see PRD #87 § Schema delta, story 24.
+This decouples the brand-side `Invoice` model (how the brand pays the platform) from the creator-side `SelfBilledInvoice` model (proof-of-expense for each payout). Their lifecycles, recipients, and field sets stay independent — see PRD #87 § Schema delta, story 24.
 
 For the shape of the connected account itself (configurations, capabilities, what `stripeVerified` means), see [`creator-stripe-setup.md`](./creator-stripe-setup.md).
 
 ## Model
 
-`CreatorInvoice` (`src/features/creator-invoices/`):
+`SelfBilledInvoice` (`src/features/self-billed-invoices/`):
 
 | Field                    | Purpose                                                |
 | ------------------------ | ------------------------------------------------------ |
@@ -31,12 +33,12 @@ For the shape of the connected account itself (configurations, capabilities, wha
 When the Stripe Transfer succeeds but the self-billed invoice step fails, the release action flips `Payout.selfBillingStatus` to `failed` and emits a `self_billing_failed` admin notification (via `emitAdminEvent`). On the campaign page's payouts list, a "Retry self-billed invoice" button appears next to any payout in that state. The button calls `adminRetrySelfBilledInvoiceAction` (`src/features/payouts/actions/admin-retry-self-billed-invoice.ts`), which:
 
 1. Asserts `selfBillingStatus === "failed"` and `stripeTransferId` is set — never re-runs the Transfer.
-2. Calls `issueSelfBilledInvoice` directly. Idempotency keys derive from `payoutId`, so double-clicks are safe — the second call short-circuits to the existing `CreatorInvoice` row.
+2. Calls `issueSelfBilledInvoice` directly. Idempotency keys derive from `payoutId`, so double-clicks are safe — the second call short-circuits to the existing `SelfBilledInvoice` row.
 3. On success, flips `selfBillingStatus` to `issued`. On failure, leaves it at `failed` so the row is still retryable.
 
 ## Issuance primitive
 
-`issueSelfBilledInvoice(input)` in `src/features/creator-invoices/issue-self-billed-invoice.ts` takes a payout (with the campaign, creator, line item, and platform context) and:
+`issueSelfBilledInvoice(input)` in `src/features/self-billed-invoices/issue-self-billed-invoice.ts` takes a payout (with the campaign, creator, line item, and platform context) and:
 
 1. Lazy-creates a Stripe `Customer` on the connected account representing Eggflame (legal name + address + tax id from the `Platform` row). Caches the id on `Creator.stripeBuyerCustomerId`.
 2. Creates an invoice item and an invoice on the connected account in the **creator's settlement currency** (the currency and cents amount that landed on the connected account per the Transfer's expanded `destination_payment` — `Payout.creatorCurrency` / `Payout.creatorCurrencyAmount`), with:
@@ -49,7 +51,7 @@ When the Stripe Transfer succeeds but the self-billed invoice step fails, the re
      - **EU VAT-registered businesses** (creator has `taxId` and `taxCountry` is in the EU): legal "Self-billing" mention plus reverse-charge text (Article 196 of Council Directive 2006/112/EC).
      - **Everyone else** (non-EU, or no tax id): "Outside scope of EU VAT".
 3. Finalizes and pays the invoice out-of-band. The pay step is skipped automatically if the finalized invoice is already `paid` (Stripe does this for zero-amount invoices) so we don't blow up with `Invoice is already paid`.
-4. Persists the `CreatorInvoice` row with the denormalized Stripe fields.
+4. Persists the `SelfBilledInvoice` row with the denormalized Stripe fields.
 
 ### Prerequisites on the Platform row
 
@@ -57,7 +59,7 @@ When the Stripe Transfer succeeds but the self-billed invoice step fails, the re
 
 ### Idempotency
 
-Stripe caches request *results* (including 4xx errors) for ~24 hours per idempotency key. A retry that reuses a key gets the cached error back without re-executing — see the `idempotent-replayed: true` response header. To escape this, every issuance attempt bumps `Payout.selfBillingAttempt` and includes it in the key suffix: `payout_<id>_a<n>_invoice`, `payout_<id>_a<n>_invoice_pay`, etc. The first issuance uses `a0`; each retry through `adminRetrySelfBilledInvoiceAction` increments to `a1`, `a2`, … so Stripe always sees a fresh key. Persistence-layer idempotency on `CreatorInvoice.payoutId` ensures we never double-record.
+Stripe caches request *results* (including 4xx errors) for ~24 hours per idempotency key. A retry that reuses a key gets the cached error back without re-executing — see the `idempotent-replayed: true` response header. To escape this, every issuance attempt bumps `Payout.selfBillingAttempt` and includes it in the key suffix: `payout_<id>_a<n>_invoice`, `payout_<id>_a<n>_invoice_pay`, etc. The first issuance uses `a0`; each retry through `adminRetrySelfBilledInvoiceAction` increments to `a1`, `a2`, … so Stripe always sees a fresh key. Persistence-layer idempotency on `SelfBilledInvoice.payoutId` ensures we never double-record.
 
 ### What you'll see on the connected account in Stripe after a successful issuance
 

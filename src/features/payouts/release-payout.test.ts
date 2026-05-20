@@ -9,7 +9,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/features/creator-invoices/issue-self-billed-invoice", () => ({
+vi.mock("@/features/self-billed-invoices/issue-self-billed-invoice", () => ({
   issueSelfBilledInvoice: vi.fn(),
 }));
 
@@ -55,7 +55,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
+import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue-self-billed-invoice";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
@@ -81,7 +81,7 @@ function buildPayout(overrides: Record<string, unknown> = {}) {
     stripeTransferAmount: null,
     creatorCurrency: null,
     creatorCurrencyAmount: null,
-    creatorInvoice: null,
+    selfBilledInvoice: null,
     selfBillingAttempt: 0,
     campaign: {
       id: "cmp_1",
@@ -140,7 +140,7 @@ function happyPathSetup() {
     address: null,
   } as never);
   vi.mocked(issueSelfBilledInvoice).mockResolvedValue({
-    creatorInvoiceId: "ci_1",
+    selfBilledInvoiceId: "ci_1",
     stripeInvoiceId: "in_creator_1",
   } as never);
 }
@@ -165,7 +165,7 @@ describe("releasePayout", () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(
       buildPayout({
         stripeTransferId: "tr_existing",
-        creatorInvoice: { id: "ci_1" },
+        selfBilledInvoice: { id: "ci_1" },
       }) as never,
     );
     const result = await releasePayout({ payoutId: "po_1" });
@@ -249,7 +249,7 @@ describe("releasePayout", () => {
         stripeTransferId: "tr_prev",
         creatorCurrency: "eur",
         creatorCurrencyAmount: 49_500,
-        creatorInvoice: null,
+        selfBilledInvoice: null,
       }) as never,
     );
     happyPathSetup();
