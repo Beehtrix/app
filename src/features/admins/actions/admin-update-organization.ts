@@ -23,7 +23,6 @@ export const adminUpdateOrganizationAction = adminActionClient
       throw new ActionError("Organization not found");
     }
 
-    // Check slug uniqueness if changed
     if (parsedInput.slug !== existing.slug) {
       const slugTaken = await getOrganizationBySlug(parsedInput.slug);
       if (slugTaken) {

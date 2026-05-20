@@ -82,7 +82,7 @@ describe("proportionalEurSplit", () => {
     });
     // Per-item rounding: each is round(9201*3333/9999) = round(3066.99...) = 3067
     expect([a, b, c]).toEqual([3_067, 3_067, 3_067]);
-    // Sum 9201 — equals the EUR received (rounded exactly here).
+    // Sum 9201. Equals the EUR received (rounded exactly here).
     expect(a + b + c).toBe(9_201);
   });
 

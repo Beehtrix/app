@@ -1,7 +1,5 @@
 import { db } from "@/lib/prisma";
 
-// ── Types ───────────────────────────────────────────────────
-
 export type EnrichedPayout = {
   id: string;
   stripeTransferId: string | null;
@@ -28,8 +26,6 @@ export type PayoutSummary = {
     campaignName: string | null;
   }[];
 };
-
-// ── Shared includes ─────────────────────────────────────────
 
 const payoutInclude = {
   campaign: {
@@ -59,8 +55,6 @@ const payoutInclude = {
     },
   },
 } as const;
-
-// ── DB queries ──────────────────────────────────────────────
 
 export async function createPayoutRecord(data: {
   campaignId: string;
@@ -101,11 +95,7 @@ export async function getAllPayouts() {
   });
 }
 
-/**
- * Shape for the per-payout admin list. Includes everything needed to
- * compute the row's platform-fee share, render invoice/payout status,
- * and gate the inline Release button — without N+1 follow-up queries.
- */
+/** Per-payout admin list shape; eagerly loads everything needed to avoid N+1 follow-up queries. */
 export async function getAllPayoutsForAdminList() {
   return await db.payout.findMany({
     include: {
@@ -253,8 +243,6 @@ export async function updatePayoutStripeFields(
   });
 }
 
-// ── Local enrichment (reads from denormalized fields) ──────
-
 export function toEnrichedPayout(
   payout: NonNullable<
     Awaited<ReturnType<typeof getPayoutsByCampaignId>>
@@ -308,8 +296,6 @@ export function toEnrichedPayouts(
   return payouts.map(toEnrichedPayout);
 }
 
-// ── Creator payout summary ──────────────────────────────────
-
 export async function getCreatorPayoutSummary(
   creatorId: string,
 ): Promise<PayoutSummary> {
@@ -333,7 +319,6 @@ export async function getCreatorPayoutSummary(
     }
   }
 
-  // Sort by date descending, take last 5
   releasedPayouts.sort((a, b) => b.date.getTime() - a.date.getTime());
   const recentPayouts = releasedPayouts.slice(0, 5);
 

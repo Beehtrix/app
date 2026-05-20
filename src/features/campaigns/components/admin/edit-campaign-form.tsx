@@ -215,7 +215,7 @@ export function EditCampaignForm({
                   <Input
                     {...field}
                     value={field.value || ""}
-                    placeholder="e.g. PO-2024-001"
+                    placeholder="e.g. pO-2024-001"
                     disabled={!isDraft}
                   />
                   {!isDraft && (
@@ -313,9 +313,7 @@ function CampaignStatusStepper({
         {STEPS.map((step, idx) => {
           const isPast = idx < currentIdx;
           const isCurrent = idx === currentIdx;
-          // Once the campaign reaches the terminal step, render it as
-          // done (check icon, success ring) rather than showing the
-          // step's index number on the "current" step.
+          // Terminal step renders as done rather than "current" with its index.
           const isDone = isPast || (isCurrent && status === "completed");
           return (
             <li
@@ -563,7 +561,7 @@ function ActivateDialog({
                       <span>
                         {li.description}{" "}
                         <span className="text-muted-foreground">
-                          — {li.creator.organization.name}
+                         . {li.creator.organization.name}
                         </span>
                       </span>
                       <span className="font-mono text-xs">

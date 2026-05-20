@@ -63,11 +63,7 @@ export async function createStripeTaxId(
   }
 }
 
-/**
- * Detach every existing tax id from a Stripe customer. Stripe tax ids are
- * immutable (`type` + `value` are set at creation), so changing either means
- * deleting the old one before creating a new one.
- */
+// Stripe tax ids are immutable, so changing type/value requires delete + recreate.
 async function deleteAllStripeTaxIds(stripeCustomerId: string) {
   const list = await stripe.customers.listTaxIds(stripeCustomerId, {
     limit: 100,
@@ -84,15 +80,7 @@ async function deleteAllStripeTaxIds(stripeCustomerId: string) {
   );
 }
 
-/**
- * Sync billing address and tax id to a Stripe customer.
- *
- * The tax id sync is conditional: it only runs when `taxIdChanged` is true
- * (caller compares against the persisted brand row). On a change we delete
- * every existing tax id on the customer first, then create the new one — this
- * keeps the brand row and Stripe customer in sync even when the type changes
- * (e.g. `eu_vat` → `gb_vat`).
- */
+/** Sync billing address and tax id to Stripe; tax id is delete+recreate when `taxIdChanged`. */
 export async function syncBillingToStripe(
   stripeCustomerId: string,
   billingAddress: BillingAddress,

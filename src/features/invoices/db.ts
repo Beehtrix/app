@@ -1,7 +1,5 @@
 import { db } from "@/lib/prisma";
 
-// ── Types ───────────────────────────────────────────────────
-
 export type InvoiceWithRelations = Awaited<
   ReturnType<typeof getInvoiceById>
 > & {};
@@ -23,8 +21,6 @@ export type EnrichedInvoice = {
   description: string | null;
 };
 
-// ── Shared includes ─────────────────────────────────────────
-
 const invoiceInclude = {
   brand: {
     select: {
@@ -41,8 +37,6 @@ const invoiceInclude = {
     },
   },
 } as const;
-
-// ── DB queries ──────────────────────────────────────────────
 
 export async function createInvoiceRecord(data: {
   stripeInvoiceId: string;
@@ -126,8 +120,6 @@ export async function getAllInvoices() {
     orderBy: { createdAt: "desc" },
   });
 }
-
-// ── Local enrichment (reads from denormalized fields) ──────
 
 export function toEnrichedInvoice(
   invoice: NonNullable<Awaited<ReturnType<typeof getInvoiceById>>>,

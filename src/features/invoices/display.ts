@@ -1,10 +1,6 @@
 import { formatCurrency, formatDate } from "@/lib/format";
 
-/**
- * Canonical Stripe invoice statuses we model. Anything else falls into
- * "unknown" — the projection still produces safe labels rather than
- * showing the raw status string.
- */
+/** Canonical Stripe invoice statuses we model; anything else falls into "unknown". */
 export type InvoiceStatusKey =
   | "draft"
   | "open"
@@ -29,7 +25,7 @@ export type InvoiceDisplay = {
   primary: string;
   /** Short caption rendered under `primary`. Null when there's nothing useful to add. */
   secondary: string | null;
-  /** True when `primary` is a money string — drives `font-mono tabular-nums` styling. */
+  /** True when `primary` is a money string. Drives `font-mono tabular-nums` styling. */
   isMoneyPrimary: boolean;
 };
 
@@ -49,15 +45,9 @@ function normaliseStatus(status: string | null): InvoiceStatusKey {
 }
 
 /**
- * One projection used by every Invoice-rendering surface — list, detail,
- * and the per-payout list (#115). Fixes #114: drafts no longer render as
- * `€0.00` (which reads as "the brand owes nothing"). Instead we surface
- * "Pending finalization" plus the expected total from the campaign.
- *
- * Stripe only populates `amount_due` / `amount_paid` after the invoice
- * is finalised (open) and paid respectively; before that the cached
- * fields are 0. The projection treats those as "not yet known" rather
- * than "is zero".
+ * Single projection used by every Invoice-rendering surface.
+ * Stripe only populates `amount_due` / `amount_paid` after finalize/payment, so
+ * drafts surface "Pending finalization" + expected total instead of €0.00 (#114).
  */
 export function projectInvoiceForDisplay(
   input: InvoiceDisplayInput,

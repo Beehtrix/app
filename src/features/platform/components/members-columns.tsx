@@ -88,7 +88,7 @@ function ResendCell({ member }: { member: PlatformMember }) {
       toast.error(error.serverError ?? "Failed to resend invitation"),
   });
 
-  // Active members (email verified) have already signed in — no invite to resend.
+  // Active members (email verified) have already signed in. No invite to resend.
   if (member.emailVerified) return null;
 
   return (

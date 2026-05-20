@@ -9,17 +9,8 @@ import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 /**
- * Retry self-billed invoice issuance for a payout whose Transfer already
- * succeeded but whose invoice step blew up (PRD #87, issue #99, user
- * stories #17 and #18).
- *
- * Pre-conditions:
- *  - `Payout.selfBillingStatus === "failed"`
- *  - `Payout.stripeTransferId` is set (Transfer landed)
- *
- * Idempotency: the issuance primitive (#96) keys every Stripe call off
- * `payout_<id>_*`, and persists `CreatorInvoice` keyed on `payoutId`. Double
- * clicks are safe — the second call short-circuits to the existing row.
+ * Retry self-billed invoice issuance for a payout whose Transfer succeeded but invoice step failed.
+ * Requires `selfBillingStatus === "failed"` and `stripeTransferId` set.
  */
 export const adminRetrySelfBilledInvoiceAction = adminActionClient
   .inputSchema(retrySelfBilledInvoiceSchema)
@@ -61,13 +52,11 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
     }
     if (payout.creatorCurrencyAmount == null || !payout.creatorCurrency) {
       throw new ActionError(
-        "Creator-side settlement amount/currency is missing on this payout — cannot denominate the self-billed invoice. Backfill from the Stripe Transfer's destination_payment and retry.",
+        "Creator-side settlement amount/currency is missing on this payout. Cannot denominate the self-billed invoice. Backfill from the Stripe Transfer's destination_payment and retry.",
       );
     }
 
-    // Persistence-layer idempotency: if a CreatorInvoice already exists,
-    // reconcile status and exit. (Possible if the previous attempt persisted
-    // the invoice row but failed to flip the status — defensive only.)
+    // Defensive: if a previous attempt persisted the invoice but failed to flip the status, reconcile and exit.
     if (payout.creatorInvoice) {
       await setPayoutSelfBillingStatus(payout.id, "issued");
       logger.info(
@@ -80,14 +69,12 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
     const platform = await getPlatform();
     if (!platform) {
       throw new ActionError(
-        "Platform settings missing — cannot issue self-billed invoice",
+        "Platform settings missing. Cannot issue self-billed invoice",
       );
     }
 
-    // Bump the attempt counter BEFORE calling Stripe so the new
-    // idempotency keys escape Stripe's 24h cache of any prior failed
-    // response. Persisted so the keys remain stable across crashes
-    // within the same attempt.
+    // Bump the attempt counter BEFORE calling Stripe so new idempotency keys escape
+    // Stripe's 24h cache. Persisted so keys remain stable across crashes within an attempt.
     const bumped = await db.payout.update({
       where: { id: payout.id },
       data: { selfBillingAttempt: { increment: 1 } },
@@ -136,8 +123,7 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
         { error, payoutId, transferId: payout.stripeTransferId },
         "Retry: self-billed invoice issuance failed again",
       );
-      // Status remains "failed" — leave it untouched so the row is still
-      // retryable. Surface the error to the toast.
+      // Leave status as "failed" so the row remains retryable.
       throw new ActionError(
         "Retry failed: the self-billed invoice could not be issued. Check Stripe and try again.",
       );

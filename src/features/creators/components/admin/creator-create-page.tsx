@@ -138,7 +138,6 @@ export function CreatorCreatePage() {
       </Link>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-8">
-        {/* Header */}
         <div className="space-y-1">
           <Controller
             control={form.control}
@@ -162,7 +161,6 @@ export function CreatorCreatePage() {
           </p>
         </div>
 
-        {/* OWNER */}
         <section className="space-y-4 border-t pt-6">
           <div className="flex items-baseline gap-2">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
@@ -199,7 +197,6 @@ export function CreatorCreatePage() {
           </div>
         </section>
 
-        {/* STRIPE ACCOUNT */}
         <section className="space-y-4 border-t pt-6">
           <div className="flex items-baseline gap-2">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
@@ -238,7 +235,6 @@ export function CreatorCreatePage() {
           </div>
         </section>
 
-        {/* CHANNELS & REACH */}
         <section className="space-y-4 border-t pt-6">
           <div className="flex items-baseline justify-between gap-3">
             <div className="flex items-baseline gap-2">
@@ -256,7 +252,6 @@ export function CreatorCreatePage() {
           </div>
 
           <div className="rounded-md border">
-            {/* Column headers */}
             <div className="grid grid-cols-[200px_1fr_1fr_140px_40px] gap-3 border-b px-3 py-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground font-[family-name:var(--font-sans)]">
               <span>PLATFORM</span>
               <span>HANDLE</span>

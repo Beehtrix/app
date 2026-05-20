@@ -1,15 +1,9 @@
 "use server";
 
 /**
- * Reads the legacy `type` field (and other brand/creator-specific fields) off
- * each Organization document in MongoDB and creates a matching Brand or
- * Creator row. Then rewrites Campaign.brandId and CampaignLineItem.creatorId
- * from pointing at Organization.id to the newly-created Brand.id / Creator.id.
- *
- * Idempotent: re-running skips organizations that already have a Brand/Creator.
- *
- * Run with: `pnpm script:backfill-brands-creators` (add to package.json).
- * Pass `--dry-run` to preview changes without writing anything.
+ * Splits legacy Organization fields into Brand/Creator rows, then repoints Campaign.brandId
+ * and CampaignLineItem.creatorId from Organization.id to the new Brand.id / Creator.id.
+ * Idempotent. Run with `pnpm script:backfill-brands-creators`; pass `--dry-run` to preview.
  */
 
 import { logger } from "@/lib/logger";
@@ -46,7 +40,7 @@ function toObjectId(id: string) {
 
 async function backfill() {
   if (DRY_RUN) {
-    logger.info("DRY RUN — no writes will be performed");
+    logger.info("DRY RUN. No writes will be performed");
   }
   const legacyOrgs = await readLegacyOrganizations();
   logger.info({ count: legacyOrgs.length }, "Organizations found");
@@ -140,7 +134,6 @@ async function backfill() {
       continue;
     }
 
-    // Strip legacy fields off the Organization doc now that they live on Brand/Creator.
     if (DRY_RUN) {
       logger.info(
         { orgId },
@@ -178,8 +171,6 @@ async function backfill() {
     "Brand/Creator backfill complete",
   );
 
-  // Rewrite Campaign.brandId: if a campaign points at an orgId that now has a
-  // Brand, repoint it to that Brand.id.
   const campaigns = (await db.$runCommandRaw({
     find: "campaign",
     filter: {},
@@ -228,7 +219,6 @@ async function backfill() {
   }
   logger.info({ campaignsRepointed }, "Campaigns repointed");
 
-  // Rewrite CampaignLineItem.creatorId similarly.
   const lineItems = (await db.$runCommandRaw({
     find: "campaign_line_item",
     filter: {},

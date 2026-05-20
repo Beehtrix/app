@@ -223,7 +223,7 @@ export function CampaignCreatePage({
   const readinessMessage = React.useMemo(() => {
     if (status !== "active") {
       return draftReady
-        ? "Saved as a draft — no invoice issued, no creator payouts."
+        ? "Saved as a draft. No invoice issued, no creator payouts."
         : "Add a name and pick a brand to save as draft.";
     }
     if (!brandId) return "Pick a brand to activate.";
@@ -312,7 +312,6 @@ export function CampaignCreatePage({
       </Link>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-8">
-        {/* Header */}
         <div className="space-y-2">
           <Controller
             control={form.control}
@@ -343,8 +342,6 @@ export function CampaignCreatePage({
               control={form.control}
             />
           </div>
-          {/* Brief — always rendered as a borderless textarea so opening it
-              doesn't push the rest of the form down. */}
           <Controller
             control={form.control}
             name="brief"
@@ -358,7 +355,6 @@ export function CampaignCreatePage({
           />
         </div>
 
-        {/* BRAND */}
         <section className="space-y-3 border-t pt-6">
           <div className="flex items-baseline justify-between gap-3">
             <div className="flex items-baseline gap-2">
@@ -486,7 +482,6 @@ export function CampaignCreatePage({
           )}
         </section>
 
-        {/* LINE ITEMS */}
         <section className="space-y-3 border-t pt-6">
           <div className="flex items-baseline justify-between gap-3">
             <div className="flex items-baseline gap-2">
@@ -508,7 +503,7 @@ export function CampaignCreatePage({
             <div className="rounded-lg border border-dashed py-10 text-center">
               <p className="text-sm font-medium">No line items yet</p>
               <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">
-                Pick a brand above — currency and tax info come from the brand
+                Pick a brand above. Currency and tax info come from the brand
                 record, so line items unlock once that&apos;s set.
               </p>
             </div>
@@ -577,7 +572,7 @@ export function CampaignCreatePage({
                           <SelectContent>
                             {creators.length === 0 ? (
                               <div className="px-2 py-3 text-xs text-muted-foreground">
-                                No verified creators yet —{" "}
+                                No verified creators yet.{" "}
                                 <Link
                                   href="/admin/creators"
                                   className="underline underline-offset-2"
@@ -602,7 +597,7 @@ export function CampaignCreatePage({
                       render={({ field }) => (
                         <Input
                           {...field}
-                          placeholder="e.g. Reel + 2 stories"
+                          placeholder="e.g. reel + 2 stories"
                           className="h-9 text-sm"
                         />
                       )}
@@ -688,12 +683,11 @@ export function CampaignCreatePage({
             </div>
           )}
 
-          {/* Totals footer — always visible once a brand is picked */}
           {selectedBrand ? (
             <div className="rounded-lg border">
               <div className="flex items-center justify-between px-3 py-2.5 border-b">
                 <p className="text-sm">
-                  Subtotal —{" "}
+                  Subtotal{" "}
                   <span className="text-muted-foreground">
                     {fields.length} creator{fields.length === 1 ? "" : "s"}
                   </span>
@@ -737,7 +731,7 @@ export function CampaignCreatePage({
               </div>
               <div className="flex items-center justify-between px-3 py-2.5">
                 <p className="text-sm font-medium">
-                  Total — billed to {selectedBrand.name}
+                  Total. Billed to {selectedBrand.name}
                 </p>
                 <p className="text-sm font-semibold">
                   {formatMoney(total, currency)}

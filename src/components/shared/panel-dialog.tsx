@@ -19,10 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-/* -------------------------------------------------------------------------
- * Context – shares fullscreen state + onOpenChange across compound children
- * ---------------------------------------------------------------------- */
-
 interface PanelDialogContextValue {
   isFullscreen: boolean;
   toggleFullscreen: () => void;
@@ -40,10 +36,6 @@ function usePanelDialog() {
   }
   return ctx;
 }
-
-/* -------------------------------------------------------------------------
- * Root
- * ---------------------------------------------------------------------- */
 
 interface PanelDialogProps {
   open: boolean;
@@ -88,10 +80,6 @@ function PanelDialog({ open, onOpenChange, children }: PanelDialogProps) {
     </PanelDialogContext.Provider>
   );
 }
-
-/* -------------------------------------------------------------------------
- * Header
- * ---------------------------------------------------------------------- */
 
 interface PanelDialogHeaderProps {
   title: string;
@@ -162,10 +150,6 @@ function PanelDialogHeader({
   );
 }
 
-/* -------------------------------------------------------------------------
- * Body
- * ---------------------------------------------------------------------- */
-
 interface PanelDialogBodyProps {
   children: React.ReactNode;
   className?: string;
@@ -185,10 +169,6 @@ function PanelDialogBody({ children, className }: PanelDialogBodyProps) {
   );
 }
 
-/* -------------------------------------------------------------------------
- * Footer
- * ---------------------------------------------------------------------- */
-
 interface PanelDialogFooterProps {
   children: React.ReactNode;
   className?: string;
@@ -206,10 +186,6 @@ function PanelDialogFooter({ children, className }: PanelDialogFooterProps) {
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------
- * Close – convenience wrapper for cancel / dismiss buttons
- * ---------------------------------------------------------------------- */
 
 interface PanelDialogCloseProps extends React.ComponentProps<typeof Button> {
   children?: React.ReactNode;

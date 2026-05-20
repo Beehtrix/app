@@ -6,11 +6,11 @@ type BadgeVariant = ComponentProps<typeof Badge>["variant"];
 
 // Status palette is grouped by *meaning*, not by feature module, so the
 // same color carries the same signal everywhere:
-//   secondary   — pre-state, nothing to do yet
-//   info        — in flight on the normal happy path
-//   success     — terminal positive
-//   warning     — needs admin attention
-//   destructive — terminal negative
+//   secondary  . Pre-state, nothing to do yet
+//   info       . In flight on the normal happy path
+//   success    . Terminal positive
+//   warning    . Needs admin attention
+//   destructive. Terminal negative
 const SECONDARY = { variant: "secondary", dot: "bg-muted-foreground" } as const;
 const INFO = { variant: "info", dot: "bg-info" } as const;
 const SUCCESS = { variant: "success", dot: "bg-success" } as const;
@@ -21,14 +21,12 @@ const DESTRUCTIVE = {
 } as const;
 
 const STATUS_CONFIG: Record<string, { variant: BadgeVariant; dot: string }> = {
-  // Pre-state / nothing to do yet
   draft: SECONDARY,
   awaiting_payment: SECONDARY,
   unverified: SECONDARY,
   void: SECONDARY,
   canceled: SECONDARY,
 
-  // In flight on the normal happy path
   active: INFO,
   open: INFO,
   pending: INFO,
@@ -36,7 +34,6 @@ const STATUS_CONFIG: Record<string, { variant: BadgeVariant; dot: string }> = {
   invited: INFO,
   incomplete: INFO,
 
-  // Terminal positive
   completed: SUCCESS,
   paid: SUCCESS,
   released: SUCCESS,
@@ -45,12 +42,10 @@ const STATUS_CONFIG: Record<string, { variant: BadgeVariant; dot: string }> = {
   accepted: SUCCESS,
   verified: SUCCESS,
 
-  // Needs admin attention
   paused: WARNING,
   revision: WARNING,
   overdue: WARNING,
 
-  // Terminal negative
   cancelled: DESTRUCTIVE,
   rejected: DESTRUCTIVE,
   expired: DESTRUCTIVE,

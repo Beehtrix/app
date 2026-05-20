@@ -1,9 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 /**
- * Lightweight auth cookie check — UX optimization only, not a security boundary.
- * The actual auth validation happens in requireAuth() server components.
- * This just avoids full server component execution for unauthenticated requests.
+ * Lightweight auth cookie check. UX optimization only, NOT a security boundary.
+ * Real auth validation happens in requireAuth() server components.
  */
 
 const AUTH_COOKIE_NAME = "egflm.session_token";

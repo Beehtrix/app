@@ -18,12 +18,8 @@ import { projectInvoiceForDisplay } from "@/features/invoices/display";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
 
-/**
- * One row per `Payout`. Build from `getAllPayoutsForAdminList` so
- * `feeShareCents` / `amountCents` / `invoice` are precomputed at
- * server time — the cells stay pure and the column accessors line up
- * with the data shape for sorting.
- */
+// One row per `Payout`. Build from `getAllPayoutsForAdminList` so derived
+// fields (feeShareCents/amountCents/invoice) are precomputed at server time.
 export type AdminPayoutRow = {
   id: string;
   brand: { id: string; name: string; slug: string };
@@ -60,11 +56,7 @@ function payoutStatusFromRow(row: AdminPayoutRow): string {
   return "awaiting_payment";
 }
 
-/**
- * Same gate the per-row Release button uses, exported so the data-table
- * (select-all header, bulk-release confirmation) can answer "is this
- * row releasable right now?" without re-deriving the rule.
- */
+/** Exported so the select-all header and bulk-release confirmation share the per-row gate logic. */
 export function rowReleasableGate(row: AdminPayoutRow): EligibilityVerdict {
   return releasablePayoutGate({
     payout: { stripeTransferId: row.payout.stripeTransferId },
@@ -79,9 +71,7 @@ export function rowReleasableGate(row: AdminPayoutRow): EligibilityVerdict {
 export const columns: ColumnDef<AdminPayoutRow>[] = [
   {
     id: "select",
-    // The header checkbox selects only *eligible* visible rows (the ones
-    // that would pass `releasablePayoutGate`). Mixed state shows when
-    // some — but not all — eligible rows are already selected.
+    // Header checkbox only acts on rows passing `releasablePayoutGate`; ineligible rows stay unselected.
     header: ({ table }) => {
       const visible = table.getRowModel().rows;
       const eligible = visible.filter(

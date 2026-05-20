@@ -14,13 +14,8 @@ async function getCreatorEmail(creatorOrgId: string): Promise<string | null> {
 }
 
 /**
- * Sends the "payout released" email in the creator's settlement currency
- * (what Stripe actually credited via the Transfer's `destination_payment`).
- *
- * If the creator-currency fields are missing — which happens for legacy
- * payouts released before slice #135 wired the post-Transfer settlement
- * reader — falls back to the EUR transfer amount with a warn-level log so
- * we can spot legacy rows during the transition.
+ * Sends the "payout released" email in the creator's settlement currency.
+ * Falls back to the EUR transfer amount (with a warn log) for legacy payouts missing creator-currency fields.
  */
 export async function sendPayoutReleasedEmail({
   creatorId,

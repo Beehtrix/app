@@ -1,15 +1,11 @@
 import { z } from "zod";
 
-// --- shared password schema ---
-
 export const strongPasswordSchema = z
   .string()
   .min(8, "Password must be at least 8 characters")
   .regex(/[A-Z]/, "Must include an uppercase letter")
   .regex(/[0-9]/, "Must include a number")
   .regex(/[!@#$%^&*(),.?":{}|<>-]/, "Must include a special character");
-
-// --- auth schemas ---
 
 export const loginSchema = z.object({
   email: z.email(),
@@ -25,8 +21,6 @@ export const resendInvitationSchema = z.object({
 
 export type ResendInvitationInput = z.infer<typeof resendInvitationSchema>;
 
-// --- user schemas ---
-
 export const setPasswordSchema = z
   .object({
     password: strongPasswordSchema,
@@ -38,8 +32,6 @@ export const setPasswordSchema = z
   });
 
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
-
-// --- admin schemas ---
 
 export const updateUserSchema = z.object({
   userId: z.string(),
@@ -56,8 +48,6 @@ export const banUserSchema = z.object({
 });
 
 export type BanUserInput = z.infer<typeof banUserSchema>;
-
-// --- account settings schemas ---
 
 export const updateAccountSchema = z.object({
   name: z.string().min(1, "Name is required"),

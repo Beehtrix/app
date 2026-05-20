@@ -162,7 +162,7 @@ function LineItemDialog({
                 <FieldLabel>Description</FieldLabel>
                 <Input
                   {...field}
-                  placeholder="e.g. Video production"
+                  placeholder="e.g. video production"
                   autoFocus
                 />
                 <FieldError errors={[fieldState.error]} />
@@ -276,7 +276,7 @@ function PlatformFeeRow({
       <div className="flex flex-col">
         <span className="text-sm font-medium">Platform fee</span>
         <span className="text-xs text-muted-foreground">
-          Eggflame service fee — invoiced alongside line items
+          Eggflame service fee. Invoiced alongside line items
         </span>
       </div>
       {isDraft && editing ? (

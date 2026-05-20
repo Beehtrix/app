@@ -57,7 +57,6 @@ export function LoginForm({ className }: React.ComponentProps<"div">) {
   });
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
-    // Do something with the form values.
     await executeAsync(data);
   }
 

@@ -6,47 +6,18 @@ import { isEuCountry } from "./eu-countries";
 import { formatSelfBilledLineDescription } from "./line-description";
 
 /**
- * Issues a self-billed invoice on a creator's connected Stripe account for
- * a single payout. Implements PRD #87 §Solution.
- *
- * Flow:
- *  1. Lazy-create a Customer on the connected account that represents
- *     Eggflame (legal entity from the Platform row). Cache the resulting
- *     Customer id on `Creator.stripeBuyerCustomerId`.
- *  2. Create a Stripe Invoice on the connected account with
- *     `issuer: { type: "self" }` and `paid_out_of_band: true`. The invoice
- *     is denominated in the creator's settlement currency (what Stripe
- *     credited via the Transfer's `destination_payment`), NOT the campaign
- *     currency. Line item description is `[<campaign-reference>] <description>`.
- *  3. Add a footer note for VAT correctness (reverse-charge for EU
- *     VAT-registered businesses; "Outside scope of EU VAT" for everyone
- *     else).
- *  4. Finalize and mark the invoice paid out-of-band.
- *  5. Persist a `CreatorInvoice` row with the denormalized Stripe fields.
- *
- * Idempotency keys derive from `payoutId` AND `selfBillingAttempt` —
- * a counter the retry action bumps before each attempt. This escapes
- * Stripe's 24h cache of a prior failed response while keeping keys
- * stable across crashes within a single attempt.
- *
- * NOTE: This slice ships the primitive only. Wiring into the payout-release
- * action is tracked in #97.
+ * Issues a self-billed invoice on a creator's connected Stripe account for a single payout.
+ * Invoice is denominated in the creator's settlement currency, NOT the campaign currency.
+ * Idempotency keys combine payoutId and selfBillingAttempt so retries escape Stripe's 24h cache.
  */
-
 export type IssueSelfBilledInvoiceResult = {
   creatorInvoiceId: string;
   stripeInvoiceId: string;
 };
 
 /**
- * Footer text for self-billed invoices.
- *
- * EU VAT-registered businesses (creator has a tax id and an EU
- * `taxCountry`): reverse-charge mention plus the legal "Self-billing"
- * statement required by EU VAT Directive art. 224.
- *
- * Everyone else (non-EU, or no tax id): "Outside scope of EU VAT" so the
- * document is unambiguous for the creator's bookkeeping.
+ * Footer text for self-billed invoices. EU VAT-registered businesses get the
+ * reverse-charge statement required by EU VAT Directive art. 224; everyone else gets "Outside scope of EU VAT".
  */
 export function selfBilledInvoiceFooter({
   taxId,
@@ -57,7 +28,7 @@ export function selfBilledInvoiceFooter({
 }): string {
   const isEuVatRegisteredBusiness = Boolean(taxId) && isEuCountry(taxCountry);
   if (isEuVatRegisteredBusiness) {
-    return "Self-billing — invoice issued by the customer on behalf of the supplier. VAT reverse charge: VAT to be accounted for by the recipient (Article 196 of Council Directive 2006/112/EC).";
+    return "Self-billing. Invoice issued by the customer on behalf of the supplier. VAT reverse charge: VAT to be accounted for by the recipient (Article 196 of Council Directive 2006/112/EC).";
   }
   return "Outside scope of EU VAT.";
 }
@@ -95,19 +66,13 @@ type LineItem = {
   description: string;
   /** Cents in the creator's settlement currency (what Stripe credited via the Transfer). */
   amountCents: number;
-  /** ISO 4217, lowercase or uppercase — Stripe expects lowercase. */
+  /** ISO 4217, lowercase or uppercase. Stripe expects lowercase. */
   currency: string;
 };
 
 type Payout = {
   id: string;
-  /**
-   * Monotonic counter bumped each time the platform deliberately
-   * starts a fresh issuance attempt for this payout (typically a
-   * retry after a previous failure). Used as a suffix on every
-   * Stripe idempotency key so we escape Stripe's 24h cache of a
-   * prior failed response. Starts at 0 for the first attempt.
-   */
+  /** Bumped before each retry; suffixed onto Stripe idempotency keys to escape the 24h cache. */
   selfBillingAttempt: number;
 };
 
@@ -122,10 +87,6 @@ export type IssueSelfBilledInvoiceInput = {
 const idempotency = (payout: Payout, suffix: string) =>
   `payout_${payout.id}_a${payout.selfBillingAttempt}_${suffix}`;
 
-/**
- * Lazy-create the Customer on the connected account that represents
- * Eggflame. Caches the id on `Creator.stripeBuyerCustomerId`.
- */
 async function ensureBuyerCustomer({
   creator,
   platform,
@@ -142,7 +103,7 @@ async function ensureBuyerCustomer({
   }
   if (!platform.contactEmail) {
     throw new Error(
-      "Cannot issue self-billed invoice: Platform.contactEmail is not set. Configure it in Admin → Settings — Stripe requires the buyer customer to have an email before invoices can be issued.",
+      "Cannot issue self-billed invoice: Platform.contactEmail is not set. Configure it in Admin → Settings. Stripe requires the buyer customer to have an email before invoices can be issued.",
     );
   }
 
@@ -238,8 +199,7 @@ export async function issueSelfBilledInvoice(
     taxCountry: creator.taxCountry,
   });
 
-  // Step 1: pre-create the line item on the connected account so
-  // it is picked up when we create the invoice.
+  // Pre-create the line item so it is picked up when we create the invoice.
   await stripe.invoiceItems.create(
     {
       customer: buyerCustomerId,
@@ -253,12 +213,9 @@ export async function issueSelfBilledInvoice(
     },
   );
 
-  // Step 2: create the invoice itself on the connected account.
-  // `on_behalf_of` is intentionally omitted: the call is made WITH the
-  // Stripe-Account header set to the connected account, which already
-  // identifies that account as the issuer (re-confirmed by
-  // `issuer: { type: "self" }`). Setting `on_behalf_of` to the same
-  // account makes Stripe reject the request with
+  // `on_behalf_of` is intentionally omitted: the Stripe-Account header already
+  // identifies the connected account as issuer (re-confirmed by `issuer: { type: "self" }`).
+  // Setting `on_behalf_of` to the same account makes Stripe reject the request with
   // "The 'on_behalf_of' param cannot be set to your own account."
   const invoice = await stripe.invoices.create(
     {
@@ -268,7 +225,7 @@ export async function issueSelfBilledInvoice(
       days_until_due: 30,
       auto_advance: false,
       // In recent API versions the default is `exclude` for standalone
-      // (non-subscription) invoices — without this flag, our pre-created
+      // (non-subscription) invoices. Without this flag, our pre-created
       // invoice items are never pulled in and the invoice finalizes at
       // €0 (then auto-marks `paid` because of the zero amount).
       pending_invoice_items_behavior: "include",
@@ -291,7 +248,6 @@ export async function issueSelfBilledInvoice(
   }
   const invoiceId = invoice.id;
 
-  // Step 3: finalize.
   const finalized = await stripe.invoices.finalizeInvoice(
     invoiceId,
     {},
@@ -301,11 +257,9 @@ export async function issueSelfBilledInvoice(
     },
   );
 
-  // Step 4: mark paid out-of-band — funds moved via the Stripe Transfer.
   // Zero-amount invoices are auto-marked `paid` by Stripe on finalize;
   // calling `invoices.pay` on them throws "Invoice is already paid".
-  // Skip the pay step in that case and treat `finalized` as the final
-  // state.
+  // Skip the pay step in that case and treat `finalized` as the final state.
   const paid =
     finalized.status === "paid"
       ? finalized
@@ -318,7 +272,6 @@ export async function issueSelfBilledInvoice(
           },
         );
 
-  // Step 5: persist denormalized Stripe state.
   const created = await db.creatorInvoice.create({
     data: {
       stripeInvoiceId: invoiceId,

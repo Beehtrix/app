@@ -8,17 +8,14 @@ export type BuildCreatorAccountCreateParamsInput = {
 };
 
 /**
- * Builds the v2 `accounts.create` payload for an Eggflame creator.
- *
  * Both configurations are attached at create time:
- *   - `merchant` with `card_payments` — required by the Invoicing API
- *     gate so the connected account can later issue self-billed
- *     invoices, even when `paid_out_of_band: true`.
- *   - `recipient` with `stripe_balance.stripe_transfers` — required to
- *     receive `/v1/transfers` from the platform.
- *
- * `identity.country` is set at create because Stripe requires it before
- * `configuration.recipient` can be attached.
+ *   - `merchant` with `card_payments`: required by the Invoicing API gate so
+ *     the account can later issue self-billed invoices (even with
+ *     `paid_out_of_band: true`).
+ *   - `recipient` with `stripe_balance.stripe_transfers`: required to receive
+ *     `/v1/transfers` from the platform.
+ * `identity.country` must be set at create before `configuration.recipient`
+ * can be attached.
  */
 export function buildCreatorAccountCreateParams({
   country,

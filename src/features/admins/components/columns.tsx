@@ -32,7 +32,6 @@ import {
 import { adminDeleteOrganizationAction } from "@/features/admins/actions";
 import { formatDate } from "@/lib/format";
 
-// Define the schema based on the Prisma model
 export const schema = z.object({
   id: z.string(),
   name: z.string(),
@@ -111,10 +110,9 @@ export const columns: ColumnDef<Organization>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Stripe Account" />
     ),
-    // Reads the denormalized `Creator.stripeVerified` column (kept current
-    // by the `account.updated` Connect webhook) so the list renders without
-    // an N+1 live Stripe round-trip. The Stripe tab on the creator detail
-    // page still shows granular onboarding state (incomplete vs pending).
+    // Reads denormalized `Creator.stripeVerified` (kept current by the
+    // `account.updated` webhook) to avoid an N+1 live Stripe round-trip.
+    // Granular onboarding state still lives on the creator detail Stripe tab.
     cell: ({ row }) => {
       const verified = row.original.stripeVerified;
       if (verified === undefined) return null;
@@ -162,7 +160,7 @@ function CellAction({ row }: { row: { original: Organization } }) {
             <AlertDialogTitle>Delete this organization?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete <strong>{row.original.name}</strong>{" "}
-              and all associated data — campaigns, members, invitations, and
+              and all associated data. Campaigns, members, invitations, and
               channels. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

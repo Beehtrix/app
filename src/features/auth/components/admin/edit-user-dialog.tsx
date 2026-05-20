@@ -155,7 +155,7 @@ export function EditUserDialog({
                 className="font-mono text-sm"
               />
               <p className="text-xs text-muted-foreground">
-                Managed by the auth provider — cannot be changed here.
+                Managed by the auth provider. Cannot be changed here.
               </p>
             </Field>
 
@@ -203,7 +203,7 @@ export function EditUserDialog({
                   <AlertDialogDescription>
                     This will permanently delete{" "}
                     <strong>{user.name || user.email}</strong> and all
-                    associated data — sessions, memberships, and API keys. This
+                    associated data. Sessions, memberships, and API keys. This
                     action cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>

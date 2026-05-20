@@ -33,11 +33,8 @@ export function CampaignPayoutsCard({
   invoiceStatus,
   campaignStatus,
 }: CampaignPayoutsCardProps) {
-  // Honors deep-links from /admin/payouts: when the URL is
-  // `…#payout-<id>`, scroll that row into view and pulse it briefly.
-  // Full tab auto-select from `?tab=payouts` is handled separately by
-  // the URL-tab hook (#119) — until that lands the admin still has to
-  // click the Payouts tab once for the row to be visible.
+  // Honors deep-links from /admin/payouts: `…#payout-<id>` scrolls the row into view and pulses it.
+  // TODO (#119): tab auto-select from `?tab=payouts` still requires the admin to click the Payouts tab once.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const hash = window.location.hash.replace(/^#/, "");
@@ -88,8 +85,6 @@ export function CampaignPayoutsCard({
             campaign: { status: campaignStatus },
             lineItem: payout.lineItem ? { amount } : null,
           });
-          // Already-released payouts get a "released" status badge instead
-          // of a disabled button — no need to surface the gate at all.
           const showRelease = !payout.transfer;
 
           return (

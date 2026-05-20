@@ -1,17 +1,9 @@
 "use server";
 
 /**
- * Migrates the admin organization from a `Brand` subtype to a `Platform`
- * subtype. Existing admin users, members, and sessions stay attached to the
- * same `organizationId` — only the subtype row is swapped.
- *
- * The admin organization is identified as the organization whose members
- * include a user with `role = "admin"`. There is exactly one such organization
- * in production. We pick the first one to migrate.
- *
- * Idempotent: re-running skips orgs that already have a Platform row, and
- * exits early if there's no admin org with a Brand to migrate.
- *
+ * Migrates the admin organization from a `Brand` subtype to a `Platform` subtype.
+ * Only the subtype row is swapped; users, members, and sessions keep the same `organizationId`.
+ * Idempotent: skips orgs already on Platform.
  * Run with: `pnpm tsx src/scripts/migrate-admin-org-to-platform.ts`
  */
 

@@ -5,16 +5,8 @@ import { getInvoiceByStripeId, updateInvoiceStripeFields } from "./db";
 import { extractStripeInvoiceFields } from "./stripe";
 
 /**
- * Handle Stripe `invoice.paid` for the brand-side invoice.
- *
- * Auto-mode payouts go through the SAME shared release core as manual mode
- * (`releasePayoutCore` in `features/payouts/release-payout.ts`). When the
- * campaign is not yet `completed`, individual payouts return
- * `kind: "deferred"` from the core and are logged here as a deferral, not
- * an error — the campaign-completed sweep
- * (`releaseAutoPayoutsForCampaign`, fired from
- * `adminTransitionCampaignStatusAction`) will retry them once the admin
- * marks the campaign completed.
+ * Handle Stripe `invoice.paid`. Auto-mode payouts go through the shared release
+ * core; if the campaign isn't yet `completed`, they defer until the completion sweep.
  */
 export async function handleInvoicePaid(stripeInvoice: Stripe.Invoice) {
   const invoice = await getInvoiceByStripeId(stripeInvoice.id);
@@ -26,7 +18,6 @@ export async function handleInvoicePaid(stripeInvoice: Stripe.Invoice) {
     return;
   }
 
-  // Update denormalized Stripe fields
   await updateInvoiceStripeFields(
     invoice.id,
     extractStripeInvoiceFields(stripeInvoice),

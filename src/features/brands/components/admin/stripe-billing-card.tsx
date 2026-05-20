@@ -331,7 +331,7 @@ export function StripeBillingCard({
                       <FieldDescription>
                         {currencyLocked
                           ? "Locked by the first finalized invoice."
-                          : "Locks once the first invoice is finalized — enforced by Stripe."}
+                          : "Locks once the first invoice is finalized. Enforced by Stripe."}
                       </FieldDescription>
                       <FieldError errors={[fieldState.error]} />
                     </Field>

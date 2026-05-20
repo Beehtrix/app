@@ -22,7 +22,7 @@ describe("snapshotPayoutCurrency", () => {
     );
   });
 
-  it("is a pure function — calling it does not mutate the input", () => {
+  it("is a pure function. Calling it does not mutate the input", () => {
     const input = { currency: "usd" };
     snapshotPayoutCurrency(input);
     expect(input.currency).toBe("usd");

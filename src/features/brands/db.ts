@@ -1,10 +1,6 @@
 import { db } from "@/lib/prisma";
 
-/**
- * A brand's currency is locked once any of its invoices has been finalized
- * in Stripe. Stripe finalizes an invoice when its status moves out of
- * "draft" (so "open", "paid", "uncollectible", "void" all count as finalized).
- */
+/** Currency locks once any invoice leaves "draft" (Stripe finalization). */
 export const isBrandCurrencyLocked = async (brandId: string) => {
   const finalized = await db.invoice.findFirst({
     where: {
@@ -24,11 +20,6 @@ export const getAllBrands = async () => {
   return rows.map((r) => ({ id: r.id, name: r.organization.name }));
 };
 
-/**
- * Brands shaped for the campaign-create page's BRAND card. Returns the
- * billing address and Stripe context the admin needs to confirm the
- * right entity is being invoiced.
- */
 export const getBrandsForCampaignCreate = async () => {
   const rows = await db.brand.findMany({
     select: {

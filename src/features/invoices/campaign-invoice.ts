@@ -11,13 +11,7 @@ import { db } from "@/lib/prisma";
 
 type Invoice = Awaited<ReturnType<typeof createInvoiceRecord>>;
 
-/**
- * Creates an invoice for a campaign based on the sum of its line items.
- * Also creates payout records for each creator-linked line item.
- *
- * Validates that all creator-linked line items reference Stripe-verified
- * creators before proceeding.
- */
+/** Create campaign invoice + payouts; requires every line-item creator to be Stripe-verified. */
 export async function maybeCreateCampaignInvoice(
   campaignId: string,
   opts?: { autoFinalize?: boolean; dueDate?: Date },
@@ -60,7 +54,6 @@ export async function maybeCreateCampaignInvoice(
     return { invoice: null, reason: "Total amount must be greater than 0" };
   }
 
-  // All line items now require a creator (schema-enforced).
   const creatorLineItems = campaign.lineItems;
   for (const lineItem of creatorLineItems) {
     if (!lineItem.creator?.stripeAccountId) {
@@ -110,15 +103,12 @@ export async function maybeCreateCampaignInvoice(
   } catch (error) {
     logger.error(
       { error, stripeInvoiceId: stripeInvoice.id, campaignId: campaign.id },
-      "Stripe invoice created but DB record creation failed — manual reconciliation needed",
+      "Stripe invoice created but DB record creation failed. Manual reconciliation needed",
     );
     throw error;
   }
 
-  // Create payout records for each creator-linked line item.
-  // `currency` is snapshotted from the campaign so the payout record
-  // carries the brand-currency amount independently from any later
-  // Campaign edits (Campaign.currency itself is also immutable post-create).
+  // Payout currency is snapshotted from the campaign so it survives any later edits.
   for (const lineItem of creatorLineItems) {
     await db.payout.create({
       data: {

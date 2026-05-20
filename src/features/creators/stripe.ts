@@ -23,10 +23,9 @@ export const createStripeAccount = async ({
   );
 };
 
-// The v2 retrieve endpoint returns a minimal account by default.
-// We need the configurations (for capability statuses) and the
-// requirements (for outstanding user actions) to derive verification
-// and to denormalize identity into the local DB.
+// v2 retrieve returns a minimal account by default; we need configurations
+// (capability statuses) and requirements (outstanding user actions) to derive
+// verification and denormalize identity.
 const ACCOUNT_INCLUDE = [
   "identity",
   "requirements",
@@ -49,14 +48,9 @@ export type StripeAccountStatus = {
 };
 
 /**
- * Fetches the live Stripe account and projects the fields the app
- * needs. Pass the result to `deriveStripeVerified` to answer "is this
- * account verified" — that rule lives in one place.
- *
- * `isRecipientActive` / `isMerchantActive` check the actual capability
- * `status === "active"`, NOT whether the configuration is attached
- * (`applied_configurations` contains the name even when capabilities
- * are still pending verification — see #103).
+ * `isRecipientActive` / `isMerchantActive` check capability `status === "active"`,
+ * NOT whether the configuration is attached (`applied_configurations` contains
+ * the name even when capabilities are still pending verification. See #103).
  */
 export async function getStripeAccountStatus(
   stripeAccountId: string,
@@ -64,10 +58,8 @@ export async function getStripeAccountStatus(
   try {
     const account = await getStripeAccount(stripeAccountId);
 
-    // Canonical signal — see Stripe Connect marketplace quickstart.
-    // `null` = no pending deadline at all. `eventually_due` = nothing
-    // is actively blocking, only future-deadline items remain. Anything
-    // else (`currently_due`, `past_due`) means the user still has to act.
+    // `null` = no pending deadline. `eventually_due` = only future-deadline
+    // items remain. Anything else (`currently_due`, `past_due`) blocks the user.
     const deadlineStatus =
       account.requirements?.summary?.minimum_deadline?.status ?? null;
     const isDetailsSubmitted =

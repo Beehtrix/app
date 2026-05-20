@@ -36,10 +36,8 @@ export function AdminBreadcrumb() {
 
   const segments = pathname.split("/").filter(Boolean);
 
-  // Don't show breadcrumb on the admin home page
   if (segments.length <= 1) return null;
 
-  // Build crumbs: skip "admin" as root, start from the section
   const crumbs = segments.slice(1).map((segment, index) => {
     const path = `/${segments.slice(0, index + 2).join("/")}`;
     const label = overrides[segment] || SEGMENT_LABELS[segment];

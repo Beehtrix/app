@@ -22,14 +22,8 @@ import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 
 /**
- * Outcome of a payout release attempt. Both manual and auto callers consume
- * this — manual translates non-success outcomes into ActionErrors; auto logs
- * them and moves to the next payout in the loop.
- *
- * `kind === "released"` always means the Stripe Transfer succeeded. Self-billed
- * invoice issuance is best-effort: a Transfer-success / issuance-failure ends
- * up as `kind: "issuance_failed"` with `selfBillingStatus = "failed"` persisted
- * and an admin notification emitted via `emitAdminEvent`.
+ * `released` means the Stripe Transfer succeeded. Issuance is best-effort:
+ * a Transfer-success / issuance-failure surfaces as `issuance_failed` with `selfBillingStatus = "failed"`.
  */
 export type ReleasePayoutResult =
   | {
@@ -61,40 +55,10 @@ export type ReleasePayoutResult =
     };
 
 /**
- * Shared payout-release core used by both the manual server action
- * (`adminReleaseSinglePayoutAction`) and the auto-mode webhook loop
- * (`handleInvoicePaid`) plus the campaign-completed sweep
- * (`releaseAutoPayoutsForCampaign`).
- *
- * Eligibility gates (identical for both paths):
- *   - Payout exists and has not already been released.
- *   - Campaign is `completed`. Auto-mode treats this as a deferral (the
- *     campaign-completed sweep retries later); manual-mode surfaces it as
- *     an error.
- *   - Creator has a Stripe Connect account and that account is currently
- *     verified (`getStripeAccountStatus`).
- *   - Creator passes `isCreatorEligibleForSelfBilling` (self-billing agreed,
- *     tax country present).
- *   - Line item amount is positive.
- *
- * Money path (identical for both):
- *   1. Resolve the brand-side invoice's EUR settlement. EUR brands skip the
- *      BalanceTransaction lookup (`eurReceived === brandInvoiceTotal`); non-EUR
- *      brands read the EUR-cents credited and the rate Stripe applied from
- *      the brand-invoice charge's `balance_transaction`. If the brand
- *      BalanceTransaction is not yet available (ACH/SEPA still settling),
- *      release defers.
- *   2. Per-line EUR = `round(eurReceived × lineItemBrandAmount / brandInvoiceTotal)`.
- *   3. Stripe Transfer in EUR with `expand: ['destination_payment']` and
- *      `source_transaction` only for card-paid brand invoices.
- *   4. Read back what Stripe credited on the creator's connected account
- *      (currency, amount, applied rate) via `readCreatorSettlement`.
- *   5. `issueSelfBilledInvoice` — flips `selfBillingStatus` to `issued`, or
- *      `failed` (with admin notification) on issuance error after a
- *      successful Transfer.
- *
- * Idempotency: every Stripe call uses a `payoutId`-derived key. Re-running
- * after a partial failure never duplicates a Transfer or CreatorInvoice.
+ * Shared payout-release core used by both manual and auto-mode paths.
+ * Per-line EUR is computed as `round(eurReceived * lineItemBrandAmount / brandInvoiceTotal)`.
+ * `source_transaction` is only set for card-paid brand invoices; ACH/SEPA defer until settlement.
+ * Idempotency: every Stripe call uses a `payoutId`-derived key.
  */
 export async function releasePayoutCore({
   payoutId,
@@ -163,7 +127,6 @@ export async function releasePayoutCore({
     };
   }
 
-  // Verify creator's Stripe account is still verified.
   let stripeStatus: Awaited<ReturnType<typeof getStripeAccountStatus>>;
   try {
     stripeStatus = await getStripeAccountStatus(creator.stripeAccountId);
@@ -205,10 +168,8 @@ export async function releasePayoutCore({
     "EUR"
   ).toUpperCase();
 
-  // ── Step 1: brand-invoice EUR settlement + Transfer ──────────────
-  // If the Transfer already exists (mid-retry), skip straight to the
-  // self-billed invoice step. Stripe's idempotency keys mean re-issuing
-  // the same call would also be safe, but skipping here saves a round-trip.
+  // Mid-retry: if Transfer already exists, skip to the self-billed invoice step (Stripe idempotency
+  // would also make a re-issue safe; skipping just saves a round-trip).
   let transferId = payout.stripeTransferId;
   let eurAmountCents: number | null = null;
   let brandToEurFxRate: number | null = null;
@@ -216,9 +177,7 @@ export async function releasePayoutCore({
   let creatorCurrency: string | null = payout.creatorCurrency;
 
   if (!transferId) {
-    // Find the brand-side invoice and its charge. We need both the EUR
-    // settlement (for non-EUR brands) and the charge id (for the
-    // source_transaction rule on card-paid invoices).
+    // Need both the EUR settlement (non-EUR brands) and the charge id (source_transaction for card-paid invoices).
     const brandInvoice = await db.invoice.findFirst({
       where: { campaignId: payout.campaignId },
       orderBy: { createdAt: "desc" },
@@ -231,9 +190,7 @@ export async function releasePayoutCore({
       };
     }
 
-    // Compute EUR received from the brand. EUR brands skip the lookup
-    // entirely: nothing was converted, the EUR received equals the brand
-    // invoice total (which equals the sum of brand-currency line items).
+    // EUR brands skip the BalanceTransaction lookup: nothing was converted, so EUR received equals the brand invoice total.
     const brandInvoiceTotal = await db.campaignLineItem
       .aggregate({
         where: { campaignId: payout.campaignId },
@@ -275,7 +232,7 @@ export async function releasePayoutCore({
           kind: "deferred",
           payoutId,
           reason:
-            "Brand-invoice charge has not settled yet — retry once the BalanceTransaction is available",
+            "Brand-invoice charge has not settled yet. Retry once the BalanceTransaction is available",
         };
       }
       eurReceivedCents = settlement.eurReceivedCents;
@@ -288,8 +245,7 @@ export async function releasePayoutCore({
       lineItemBrandAmountCents: amountCents,
     });
 
-    // Source transaction: only when the brand-side invoice was charged
-    // to a card. ACH/SEPA settle later via webhook so we omit it.
+    // `source_transaction` only when the brand-side invoice was charged to a card; ACH/SEPA settle later via webhook.
     let sourceTransactionId: string | null = null;
     try {
       const charge = await getInvoiceCharge(brandInvoice.stripeInvoiceId);
@@ -313,7 +269,6 @@ export async function releasePayoutCore({
     });
     transferId = transfer.id;
 
-    // Read back what Stripe credited on the creator's side post-FX.
     try {
       const settlement = await readCreatorSettlement({
         transfer,
@@ -322,8 +277,7 @@ export async function releasePayoutCore({
       creatorAmountCents = settlement.creatorAmountCents;
       creatorCurrency = settlement.creatorCurrency;
     } catch (error) {
-      // Persist what we have; the Transfer succeeded. Settlement reader
-      // failure is non-fatal here — admins can backfill if needed.
+      // Non-fatal: Transfer already succeeded, admins can backfill creator-currency fields later.
       logger.warn(
         { error, payoutId, transferId },
         "Could not read creator settlement after successful Transfer",
@@ -342,12 +296,8 @@ export async function releasePayoutCore({
     );
   }
 
-  // ── Step 2: self-billed invoice (idempotent end-to-end) ───────
   if (!payout.creatorInvoice) {
-    // The self-billed invoice is denominated in the creator's settlement
-    // currency. Both fields are populated by the Transfer step above; for a
-    // mid-retry where the Transfer landed previously but issuance failed,
-    // they're loaded from the Payout row at the top of this function.
+    // Self-billed invoice is denominated in the creator's settlement currency.
     if (creatorAmountCents == null || !creatorCurrency) {
       await setPayoutSelfBillingStatus(payout.id, "failed");
       await emitSelfBillingFailed({
@@ -360,7 +310,7 @@ export async function releasePayoutCore({
         payoutId: payout.id,
         transferId,
         reason:
-          "Creator-side settlement amount/currency unknown — cannot denominate the self-billed invoice",
+          "Creator-side settlement amount/currency unknown. Cannot denominate the self-billed invoice",
       };
     }
 
@@ -376,7 +326,7 @@ export async function releasePayoutCore({
         kind: "issuance_failed",
         payoutId: payout.id,
         transferId,
-        reason: "Platform settings missing — cannot issue self-billed invoice",
+        reason: "Platform settings missing. Cannot issue self-billed invoice",
       };
     }
     try {
@@ -468,14 +418,8 @@ export async function releasePayoutCore({
 }
 
 /**
- * Auto-mode bulk trigger: release every pending payout for a campaign
- * whose creator is on `payoutMode: "auto"`. Used by both the
- * `invoice.paid` webhook and the campaign-status `completed` sweep.
- *
- * Each payout goes through the SAME `releasePayoutCore` as manual mode:
- * same eligibility gates, same FX/Transfer/self-billed-invoice flow, same
- * failure-notification surface. Outcomes are logged but never thrown — a
- * single failing payout must not block the rest of the loop.
+ * Auto-mode bulk trigger: releases every pending payout for the campaign whose creator is on `payoutMode: "auto"`.
+ * Failures are logged but never thrown so one bad payout doesn't block the rest.
  */
 export async function releaseAutoPayoutsForCampaign(
   campaignId: string,

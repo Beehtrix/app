@@ -15,7 +15,6 @@ interface EmailProvider {
   send(options: SendEmailOptions): Promise<void>;
 }
 
-// Logger provider for development
 const LoggerProvider: EmailProvider = {
   async send({ to, subject, html, replyTo }) {
     logger.info("----------------------------------------");
@@ -28,7 +27,6 @@ const LoggerProvider: EmailProvider = {
   },
 };
 
-// Scaleway provider for production
 let transactionalEmailClient: InstanceType<typeof Tem.v1alpha1.API> | null =
   null;
 
@@ -89,7 +87,6 @@ export const email = {
     await provider.send(options);
   },
 
-  // Helper to render React templates
   render: async (component: ReactElement) => {
     return await render(component);
   },

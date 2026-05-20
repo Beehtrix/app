@@ -4,7 +4,7 @@ const DEFAULT_LIST_LIMIT = 30;
 
 /**
  * Prisma's MongoDB connector does not match `readAt: null` against documents
- * that have the field unset (which is how we persist "unread" — we just
+ * that have the field unset (which is how we persist "unread". We just
  * never write the column). Use the field-state filter to match unread rows
  * consistently across find/count/update.
  */
@@ -19,7 +19,7 @@ export type AdminNotificationItem = {
   entityId: string | null;
   readAt: Date | null;
   createdAt: Date;
-  /** For entity="payout", the parent campaignId — used to build the deep link. */
+  /** For entity="payout", the parent campaignId. Used to build the deep link. */
   campaignId: string | null;
 };
 

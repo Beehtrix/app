@@ -5,20 +5,11 @@ export type DeriveStripeVerifiedInput = {
 };
 
 /**
- * Returns true only when BOTH connected-account capabilities are
- * actually `active` (merchant.card_payments and
- * recipient.stripe_balance.stripe_transfers) AND Stripe has no
- * outstanding user-action requirements.
- *
- * This is the single source of truth for "verified" — used by the
- * account.updated webhook to flip `Creator.stripeVerified`, by the
- * admin UI to hide the onboarding-link button, and by downstream
- * payout / invoicing gates.
- *
- * NOTE: a configuration being attached (`applied_configurations`
- * containing "merchant" / "recipient") is NOT enough — the underlying
- * capability stays `pending` until verification clears. Caller must
- * pass the `*Active` flags derived from capability `status === "active"`.
+ * Single source of truth for "verified": both merchant.card_payments and
+ * recipient.stripe_balance.stripe_transfers must have capability
+ * `status === "active"` AND Stripe must have no outstanding user-action
+ * requirements. A configuration being attached (`applied_configurations`) is
+ * NOT enough; capability stays `pending` until verification clears.
  */
 export function deriveStripeVerified(
   input: DeriveStripeVerifiedInput,

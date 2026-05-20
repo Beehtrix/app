@@ -2,14 +2,9 @@ import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 
 /**
- * Reads what Stripe actually credited to the creator's connected account
- * after the EUR Transfer landed. This is the one place that knows the
- * post-conversion Stripe shape — keeping it isolated means the release
- * flow has a single, well-tested seam for "what did the creator receive?"
- *
- * The Transfer must have been created with `expand: ['destination_payment']`.
- * The connected-account BalanceTransaction is retrieved with `stripeAccount`
- * because it lives on the destination account, not the platform.
+ * Reads what Stripe credited on the creator's connected account post-FX.
+ * Requires the Transfer to have been created with `expand: ['destination_payment']`.
+ * BalanceTransaction is fetched with `stripeAccount` because it lives on the destination account.
  */
 export async function readCreatorSettlement({
   transfer,
@@ -28,14 +23,10 @@ export async function readCreatorSettlement({
       `Transfer ${transfer.id} is missing an expanded destination_payment`,
     );
   }
-  // The destination payment lives on the connected account. Its amount
-  // and currency reflect what landed on the creator side post-FX.
   const creatorCurrency = dest.currency;
   const creatorAmountCents = dest.amount;
 
-  // The exchange rate is on the connected-account BalanceTransaction
-  // associated with the destination payment. It is `null` when no
-  // conversion happened (EUR-account creators).
+  // `exchange_rate` is null when no conversion happened (EUR-account creators).
   const btRef = (
     dest as unknown as {
       balance_transaction?: Stripe.BalanceTransaction | string | null;

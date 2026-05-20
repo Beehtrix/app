@@ -5,24 +5,8 @@ import { releaseSinglePayoutSchema } from "@/features/payouts/schema";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 /**
- * Release a single payout to the creator (manual mode).
- *
- * Thin wrapper around `releasePayoutCore` — the same shared release flow
- * runs in auto-mode via the `invoice.paid` webhook and the
- * campaign-completed sweep (#100). Eligibility gates, FX quotes, Stripe
- * Transfer, self-billed invoice issuance, idempotency keys, and the
- * Transfer-succeeded-but-issuance-failed notification surface all live
- * in `releasePayoutCore`.
- *
- * Outcome translation:
- *   - `released`         → success, action returns transfer details.
- *   - `already_released` → success (returns existing transfer). Manual
- *     callers may re-click; idempotency keeps it safe.
- *   - `deferred`         → manual surfaces this as an ActionError because
- *     the admin should mark the campaign completed before releasing.
- *   - `ineligible`       → ActionError with the structured reason.
- *   - `issuance_failed`  → ActionError; `selfBillingStatus` is `failed`
- *     and the admin notification has already been emitted.
+ * Manual single-payout release. Thin wrapper around `releasePayoutCore`;
+ * translates `deferred`/`ineligible`/`issuance_failed` outcomes into ActionErrors.
  */
 export const adminReleaseSinglePayoutAction = adminActionClient
   .inputSchema(releaseSinglePayoutSchema)

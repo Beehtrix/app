@@ -1,16 +1,9 @@
 /**
- * Shared eligibility rules — one source of truth for "which entity is
- * eligible for which operation". Every UI surface that gates a picker
- * or a button reaches through these pure functions instead of inlining
- * the rule. Webhooks/server actions enforce the same invariants
- * server-side; these modules exist so the UI never *offers* something
- * the server would then reject.
- *
- * All functions here are pure and synchronous. The denormalized
- * `Creator.stripeVerified` column is the cached projection of
- * `deriveStripeVerified(getStripeAccountStatus(...))`, kept current by
- * the Connect account webhook — so verification can be answered
- * without a live Stripe round-trip in any list-rendering path.
+ * Shared eligibility rules. UI gates call these pure functions; server
+ * actions enforce the same invariants so the UI never offers something
+ * the server would reject. `Creator.stripeVerified` is a cached
+ * projection kept current by the Connect account webhook, so checks
+ * avoid a live Stripe round-trip.
  */
 
 export function verifiedCreatorsOnly<T extends { stripeVerified: boolean }>(
@@ -39,16 +32,10 @@ export type EligibilityVerdict =
   | { allowed: false; reason: string };
 
 /**
- * Mirrors the server-side gates in `releasePayoutCore` so the Release
- * button reflects exactly what would happen if pressed. Order matches
- * the server: already-released → campaign status → invoice paid →
- * positive amount. The first failing gate wins so the tooltip surfaces
- * the most actionable next step.
- *
- * Verified-creator and self-billing-eligibility gates also exist
- * server-side but require live Stripe state — the UI doesn't pre-check
- * them; instead the server-side error becomes the toast message via
- * the action error boundary.
+ * Mirrors server-side gates in `releasePayoutCore`. Order matches the
+ * server so the first failing gate surfaces the most actionable tooltip.
+ * Verified-creator and self-billing gates require live Stripe state and
+ * are only enforced server-side.
  */
 export function releasablePayoutGate(
   input: ReleasablePayoutGateInput,
@@ -73,13 +60,7 @@ export function releasablePayoutGate(
   return { allowed: true };
 }
 
-/**
- * A creator must have at least one channel — enforced by spec and by
- * the create-creator action. The settings editor uses this to disable
- * the trash button on the final row instead of silently letting the
- * admin remove it client-side and then surprise them with a save-time
- * error.
- */
+/** A creator must have at least one channel (enforced by create-creator). */
 export function canDeleteChannel(channelCount: number): EligibilityVerdict {
   if (channelCount <= 1) {
     return {

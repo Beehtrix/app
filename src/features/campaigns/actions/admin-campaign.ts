@@ -25,8 +25,6 @@ import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
-// --- admin campaign actions ---
-
 export const adminGetCampaignsAction = adminActionClient
   .inputSchema(
     getCampaignsSchema.extend({
@@ -93,7 +91,6 @@ export const adminCreateCampaignAction = adminActionClient
       );
 
       if (!invoice) {
-        // Clean up the draft campaign since activation failed
         await db.campaign.delete({ where: { id: campaign.id } });
         throw new ActionError(reason ?? "Failed to activate campaign");
       }

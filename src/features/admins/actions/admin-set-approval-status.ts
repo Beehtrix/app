@@ -20,10 +20,9 @@ export const adminSetApprovalStatusAction = adminActionClient
       throw new ActionError("Organization not found");
     }
 
-    // Onboarding gate: a creator org cannot be approved until its Stripe
-    // Connect account is verified. Tax fields are not part of the gate —
-    // individuals without a tax ID are accepted. Brand and Platform org
-    // approvals are unaffected.
+    // Onboarding gate: creator orgs need a verified Stripe Connect account
+    // before approval. Tax fields are not gated (individuals may have none).
+    // Brand and Platform org approvals are unaffected.
     if (parsedInput.status === "approved") {
       const creator = await db.creator.findUnique({
         where: { organizationId: parsedInput.organizationId },

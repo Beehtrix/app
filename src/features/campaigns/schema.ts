@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-// --- campaign status ---
-
 export const CAMPAIGN_STATUSES = [
   "draft",
   "active",
@@ -10,8 +8,6 @@ export const CAMPAIGN_STATUSES = [
 ] as const;
 
 export const campaignStatusSchema = z.enum(CAMPAIGN_STATUSES);
-
-// --- line item schemas ---
 
 export const createLineItemSchema = z.object({
   // The new campaign UI treats a line item as a creator engagement, so the
@@ -37,8 +33,6 @@ export const updateCampaignFeeSchema = z.object({
 });
 
 export type UpdateCampaignFeeInput = z.infer<typeof updateCampaignFeeSchema>;
-
-// --- campaign schemas ---
 
 export const getCampaignsSchema = z.object({
   cursor: z.string().nullable().optional(),

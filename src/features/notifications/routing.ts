@@ -1,9 +1,8 @@
 import type { AdminNotificationItem } from "@/features/notifications/db";
 
 /**
- * Resolve an admin notification to a destination URL. Returns null when
- * we don't have enough context to deep-link (the dropdown should then
- * render the row as non-clickable for navigation but still markable as read).
+ * Resolve an admin notification to a deep link. Returns null when we
+ * lack context to navigate; the row is then markable-as-read only.
  */
 export function notificationHref(n: AdminNotificationItem): string | null {
   if (n.type === "self_billing_failed" && n.campaignId && n.entityId) {

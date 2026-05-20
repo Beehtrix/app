@@ -1,9 +1,6 @@
 import { db } from "@/lib/prisma";
 
-/**
- * Returns the single Platform row, if any. Production has exactly one
- * Platform — the admin organisation's subtype row.
- */
+/** Returns the single Platform row (the admin organisation subtype). */
 export const getPlatform = async () => {
   return db.platform.findFirst();
 };
@@ -23,9 +20,8 @@ export type PlatformMember = {
 };
 
 /**
- * Returns Members of the Platform organisation. Resolves the Platform's
- * `organizationId` inline so the caller can run this in parallel with
- * `getPlatform()` instead of awaiting it first.
+ * Returns Members of the Platform organisation. Resolves organizationId
+ * inline so callers can run this in parallel with `getPlatform()`.
  */
 export const getPlatformMembers = async (): Promise<PlatformMember[]> => {
   const platform = await db.platform.findFirst({

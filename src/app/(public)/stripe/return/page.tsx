@@ -14,7 +14,7 @@ export default function StripeReturnPage() {
         <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-success/10 text-success">
           <CheckCircle2 className="size-6" />
         </div>
-        <CardTitle>Thanks — your information was submitted</CardTitle>
+        <CardTitle>Thanks. Your information was submitted</CardTitle>
         <CardDescription>
           Stripe is reviewing the details you provided. There&apos;s nothing
           more for you to do here.

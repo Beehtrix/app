@@ -22,7 +22,6 @@ export const adminCreateCreatorAction = adminActionClient
         async (candidate) => (await getOrganizationBySlug(candidate)) !== null,
       );
 
-      // Step 1: create the Better Auth user.
       let result: Awaited<ReturnType<typeof auth.api.createUser>>;
       try {
         result = await auth.api.createUser({
@@ -48,7 +47,6 @@ export const adminCreateCreatorAction = adminActionClient
         failStep("User creation", new Error("empty response"), { ownerEmail });
       }
 
-      // Step 2: create the Organization.
       let organization: Awaited<ReturnType<typeof auth.api.createOrganization>>;
       try {
         organization = await auth.api.createOrganization({
@@ -68,7 +66,6 @@ export const adminCreateCreatorAction = adminActionClient
         });
       }
 
-      // Step 3: create the Stripe connected account.
       let stripeAccountId: string;
       try {
         const account = await createStripeAccount({
@@ -88,8 +85,8 @@ export const adminCreateCreatorAction = adminActionClient
         });
       }
 
-      // Step 4: create the Creator row. Channels are nested-created
-      // atomically — a Creator without channels is invalid by spec.
+      // Channels are nested-created atomically: a Creator without channels is
+      // invalid by spec.
       try {
         await db.creator.create({
           data: {

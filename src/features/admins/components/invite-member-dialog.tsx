@@ -47,10 +47,7 @@ type FormValues = z.infer<typeof inviteMemberSchema>;
 
 interface InviteMemberDialogProps {
   organizationId: string;
-  /**
-   * Better Auth admin-plugin user role to create. Use "admin" for Platform
-   * (Eggflame internal) invites; "user" for brand/creator org invites.
-   */
+  /** Use "admin" for Platform (Eggflame internal) invites; "user" otherwise. */
   userRole?: "user" | "admin";
   children: React.ReactNode;
 }
@@ -77,7 +74,7 @@ export function InviteMemberDialog({
     onSuccess: () => {
       const sendInvite = form.getValues("sendInvite");
       toast.success(
-        sendInvite ? "Member invited — sign-in email sent" : "Member invited",
+        sendInvite ? "Member invited. Sign-in email sent" : "Member invited",
       );
       form.reset();
       setOpen(false);

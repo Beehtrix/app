@@ -2,16 +2,10 @@ import { logger } from "@/lib/logger";
 import { ActionError } from "@/lib/safe-action";
 
 /**
- * Duck-types a Stripe SDK error. We deliberately avoid
- * `instanceof Stripe.errors.StripeError` because Next.js can load the
- * `stripe` module twice across server boundaries — the constructor
- * reference in this file ends up different from the one the throwing
- * code was bundled against, and `instanceof` returns false even for a
- * genuine Stripe error.
- *
- * The SDK sets `type` to the constructor name (e.g.
- * "StripeInvalidRequestError") and exposes `code` and `requestId` as
- * own properties, so structural checks are stable across bundles.
+ * Duck-types a Stripe SDK error. Avoids `instanceof Stripe.errors.StripeError`
+ * because Next.js can load the `stripe` module twice across server boundaries,
+ * making instanceof return false even for a genuine Stripe error. Structural
+ * checks on `type`/`code`/`requestId` are stable across bundles.
  */
 function isStripeError(e: unknown): e is {
   type: string;
@@ -28,11 +22,7 @@ function isStripeError(e: unknown): e is {
   );
 }
 
-/**
- * Returns the Stripe `requestId` when the error is a Stripe SDK error,
- * otherwise a fresh UUID. The returned id is safe to surface to admins
- * so they can quote it to support.
- */
+/** Returns the Stripe `requestId` for a Stripe SDK error, otherwise a fresh UUID. Safe to surface to admins for support. */
 export function stripeRequestRef(e: unknown): string {
   if (isStripeError(e) && e.requestId) {
     return e.requestId;
@@ -41,11 +31,7 @@ export function stripeRequestRef(e: unknown): string {
 }
 
 /**
- * Maps known Stripe error codes to admin-actionable copy. Returns
- * `null` for anything we have not explicitly modelled — caller falls
- * back to a generic "contact support with reference <requestId>"
- * message so the admin never sees raw SDK prose.
- *
+ * Maps known Stripe error codes to admin-actionable copy, or null if unmapped.
  * Add new mappings as we hit them in production, not speculatively.
  */
 export function describeStripeFailure(e: unknown): string | null {
@@ -69,14 +55,8 @@ export function describeStripeFailure(e: unknown): string | null {
 }
 
 /**
- * Wraps a step in an admin-actionable error. Logs the full detail
- * under `ref` so support can correlate. The admin sees either a
- * mapped, fixable message or "<step> failed. Contact support with
- * reference <ref>." — never raw SDK prose.
- *
- * Pass an explicit `mapped` override when the call site has more
- * specific copy (e.g. partial-success states). Omit it to fall back
- * to `describeStripeFailure(error)`.
+ * Throws an admin-actionable ActionError for a failed step. Logs full detail under `ref` for support correlation; admin sees mapped copy or a generic reference message, never raw SDK prose.
+ * Pass `mapped` explicitly when the call site has more specific copy; omit to fall back to `describeStripeFailure(error)`.
  */
 export function failStep(
   step: string,

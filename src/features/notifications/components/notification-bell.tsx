@@ -73,7 +73,7 @@ export function NotificationBell({ initialItems, initialUnreadCount }: Props) {
       );
       setUnreadCount((c) => Math.max(0, c - 1));
       // Await so the mark-read request isn't aborted by the navigation
-      // that follows — otherwise a reload shows the row unread again.
+      // that follows. Otherwise a reload shows the row unread again.
       await markOne.executeAsync({ id: n.id });
     }
     if (href) {

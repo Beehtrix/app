@@ -2,8 +2,6 @@ import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { stripe } from "@/lib/stripe";
 
-// ── Stripe Invoice helpers ──────────────────────────────────
-
 export async function createStripeInvoice({
   stripeCustomerId,
   amountCents,
@@ -41,7 +39,7 @@ export async function createStripeInvoice({
       collection_method: "send_invoice",
       due_date: dueDate
         ? Math.floor(dueDate.getTime() / 1000)
-        : Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60, // 30 days default
+        : Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
       auto_advance: true,
       ...(metadata && { metadata }),
     },
@@ -85,7 +83,6 @@ export async function getStripeInvoice(stripeInvoiceId: string) {
   }
 }
 
-/** Extract denormalized fields from a Stripe invoice object */
 export function extractStripeInvoiceFields(inv: Stripe.Invoice) {
   const lines = inv.lines?.data;
   const description =

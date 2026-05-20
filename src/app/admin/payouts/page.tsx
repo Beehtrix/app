@@ -12,8 +12,8 @@ export default async function AdminPayoutsPage() {
 
   // Group payouts by campaign so we can compute each payout's
   // proportional share of the campaign's single platformFeeAmount.
-  // Distribution lives in `distributePlatformFeeAcrossPayouts` (pure) —
-  // the page only orchestrates the inputs.
+  // Distribution lives in `distributePlatformFeeAcrossPayouts` (pure).
+  // The page only orchestrates the inputs.
   const feeSharesByPayoutId = new Map<string, number>();
   const byCampaign = new Map<string, typeof payouts>();
   for (const p of payouts) {

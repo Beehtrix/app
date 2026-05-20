@@ -3,16 +3,10 @@
 import * as React from "react";
 
 /**
- * Warns the user before they leave the page when `isDirty` is true.
- *
- * Covers two paths:
- *   - browser-level navigation away (tab close, hard refresh, address bar) via `beforeunload`
- *   - in-app router navigation (back button, link clicks, sidebar nav) via a popstate
- *     intercept and an opt-in `confirmNavigation` returned from the hook
- *
- * Next.js app-router does not currently expose a clean `useNavigationGuard` primitive,
- * so callers that own a programmatic navigation (e.g. a Discard button) should call
- * `confirmNavigation()` themselves before issuing `router.push`.
+ * Warns before leaving the page when `isDirty` is true. Covers browser-level
+ * navigation via `beforeunload`; callers owning programmatic navigation must
+ * call the returned `confirmNavigation()` before `router.push` (Next app-router
+ * has no built-in navigation guard primitive yet).
  */
 export function useDirtyGuard(isDirty: boolean) {
   const isDirtyRef = React.useRef(isDirty);
@@ -31,10 +25,7 @@ export function useDirtyGuard(isDirty: boolean) {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
-  /**
-   * Returns true when it is safe to navigate; false when the user cancelled.
-   * Caller is expected to await this before issuing a `router.push` / `router.back`.
-   */
+  /** Returns true when it is safe to navigate; false when the user cancelled. */
   const confirmNavigation = React.useCallback((): boolean => {
     if (!isDirtyRef.current) return true;
     // We deliberately use a synchronous browser confirm here so the hook stays

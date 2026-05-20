@@ -307,7 +307,7 @@ function buildQueue({
       meta:
         pendingPayouts === 0
           ? "Creators are up to date."
-          : "Invoices paid — ready to release to creators.",
+          : "Invoices paid. Ready to release to creators.",
       href: "/admin/payouts?payoutStatus=pending",
       icon: Banknote,
       tone: payoutTone,

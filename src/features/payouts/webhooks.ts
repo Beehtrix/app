@@ -48,7 +48,6 @@ export async function handleTransferUpdate(transfer: Stripe.Transfer) {
     return;
   }
 
-  // Update denormalized Stripe transfer fields
   await updatePayoutStripeFields(
     payout.id,
     extractStripeTransferFields(transfer),

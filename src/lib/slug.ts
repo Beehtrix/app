@@ -1,8 +1,4 @@
-/**
- * Convert a free-form name into a URL-safe lowercase-kebab slug. Strips
- * diacritics, replaces non-alphanumerics with hyphens, collapses runs of
- * hyphens, and trims leading/trailing hyphens.
- */
+/** Convert a free-form name into a URL-safe lowercase-kebab slug. */
 export function slugify(input: string): string {
   return input
     .normalize("NFKD")
@@ -13,10 +9,7 @@ export function slugify(input: string): string {
     .replace(/-{2,}/g, "-");
 }
 
-/**
- * Resolve a unique slug given a base name and an `isTaken` predicate. Returns
- * `base`, `base-2`, `base-3`, ... — caller decides what "taken" means.
- */
+/** Resolve a unique slug from a base name via an `isTaken` predicate. Returns `base`, `base-2`, `base-3`, ... */
 export async function resolveUniqueSlug(
   base: string,
   isTaken: (slug: string) => Promise<boolean>,
@@ -24,8 +17,6 @@ export async function resolveUniqueSlug(
   const root = slugify(base) || "untitled";
   let candidate = root;
   let n = 1;
-  // Bound the loop defensively; in practice we'd never expect more than a
-  // handful of collisions for an admin-created entity.
   while (await isTaken(candidate)) {
     n += 1;
     candidate = `${root}-${n}`;

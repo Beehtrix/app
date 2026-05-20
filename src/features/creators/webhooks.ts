@@ -22,10 +22,9 @@ export async function handleAccountUpdated(account: Stripe.Account) {
   const fullAccount = await getStripeAccount(account.id);
   const stripeCurrency = fullAccount.defaults?.currency?.toUpperCase();
 
-  // Denormalize tax info from the Stripe Account when present.
-  // Stripe never returns the raw tax_id value through the API (only
-  // existence/type), so we read taxIdType and taxCountry only. Individuals
-  // without a tax ID leave these fields null.
+  // Stripe never returns the raw tax_id through the API (only existence/type),
+  // so we denormalize taxIdType and taxCountry only. Individuals without a tax
+  // ID leave these fields null.
   const identity = fullAccount.identity;
   const taxCountry = identity?.country?.toUpperCase() ?? null;
   const businessIdNumberType =

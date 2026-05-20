@@ -26,10 +26,8 @@ const INTERACTIVE_SELECTORS =
 const RowHrefContext = createContext<string | null>(null);
 
 /**
- * Renders its children as a real Next `<Link>` when the surrounding row was
- * given an href via `DataTable`'s `getRowHref` prop. Otherwise just renders
- * children. Use inside the primary identifying cell of a row (typically the
- * name) so middle-click / ⌘-click / right-click work as real link gestures.
+ * Renders children as a Next `<Link>` when the row has an href via `getRowHref`,
+ * so middle-click / cmd-click / right-click work as real link gestures.
  */
 export function RowLink({
   children,
@@ -56,16 +54,11 @@ export function RowLink({
 interface DataTableProps<TData> extends React.ComponentProps<"div"> {
   table: TanstackTable<TData>;
   /**
-   * @deprecated Prefer `getRowHref` + `<RowLink>` in the primary cell so row
-   * navigation behaves like a real link (middle-click, ⌘-click, right-click).
-   * Still supported for tables whose row click opens a dialog rather than a
-   * navigation.
+   * @deprecated Prefer `getRowHref` + `<RowLink>`. Still supported for rows whose
+   * click opens a dialog rather than navigates.
    */
   onRowClick?: (row: Row<TData>) => void;
-  /**
-   * When provided, the row exposes a real link target via `<RowLink>` and the
-   * `<tr>` carries no `onClick`. Mutually exclusive with `onRowClick`.
-   */
+  /** Mutually exclusive with `onRowClick`. */
   getRowHref?: (row: Row<TData>) => string;
 }
 

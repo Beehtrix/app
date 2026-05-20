@@ -78,7 +78,6 @@ function EntityModalRenderer() {
     null,
   );
 
-  // Sync pending state from content component
   React.useEffect(() => {
     if (contentRef.current) {
       setIsPending(contentRef.current.isPending);

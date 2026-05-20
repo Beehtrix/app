@@ -71,7 +71,7 @@ export function BrandCreatePage() {
   const hasSubmittedRef = React.useRef(false);
 
   // Default billing email to owner email when admin tabs out of owner email
-  // and billing email is still empty. Keeps the "Defaults to owner — edit to
+  // and billing email is still empty. Keeps the "Defaults to owner. Edit to
   // override" promise without surprising the admin if they typed one already.
   const ownerEmail = form.watch("ownerEmail");
   React.useEffect(() => {
@@ -129,7 +129,6 @@ export function BrandCreatePage() {
       </Link>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-8">
-        {/* Header */}
         <div className="space-y-1">
           <Controller
             control={form.control}
@@ -153,7 +152,6 @@ export function BrandCreatePage() {
           </p>
         </div>
 
-        {/* OWNER section */}
         <section className="space-y-4 border-t pt-6">
           <div className="flex items-baseline gap-2">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
@@ -190,14 +188,13 @@ export function BrandCreatePage() {
           </div>
         </section>
 
-        {/* BILLING section */}
         <section className="space-y-4 border-t pt-6">
           <div className="flex items-baseline gap-2">
             <p className="text-[11px] font-semibold tracking-[0.18em] text-foreground font-[family-name:var(--font-sans)]">
               BILLING
             </p>
             <p className="text-xs text-muted-foreground">
-              Required — invoiced from day one
+              Required. Invoiced from day one
             </p>
           </div>
 
@@ -210,7 +207,7 @@ export function BrandCreatePage() {
                   {...field}
                   type="email"
                   label="Billing email"
-                  hint="Defaults to owner — edit to override"
+                  hint="Defaults to owner. Edit to override"
                   errorText={fieldState.error?.message}
                 />
               )}
@@ -223,7 +220,7 @@ export function BrandCreatePage() {
                   label="Currency"
                   invalid={fieldState.invalid}
                   errorText={fieldState.error?.message}
-                  hint="Snapshotted on every campaign — cannot change later"
+                  hint="Snapshotted on every campaign. Cannot change later"
                 >
                   <CurrencyCombobox
                     value={field.value}

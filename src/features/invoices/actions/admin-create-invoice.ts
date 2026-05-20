@@ -52,7 +52,7 @@ export const adminCreateInvoiceAction = adminActionClient
     } catch (error) {
       logger.error(
         { error, stripeInvoiceId: stripeInvoice.id, campaignId },
-        "Stripe invoice created but DB record creation failed — manual reconciliation needed",
+        "Stripe invoice created but DB record creation failed. Manual reconciliation needed",
       );
       throw error;
     }

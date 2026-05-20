@@ -53,10 +53,7 @@ export function useBreadcrumbOverrides() {
   return useContext(BreadcrumbContext);
 }
 
-/**
- * Drop this into any page to override a breadcrumb segment label.
- * Automatically cleans up on unmount.
- */
+/** Overrides a breadcrumb segment label; cleans up on unmount. */
 export function BreadcrumbOverride({
   segment,
   label,

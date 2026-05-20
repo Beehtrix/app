@@ -53,7 +53,6 @@ export default async function CampaignDetailPage({
 
   const isDraft = campaign.status === "draft";
 
-  // Fetch payouts and invoice status for the Payouts tab
   const rawPayouts = await getPayoutsByCampaignId(id);
   const payouts = rawPayouts.length > 0 ? toEnrichedPayouts(rawPayouts) : [];
 

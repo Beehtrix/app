@@ -36,14 +36,10 @@ export const getCreatorsWithStripeAccounts = async () => {
 };
 
 /**
- * Creators shaped for the campaign-create page's line items picker.
- * Includes the first channel so we can show platform + handle +
- * follower count alongside the creator name without an extra round trip
- * once the admin picks them.
- *
- * The caller is expected to apply `verifiedCreatorsOnly` from
- * `@/features/eligibility/eligibility` — filtering lives in that pure
- * module so every picker shares one rule.
+ * Creators shaped for the campaign-create line items picker. Includes the
+ * first channel so the picker can show platform + handle + follower count
+ * without an extra round trip. Caller must apply `verifiedCreatorsOnly` from
+ * `@/features/eligibility/eligibility` so every picker shares one rule.
  */
 export const getCreatorsForCampaignCreate = async () => {
   const rows = await db.creator.findMany({

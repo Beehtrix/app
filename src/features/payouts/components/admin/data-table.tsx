@@ -57,9 +57,6 @@ export function PayoutsDataTable({ data }: PayoutsDataTableProps) {
       if (result.failed.length === 0) {
         toast.success(`Released ${result.succeeded} of ${result.attempted}.`);
       } else {
-        // Per-row failure list goes into a second toast so the admin can
-        // act on each one — same UX pattern the campaign Payouts tab
-        // uses for retry-self-billed-invoice errors.
         toast.warning(
           `Released ${result.succeeded} of ${result.attempted}. ${result.failed.length} failed.`,
           {
@@ -119,7 +116,7 @@ export function PayoutsDataTable({ data }: PayoutsDataTableProps) {
             </AlertDialogTitle>
             <AlertDialogDescription>
               Each selected payout will transfer its creator amount via Stripe.
-              Per-payout outcomes are aggregated — a single failure won't abort
+              Per-payout outcomes are aggregated. A single failure won't abort
               the rest.
             </AlertDialogDescription>
           </AlertDialogHeader>

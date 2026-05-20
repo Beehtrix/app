@@ -44,7 +44,7 @@ export const PLATFORM_OPTIONS: ChannelPlatform[] = [
   "other",
 ];
 
-// Re-export Facebook even though it's not in the schema enum — keeps callers
+// Re-export Facebook even though it's not in the schema enum. Keeps callers
 // from re-importing the raw SVG.
 export const FacebookPlatformIcon = FacebookIcon;
 

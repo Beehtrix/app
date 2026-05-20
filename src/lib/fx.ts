@@ -15,11 +15,7 @@ async function fetchFromFrankfurter(base: string): Promise<Rates> {
   return json.rates;
 }
 
-/**
- * Returns the latest rate map for `base`, refreshing from frankfurter
- * lazily when the stored row is missing or older than 24h. Falls back to
- * a stale row if a refresh fails. Returns null if no rates can be obtained.
- */
+/** Returns latest rates for `base`, lazily refreshing from frankfurter when stale (>24h). Falls back to stale row on refresh failure, or null if no rates exist. */
 async function getRatesForBase(base: string): Promise<Rates | null> {
   const existing = await db.fxRate.findUnique({ where: { base } });
   const isFresh =
@@ -53,11 +49,7 @@ async function getRatesForBase(base: string): Promise<Rates | null> {
   }
 }
 
-/**
- * Convert an amount in minor units (cents) from one currency to another.
- * Returns null if rates are unavailable, so callers can choose to hide the
- * converted display rather than show a misleading equal value.
- */
+/** Convert minor-unit amount between currencies. Returns null on unavailable rates so callers can hide the display rather than show a misleading value. */
 export async function convertCents(
   amountMinor: number,
   from: string,

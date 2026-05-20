@@ -65,7 +65,7 @@ export function DeleteOrganizationSection({
               <AlertDialogTitle>Delete this organization?</AlertDialogTitle>
               <AlertDialogDescription>
                 This will permanently delete <strong>{organizationName}</strong>{" "}
-                and all associated data — campaigns, members, invitations,
+                and all associated data. Campaigns, members, invitations,
                 channels, and deliverables. This action cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>

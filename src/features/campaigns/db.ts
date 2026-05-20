@@ -7,8 +7,6 @@ import type {
 } from "@/features/campaigns/schema";
 import { db } from "@/lib/prisma";
 
-// ── Campaign queries ────────────────────────────────────────
-
 export const getCampaigns = async () => {
   return await db.campaign.findMany({
     select: { id: true, name: true, status: true, currency: true },
@@ -218,8 +216,6 @@ export const deleteCampaignsByOrganizationId = async (
   });
 };
 
-// ── Line item queries ──────────────────────────────────────
-
 export const getLineItemsByCampaignId = async (campaignId: string) => {
   return await db.campaignLineItem.findMany({
     where: { campaignId },
@@ -288,8 +284,6 @@ export const deleteLineItem = async (id: string) => {
   return await db.campaignLineItem.delete({ where: { id } });
 };
 
-// ── Creator campaign list with payouts ─────────────────────
-
 export const getCreatorCampaignsWithPayouts = async (creatorId: string) => {
   return await db.campaign.findMany({
     where: {
@@ -305,8 +299,6 @@ export const getCreatorCampaignsWithPayouts = async (creatorId: string) => {
     orderBy: { createdAt: "desc" },
   });
 };
-
-// ── Creator dashboard queries ───────────────────────────────
 
 export const getCreatorDashboardStats = async (creatorId: string) => {
   const activeCampaigns = await db.campaign.count({

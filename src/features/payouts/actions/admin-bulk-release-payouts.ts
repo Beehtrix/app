@@ -19,24 +19,14 @@ export type BulkReleaseResult = {
 };
 
 /**
- * Releases each payout in the input list through the same
- * `releasePayoutCore` path used by the manual single-release action and
- * the auto-mode webhook. Idempotency keys are derived from the payout
- * id inside `releasePayoutCore`, so re-running this with overlapping
- * inputs never double-transfers.
- *
- * Per-payout outcomes are aggregated rather than thrown so a single
- * failing row doesn't abort the rest of the batch. The toast on the
- * client uses `{ succeeded, failed }` to render a "Released N of M"
- * summary and list the failures by creator + reason.
+ * Releases each payout via `releasePayoutCore`. Failures are aggregated rather
+ * than thrown so one bad row doesn't abort the batch.
  */
 export const adminBulkReleasePayoutsAction = adminActionClient
   .inputSchema(bulkReleasePayoutIdsSchema)
   .action(async ({ parsedInput }): Promise<BulkReleaseResult> => {
     const ids = Array.from(new Set(parsedInput.payoutIds));
 
-    // One read up-front so we can label failures with the creator's
-    // name without hitting the DB again on every loop iteration.
     const labels = await db.payout.findMany({
       where: { id: { in: ids } },
       select: {

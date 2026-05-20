@@ -1,11 +1,4 @@
-/**
- * EU member-state ISO-3166-1 alpha-2 country codes.
- * Source: https://european-union.europa.eu/principles-countries-history/eu-countries_en
- *
- * Used by self-billed creator invoice issuance to decide which VAT footer
- * applies (reverse-charge text for EU VAT-registered businesses; "Outside
- * scope of EU VAT" for non-EU). Pure module — pinned by unit tests.
- */
+// Source: https://european-union.europa.eu/principles-countries-history/eu-countries_en
 export const EU_COUNTRY_CODES: ReadonlySet<string> = new Set([
   "AT", // Austria
   "BE", // Belgium
@@ -36,11 +29,6 @@ export const EU_COUNTRY_CODES: ReadonlySet<string> = new Set([
   "SK", // Slovakia
 ]);
 
-/**
- * Returns true when the given ISO-3166-1 alpha-2 country code is an EU
- * member state. Case-insensitive. Returns false for nullish/empty/invalid
- * input rather than throwing — callers treat "unknown country" as non-EU.
- */
 export function isEuCountry(iso2: string | null | undefined): boolean {
   if (!iso2) return false;
   return EU_COUNTRY_CODES.has(iso2.trim().toUpperCase());

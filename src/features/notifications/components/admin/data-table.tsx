@@ -127,7 +127,7 @@ export function NotificationsDataTable({ data }: Props) {
             </AlertDialogTitle>
             <AlertDialogDescription>
               This cannot be undone. The underlying events (failed transfers,
-              paid invoices) are not affected — only the notification rows are
+              paid invoices) are not affected. Only the notification rows are
               removed.
             </AlertDialogDescription>
           </AlertDialogHeader>
