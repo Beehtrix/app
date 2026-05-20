@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ExternalLink, Info, Loader2, Lock } from "lucide-react";
+import { ExternalLink, Info, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
@@ -13,6 +13,7 @@ import { CountryCombobox } from "@/components/ui/country-combobox";
 import { CurrencyCombobox } from "@/components/ui/currency-combobox";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -285,25 +286,6 @@ export function StripeBillingCard({
         >
           <FieldSet>
             <FieldGroup>
-              <div
-                className={cn(
-                  "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm",
-                  currencyLocked
-                    ? "border-muted-foreground/20 bg-muted/40 text-muted-foreground"
-                    : "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400",
-                )}
-              >
-                {currencyLocked ? (
-                  <Lock className="mt-0.5 size-3.5 shrink-0" />
-                ) : (
-                  <Info className="mt-0.5 size-3.5 shrink-0" />
-                )}
-                <span>
-                  {currencyLocked
-                    ? "Locked by the first finalized invoice."
-                    : "Currency locks once the first invoice is finalized. Stripe enforces this on the Customer."}
-                </span>
-              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Controller
                   control={form.control}
@@ -346,6 +328,11 @@ export function StripeBillingCard({
                         disabled={currencyLocked}
                         invalid={fieldState.invalid}
                       />
+                      <FieldDescription>
+                        {currencyLocked
+                          ? "Locked by the first finalized invoice."
+                          : "Locks once the first invoice is finalized — enforced by Stripe."}
+                      </FieldDescription>
                       <FieldError errors={[fieldState.error]} />
                     </Field>
                   )}
