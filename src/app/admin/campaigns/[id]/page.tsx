@@ -11,8 +11,10 @@ import { getAllBrands } from "@/features/brands/db";
 import { EditCampaignForm } from "@/features/campaigns/components/admin/edit-campaign-form";
 import { LineItemsCard } from "@/features/campaigns/components/admin/line-items-card";
 import { getAdminCampaignWithRelations } from "@/features/campaigns/db";
-import { getCreatorsWithStripeAccounts } from "@/features/creators/db";
-import { verifiedCreatorsOnly } from "@/features/eligibility/eligibility";
+import {
+  getCreatorsWithStripeAccounts,
+  verifiedCreatorsOnly,
+} from "@/features/creators/db";
 import { CampaignPayoutsCard } from "@/features/payouts/components/admin/campaign-payouts-card";
 import {
   getPayoutsByCampaignId,

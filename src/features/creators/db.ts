@@ -1,5 +1,16 @@
 import { db } from "@/lib/prisma";
 
+/**
+ * Filter for line-item pickers and campaign-create flows: only creators whose
+ * cached `stripeVerified` projection is true. The projection is kept current
+ * by the Connect account webhook so this avoids a live Stripe round-trip.
+ */
+export function verifiedCreatorsOnly<T extends { stripeVerified: boolean }>(
+  creators: T[],
+): T[] {
+  return creators.filter((c) => c.stripeVerified);
+}
+
 export async function getCreatorByStripeAccountId(stripeAccountId: string) {
   return await db.creator.findFirst({
     where: { stripeAccountId },
@@ -38,8 +49,8 @@ export const getCreatorsWithStripeAccounts = async () => {
 /**
  * Creators shaped for the campaign-create line items picker. Includes the
  * first channel so the picker can show platform + handle + follower count
- * without an extra round trip. Caller must apply `verifiedCreatorsOnly` from
- * `@/features/eligibility/eligibility` so every picker shares one rule.
+ * without an extra round trip. Caller must apply `verifiedCreatorsOnly`
+ * (this file) so every picker shares one rule.
  */
 export const getCreatorsForCampaignCreate = async () => {
   const rows = await db.creator.findMany({

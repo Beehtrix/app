@@ -9,10 +9,6 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/features/creator-invoices/eligibility", () => ({
-  isCreatorEligibleForSelfBilling: vi.fn(),
-}));
-
 vi.mock("@/features/creator-invoices/issue-self-billed-invoice", () => ({
   issueSelfBilledInvoice: vi.fn(),
 }));
@@ -58,7 +54,6 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { isCreatorEligibleForSelfBilling } from "@/features/creator-invoices/eligibility";
 import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
@@ -120,9 +115,6 @@ function happyPathSetup() {
     isDetailsSubmitted: true,
     isVerified: true,
   });
-  vi.mocked(isCreatorEligibleForSelfBilling).mockReturnValue({
-    eligible: true,
-  } as never);
   vi.mocked(db.invoice.findFirst).mockResolvedValue({
     stripeInvoiceId: "in_1",
   } as never);

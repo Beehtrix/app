@@ -55,7 +55,7 @@ import {
 import { adminUpdateOrganizationAction } from "@/features/admins/actions";
 import { adminUpdateCreatorChannelsAction } from "@/features/creators/actions";
 import { channelEntrySchema } from "@/features/creators/schema";
-import { canDeleteChannel } from "@/features/eligibility/eligibility";
+import { canDeleteChannel } from "@/features/creators/channel-rules";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 

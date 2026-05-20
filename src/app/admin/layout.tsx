@@ -11,14 +11,12 @@ import { PageTransition } from "@/components/shared/page-transition";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { getAllBrands } from "@/features/brands/db";
 import { getCampaigns } from "@/features/campaigns/db";
+import { invoiceableCampaigns } from "@/features/campaigns/status";
 import {
   getAllCreators,
   getCreatorsWithStripeAccounts,
-} from "@/features/creators/db";
-import {
-  invoiceableCampaigns,
   verifiedCreatorsOnly,
-} from "@/features/eligibility/eligibility";
+} from "@/features/creators/db";
 import { AdminNotificationBellLoader } from "@/features/notifications/components/admin-notification-bell-loader";
 import { requireAdmin } from "@/lib/auth-helpers";
 

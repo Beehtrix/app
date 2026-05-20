@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { releasablePayoutGate } from "@/features/eligibility/eligibility";
+import { releasablePayoutGate } from "@/features/payouts/eligibility";
 import type { EnrichedPayout } from "@/features/payouts/db";
 import { formatCurrency } from "@/lib/format";
 import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
@@ -104,7 +104,7 @@ export function CampaignPayoutsCard({
               <div className="flex items-center gap-2 shrink-0">
                 <StatusBadge status={status} />
                 {showRelease &&
-                  (gate.allowed ? (
+                  (gate.eligible ? (
                     <ReleaseSinglePayoutButton
                       payoutId={payout.id}
                       creatorName={payout.creator.name}

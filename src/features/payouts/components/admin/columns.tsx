@@ -11,9 +11,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  type EligibilityVerdict,
+  type PayoutEligibility,
   releasablePayoutGate,
-} from "@/features/eligibility/eligibility";
+} from "@/features/payouts/eligibility";
 import { projectInvoiceForDisplay } from "@/features/invoices/display";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
@@ -57,7 +57,7 @@ function payoutStatusFromRow(row: AdminPayoutRow): string {
 }
 
 /** Exported so the select-all header and bulk-release confirmation share the per-row gate logic. */
-export function rowReleasableGate(row: AdminPayoutRow): EligibilityVerdict {
+export function rowReleasableGate(row: AdminPayoutRow): PayoutEligibility {
   return releasablePayoutGate({
     payout: { stripeTransferId: row.payout.stripeTransferId },
     invoice: row.invoice
@@ -75,7 +75,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     header: ({ table }) => {
       const visible = table.getRowModel().rows;
       const eligible = visible.filter(
-        (r) => rowReleasableGate(r.original).allowed,
+        (r) => rowReleasableGate(r.original).eligible,
       );
       if (eligible.length === 0) {
         return <Checkbox disabled aria-label="No releasable rows" />;
@@ -99,12 +99,12 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
       const checkbox = (
         <Checkbox
           checked={row.getIsSelected()}
-          disabled={!gate.allowed}
+          disabled={!gate.eligible}
           onCheckedChange={(value) => row.toggleSelected(!!value)}
           aria-label="Select payout"
         />
       );
-      if (gate.allowed) return checkbox;
+      if (gate.eligible) return checkbox;
       return (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -283,10 +283,10 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
           payoutId={r.id}
           creatorName={r.creator?.name ?? "creator"}
           amountFormatted={formatCurrency(r.creatorAmountCents, r.currency)}
-          disabled={!gate.allowed}
+          disabled={!gate.eligible}
         />
       );
-      if (gate.allowed) return button;
+      if (gate.eligible) return button;
       return (
         <Tooltip>
           <TooltipTrigger asChild>

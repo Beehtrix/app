@@ -1,0 +1,78 @@
+import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
+
+/**
+ * UI gate mirroring server-side preconditions in `releasePayout`. Order
+ * matches the server so the first failing gate surfaces the most actionable
+ * tooltip. Stripe-verified and self-billing checks need live Stripe state
+ * and run server-side only — see `creatorPayoutEligibility`.
+ */
+export type ReleasablePayoutGateInput = {
+  payout: { stripeTransferId: string | null };
+  invoice: { stripeInvoiceStatus: string | null } | null;
+  campaign: { status: string };
+  lineItem: { amount: number } | null;
+};
+
+export type PayoutEligibility =
+  | { eligible: true }
+  | { eligible: false; reason: string };
+
+export function releasablePayoutGate(
+  input: ReleasablePayoutGateInput,
+): PayoutEligibility {
+  if (input.payout.stripeTransferId) {
+    return { eligible: false, reason: "Payout already released" };
+  }
+  if (input.campaign.status !== "completed") {
+    return {
+      eligible: false,
+      reason: "Mark the campaign as completed before releasing payouts",
+    };
+  }
+  if (input.invoice?.stripeInvoiceStatus !== "paid") {
+    return { eligible: false, reason: "Invoice must be paid first" };
+  }
+  const amount = input.lineItem?.amount ?? 0;
+  if (amount <= 0) {
+    return {
+      eligible: false,
+      reason: "Payout amount must be greater than 0",
+    };
+  }
+  return { eligible: true };
+}
+
+/**
+ * Server-side: combines the live Stripe-verified check with the self-billing
+ * data-readiness checks. Callers must already know the creator has a Stripe
+ * account; the verified gate fails first if it doesn't.
+ */
+export function creatorPayoutEligibility(input: {
+  creator: {
+    selfBillingAgreedAt: Date | null;
+    taxCountry: string | null;
+    organization: { name: string };
+  };
+  stripeAccount: CreatorStripeAccount;
+}): PayoutEligibility {
+  const { creator, stripeAccount } = input;
+  if (!stripeAccount.isVerified) {
+    return {
+      eligible: false,
+      reason: `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeAccount.currentlyDue.join(", ") || "account not fully configured"}`,
+    };
+  }
+  if (!creator.selfBillingAgreedAt) {
+    return {
+      eligible: false,
+      reason: "Creator has not agreed to self-billing",
+    };
+  }
+  if (!creator.taxCountry) {
+    return {
+      eligible: false,
+      reason: "Creator has not provided a tax country",
+    };
+  }
+  return { eligible: true };
+}

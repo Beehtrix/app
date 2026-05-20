@@ -1,0 +1,157 @@
+import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
+import { describe, expect, it } from "vitest";
+import {
+  creatorPayoutEligibility,
+  type ReleasablePayoutGateInput,
+  releasablePayoutGate,
+} from "./eligibility";
+
+describe("releasablePayoutGate", () => {
+  const happy: ReleasablePayoutGateInput = {
+    payout: { stripeTransferId: null },
+    invoice: { stripeInvoiceStatus: "paid" },
+    campaign: { status: "completed" },
+    lineItem: { amount: 1000 },
+  };
+
+  it("allows when every gate passes", () => {
+    expect(releasablePayoutGate(happy)).toEqual({ eligible: true });
+  });
+
+  it("blocks when the payout has already been transferred", () => {
+    expect(
+      releasablePayoutGate({
+        ...happy,
+        payout: { stripeTransferId: "tr_123" },
+      }),
+    ).toEqual({ eligible: false, reason: "Payout already released" });
+  });
+
+  it.each(["draft", "active", "cancelled"])(
+    "blocks when campaign is %s (not completed)",
+    (status) => {
+      const out = releasablePayoutGate({ ...happy, campaign: { status } });
+      expect(out.eligible).toBe(false);
+      if (!out.eligible) expect(out.reason).toMatch(/completed/i);
+    },
+  );
+
+  it("blocks when invoice is missing", () => {
+    expect(releasablePayoutGate({ ...happy, invoice: null })).toEqual({
+      eligible: false,
+      reason: "Invoice must be paid first",
+    });
+  });
+
+  it.each(["draft", "open", "uncollectible", "void"])(
+    "blocks when invoice status is %s (not paid)",
+    (status) => {
+      const out = releasablePayoutGate({
+        ...happy,
+        invoice: { stripeInvoiceStatus: status },
+      });
+      expect(out.eligible).toBe(false);
+      if (!out.eligible) expect(out.reason).toMatch(/paid/i);
+    },
+  );
+
+  it("blocks when amount is zero or negative", () => {
+    expect(
+      releasablePayoutGate({ ...happy, lineItem: { amount: 0 } }).eligible,
+    ).toBe(false);
+    expect(
+      releasablePayoutGate({ ...happy, lineItem: { amount: -1 } }).eligible,
+    ).toBe(false);
+  });
+
+  it("blocks when lineItem is null", () => {
+    expect(releasablePayoutGate({ ...happy, lineItem: null }).eligible).toBe(
+      false,
+    );
+  });
+
+  it("returns the most actionable reason first (already-released wins over the rest)", () => {
+    expect(
+      releasablePayoutGate({
+        payout: { stripeTransferId: "tr_1" },
+        invoice: null,
+        campaign: { status: "draft" },
+        lineItem: { amount: 0 },
+      }),
+    ).toEqual({ eligible: false, reason: "Payout already released" });
+  });
+});
+
+describe("creatorPayoutEligibility", () => {
+  const verifiedAccount: CreatorStripeAccount = {
+    isVerified: true,
+    isMerchantActive: true,
+    isRecipientActive: true,
+    isDetailsSubmitted: true,
+    currentlyDue: [],
+  };
+  const happyCreator = {
+    selfBillingAgreedAt: new Date("2026-01-01"),
+    taxCountry: "NL",
+    organization: { name: "Cool Creator" },
+  };
+
+  it("returns eligible when every check passes", () => {
+    expect(
+      creatorPayoutEligibility({
+        creator: happyCreator,
+        stripeAccount: verifiedAccount,
+      }),
+    ).toEqual({ eligible: true });
+  });
+
+  it("blocks when the Stripe account is not verified and surfaces the requirements", () => {
+    const out = creatorPayoutEligibility({
+      creator: happyCreator,
+      stripeAccount: {
+        ...verifiedAccount,
+        isVerified: false,
+        currentlyDue: ["external_account"],
+      },
+    });
+    expect(out.eligible).toBe(false);
+    if (!out.eligible) {
+      expect(out.reason).toContain("Cool Creator");
+      expect(out.reason).toContain("external_account");
+    }
+  });
+
+  it("falls back to 'account not fully configured' when no requirements list", () => {
+    const out = creatorPayoutEligibility({
+      creator: happyCreator,
+      stripeAccount: { ...verifiedAccount, isVerified: false },
+    });
+    if (!out.eligible) {
+      expect(out.reason).toContain("account not fully configured");
+    }
+  });
+
+  it("blocks when the creator has not agreed to self-billing", () => {
+    expect(
+      creatorPayoutEligibility({
+        creator: { ...happyCreator, selfBillingAgreedAt: null },
+        stripeAccount: verifiedAccount,
+      }),
+    ).toEqual({
+      eligible: false,
+      reason: "Creator has not agreed to self-billing",
+    });
+  });
+
+  it("blocks when the creator has no tax country", () => {
+    expect(
+      creatorPayoutEligibility({
+        creator: { ...happyCreator, taxCountry: null },
+        stripeAccount: verifiedAccount,
+      }),
+    ).toEqual({
+      eligible: false,
+      reason: "Creator has not provided a tax country",
+    });
+  });
+});

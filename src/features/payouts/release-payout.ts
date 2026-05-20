@@ -1,6 +1,6 @@
-import { isCreatorEligibleForSelfBilling } from "@/features/creator-invoices/eligibility";
 import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
+import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
   setPayoutSelfBillingStatus,
@@ -205,24 +205,13 @@ async function checkEligibility(
       reason: `Could not verify creator "${creator.organization.name}" on Stripe`,
     };
   }
-  if (!stripeAccount.isVerified) {
-    return {
-      kind: "ineligible",
-      payoutId: payout.id,
-      reason: `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeAccount.currentlyDue.join(", ") || "account not fully configured"}`,
-    };
-  }
 
-  const selfBilling = isCreatorEligibleForSelfBilling({
-    stripeAccountId,
-    selfBillingAgreedAt: creator.selfBillingAgreedAt,
-    taxCountry: creator.taxCountry,
-  });
-  if (!selfBilling.eligible) {
+  const verdict = creatorPayoutEligibility({ creator, stripeAccount });
+  if (!verdict.eligible) {
     return {
       kind: "ineligible",
       payoutId: payout.id,
-      reason: selfBilling.reason,
+      reason: verdict.reason,
     };
   }
 

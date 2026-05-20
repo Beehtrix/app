@@ -25,3 +25,15 @@ export function canTransition(
 export function getNextStatuses(current: CampaignStatus): CampaignStatus[] {
   return VALID_TRANSITIONS[current];
 }
+
+const INVOICEABLE_STATUSES = new Set<string>([
+  CampaignStatus.active,
+  CampaignStatus.completed,
+]);
+
+/** Campaigns whose status allows an invoice to exist (active or completed). */
+export function invoiceableCampaigns<T extends { status: string }>(
+  campaigns: T[],
+): T[] {
+  return campaigns.filter((c) => INVOICEABLE_STATUSES.has(c.status));
+}
