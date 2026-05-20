@@ -23,6 +23,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   invoices: "Invoices",
   payouts: "Payouts",
   settings: "Settings",
+  notifications: "Notifications",
 };
 
 function isIdSegment(segment: string) {
