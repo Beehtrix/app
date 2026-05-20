@@ -14,7 +14,7 @@ import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/cam
 import { CreatorOverviewForm } from "@/features/creators/components/admin/creator-overview-form";
 import { PayoutsSection } from "@/features/creators/components/admin/payouts-section";
 import { getCreatorDetail } from "@/features/creators/db";
-import { getStripeAccountStatus } from "@/features/creators/stripe";
+import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { requireAdmin } from "@/lib/auth-helpers";
 
 export default async function CreatorDetailPage({
@@ -38,7 +38,7 @@ export default async function CreatorDetailPage({
   let stripeStatus = null;
   if (creator.stripeAccountId) {
     try {
-      stripeStatus = await getStripeAccountStatus(creator.stripeAccountId);
+      stripeStatus = await getCreatorStripeAccount(creator.stripeAccountId);
     } catch {
       // stripeStatus remains null; section will show degraded state
     }

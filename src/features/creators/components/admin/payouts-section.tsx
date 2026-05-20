@@ -21,8 +21,7 @@ import {
   adminCreateOnboardingLinkAction,
   adminUpdateCreatorSettingsAction,
 } from "@/features/creators/actions";
-import type { StripeAccountStatus } from "@/features/creators/stripe";
-import { deriveStripeVerified } from "@/features/creators/stripe-verified";
+import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
 import { cn } from "@/lib/utils";
 
 const payoutModeSchema = z.object({
@@ -36,7 +35,7 @@ interface PayoutsSectionProps {
   creatorId: string;
   payoutMode: string;
   stripeAccountId: string | null;
-  stripeStatus: StripeAccountStatus | null;
+  stripeStatus: CreatorStripeAccount | null;
 }
 
 export function PayoutsSection({
@@ -153,7 +152,7 @@ function StripeConnectSection({
 }: {
   creatorId: string;
   stripeAccountId: string | null;
-  stripeStatus: StripeAccountStatus | null;
+  stripeStatus: CreatorStripeAccount | null;
 }) {
   const { execute: generateOnboardingLink, status: onboardingLinkStatus } =
     useAction(adminCreateOnboardingLinkAction, {
@@ -179,7 +178,7 @@ function StripeConnectSection({
   const isOnboarded = !!stripeStatus?.isDetailsSubmitted;
   const isRecipientActive = !!stripeStatus?.isRecipientActive;
   const isMerchantActive = !!stripeStatus?.isMerchantActive;
-  const isVerified = stripeStatus ? deriveStripeVerified(stripeStatus) : false;
+  const isVerified = stripeStatus?.isVerified ?? false;
 
   const overall = !isConnected
     ? { label: "Not connected", tone: "muted" as const }

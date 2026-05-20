@@ -2,8 +2,8 @@ import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { getCreatorByStripeAccountId } from "./db";
-import { getStripeAccount, getStripeAccountStatus } from "./stripe";
-import { deriveStripeVerified } from "./stripe-verified";
+import { getStripeAccount } from "./stripe";
+import { deriveCreatorStripeAccount } from "./stripe-account";
 
 export async function handleAccountUpdated(account: Stripe.Account) {
   const creator = await getCreatorByStripeAccountId(account.id);
@@ -16,10 +16,8 @@ export async function handleAccountUpdated(account: Stripe.Account) {
     return;
   }
 
-  const status = await getStripeAccountStatus(account.id);
-  const isVerified = deriveStripeVerified(status);
-
   const fullAccount = await getStripeAccount(account.id);
+  const { isVerified } = deriveCreatorStripeAccount(fullAccount);
   const stripeCurrency = fullAccount.defaults?.currency?.toUpperCase();
 
   // Stripe never returns the raw tax_id through the API (only existence/type),

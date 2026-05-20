@@ -1,7 +1,6 @@
 import { isCreatorEligibleForSelfBilling } from "@/features/creator-invoices/eligibility";
 import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
-import { getStripeAccountStatus } from "@/features/creators/stripe";
-import { deriveStripeVerified } from "@/features/creators/stripe-verified";
+import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
   setPayoutSelfBillingStatus,
@@ -192,9 +191,9 @@ async function checkEligibility(
   const creator = payout.lineItem!.creator!;
   const stripeAccountId = creator.stripeAccountId!;
 
-  let stripeStatus: Awaited<ReturnType<typeof getStripeAccountStatus>>;
+  let stripeAccount: Awaited<ReturnType<typeof getCreatorStripeAccount>>;
   try {
-    stripeStatus = await getStripeAccountStatus(stripeAccountId);
+    stripeAccount = await getCreatorStripeAccount(stripeAccountId);
   } catch (error) {
     logger.error(
       { error, payoutId: payout.id, creatorId: creator.id },
@@ -206,11 +205,11 @@ async function checkEligibility(
       reason: `Could not verify creator "${creator.organization.name}" on Stripe`,
     };
   }
-  if (!deriveStripeVerified(stripeStatus)) {
+  if (!stripeAccount.isVerified) {
     return {
       kind: "ineligible",
       payoutId: payout.id,
-      reason: `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeStatus.currentlyDue.join(", ") || "account not fully configured"}`,
+      reason: `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeAccount.currentlyDue.join(", ") || "account not fully configured"}`,
     };
   }
 

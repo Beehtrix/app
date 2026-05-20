@@ -1,5 +1,4 @@
-import { getStripeAccountStatus } from "@/features/creators/stripe";
-import { deriveStripeVerified } from "@/features/creators/stripe-verified";
+import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { createInvoiceRecord } from "@/features/invoices/db";
 import {
   createStripeInvoice,
@@ -63,10 +62,10 @@ export async function maybeCreateCampaignInvoice(
       };
     }
 
-    const status = await getStripeAccountStatus(
+    const stripeAccount = await getCreatorStripeAccount(
       lineItem.creator.stripeAccountId,
     );
-    if (!deriveStripeVerified(status)) {
+    if (!stripeAccount.isVerified) {
       return {
         invoice: null,
         reason: `Creator "${lineItem.creator.organization.name}" is not fully verified on Stripe`,

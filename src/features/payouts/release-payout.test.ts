@@ -17,8 +17,8 @@ vi.mock("@/features/creator-invoices/issue-self-billed-invoice", () => ({
   issueSelfBilledInvoice: vi.fn(),
 }));
 
-vi.mock("@/features/creators/stripe", () => ({
-  getStripeAccountStatus: vi.fn(),
+vi.mock("@/features/creators/stripe-account", () => ({
+  getCreatorStripeAccount: vi.fn(),
 }));
 
 vi.mock("@/features/notifications/admin", () => ({
@@ -60,7 +60,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { isCreatorEligibleForSelfBilling } from "@/features/creator-invoices/eligibility";
 import { issueSelfBilledInvoice } from "@/features/creator-invoices/issue-self-billed-invoice";
-import { getStripeAccountStatus } from "@/features/creators/stripe";
+import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
   setPayoutSelfBillingStatus,
@@ -113,11 +113,13 @@ function buildPayout(overrides: Record<string, unknown> = {}) {
 }
 
 function happyPathSetup() {
-  vi.mocked(getStripeAccountStatus).mockResolvedValue({
+  vi.mocked(getCreatorStripeAccount).mockResolvedValue({
     currentlyDue: [],
     isMerchantActive: true,
     isRecipientActive: true,
-  } as never);
+    isDetailsSubmitted: true,
+    isVerified: true,
+  });
   vi.mocked(isCreatorEligibleForSelfBilling).mockReturnValue({
     eligible: true,
   } as never);
@@ -190,11 +192,13 @@ describe("releasePayout", () => {
 
   it("marks ineligible when the creator is not Stripe-verified", async () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
-    vi.mocked(getStripeAccountStatus).mockResolvedValue({
+    vi.mocked(getCreatorStripeAccount).mockResolvedValue({
       currentlyDue: ["external_account"],
       isMerchantActive: false,
       isRecipientActive: false,
-    } as never);
+      isDetailsSubmitted: true,
+      isVerified: false,
+    });
     const result = await releasePayout({ payoutId: "po_1" });
     expect(result.kind).toBe("ineligible");
     if (result.kind === "ineligible") {
