@@ -19,6 +19,7 @@ import {
 import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
+import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 // See docs/features/payouts.md and docs/features/self-billed-invoices.md
 
@@ -262,7 +263,7 @@ async function executeTransfer(prepared: Prepared): Promise<Transferred> {
     campaignId: payout.campaignId,
     payoutId: payout.id,
     sourceTransactionId,
-    idempotencyKey: `payout-${payout.id}`,
+    idempotencyKey: stripeIdempotencyKey("payout", payout.id),
   });
 
   let creatorAmountCents: number | null = null;

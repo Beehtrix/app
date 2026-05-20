@@ -2,13 +2,13 @@
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
+import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 import type Stripe from "stripe";
 import {
   createSelfBilledInvoice,
   findSelfBilledInvoiceByPayoutId,
 } from "./db";
 import { selfBilledInvoiceFooter } from "./footer";
-import { idempotencyKey } from "./idempotency";
 import { formatSelfBilledLineDescription } from "./line-description";
 
 /**
@@ -134,11 +134,10 @@ async function ensureBuyerCustomer({
     },
     {
       stripeAccount: creator.stripeAccountId,
-      idempotencyKey: idempotencyKey(
-        payout.id,
-        payout.selfBillingAttempt,
-        "buyer_customer",
-      ),
+      idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
+        attempt: payout.selfBillingAttempt,
+        step: "buyer-customer",
+      }),
     },
   );
 
@@ -196,11 +195,10 @@ export async function issueSelfBilledInvoice(
     },
     {
       stripeAccount: stripeAccountId,
-      idempotencyKey: idempotencyKey(
-        payout.id,
-        payout.selfBillingAttempt,
-        "invoice_item",
-      ),
+      idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
+        attempt: payout.selfBillingAttempt,
+        step: "invoice-item",
+      }),
     },
   );
 
@@ -230,11 +228,10 @@ export async function issueSelfBilledInvoice(
     },
     {
       stripeAccount: stripeAccountId,
-      idempotencyKey: idempotencyKey(
-        payout.id,
-        payout.selfBillingAttempt,
-        "invoice",
-      ),
+      idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
+        attempt: payout.selfBillingAttempt,
+        step: "invoice",
+      }),
     },
   );
 
@@ -248,11 +245,10 @@ export async function issueSelfBilledInvoice(
     {},
     {
       stripeAccount: stripeAccountId,
-      idempotencyKey: idempotencyKey(
-        payout.id,
-        payout.selfBillingAttempt,
-        "invoice_finalize",
-      ),
+      idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
+        attempt: payout.selfBillingAttempt,
+        step: "invoice-finalize",
+      }),
     },
   );
 
@@ -267,11 +263,10 @@ export async function issueSelfBilledInvoice(
           { paid_out_of_band: true },
           {
             stripeAccount: stripeAccountId,
-            idempotencyKey: idempotencyKey(
-              payout.id,
-              payout.selfBillingAttempt,
-              "invoice_pay",
-            ),
+            idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
+              attempt: payout.selfBillingAttempt,
+              step: "invoice-pay",
+            }),
           },
         );
 

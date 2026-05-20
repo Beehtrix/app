@@ -7,6 +7,7 @@ import {
 import { snapshotPayoutCurrency } from "@/features/payouts/currency-snapshot";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
+import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 type Invoice = Awaited<ReturnType<typeof createInvoiceRecord>>;
 type ActivatedCampaign = NonNullable<
@@ -64,7 +65,9 @@ export async function activateCampaign(
     ...(campaign.referenceId
       ? { metadata: { referenceId: campaign.referenceId } }
       : {}),
-    idempotencyKey: `campaign-${campaignId}-activation-invoice`,
+    idempotencyKey: stripeIdempotencyKey("campaign", campaignId, {
+      step: "activation-invoice",
+    }),
   });
 
   let invoice: Invoice;

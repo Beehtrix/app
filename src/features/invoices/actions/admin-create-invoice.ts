@@ -9,6 +9,7 @@ import {
 } from "@/features/invoices/stripe";
 import { logger } from "@/lib/logger";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
+import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 export const adminCreateInvoiceAction = adminActionClient
   .inputSchema(createInvoiceSchema)
@@ -37,7 +38,9 @@ export const adminCreateInvoiceAction = adminActionClient
       currency: campaign.currency,
       description: invoiceDescription,
       dueDate,
-      idempotencyKey: `invoice-campaign-${campaignId}`,
+      idempotencyKey: stripeIdempotencyKey("campaign", campaignId, {
+        step: "manual-invoice",
+      }),
     });
 
     let invoice: Awaited<ReturnType<typeof createInvoiceRecord>>;
