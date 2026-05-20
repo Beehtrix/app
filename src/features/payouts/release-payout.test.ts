@@ -32,6 +32,7 @@ vi.mock("@/features/payouts/email", () => ({
 
 vi.mock("@/features/payouts/settlement", () => ({
   readCreatorSettlement: vi.fn(),
+  resolveBrandSideSettlement: vi.fn(),
 }));
 
 vi.mock("@/features/payouts/stripe", () => ({
@@ -41,9 +42,6 @@ vi.mock("@/features/payouts/stripe", () => ({
     stripeTransferCurrency: "eur",
     stripeTransferCreatedAt: new Date(0),
   })),
-  getBrandInvoiceEurSettlement: vi.fn(),
-  getInvoiceCharge: vi.fn(),
-  isCardPayment: vi.fn(() => false),
   tagTransferWithSelfBilledInvoice: vi.fn(),
 }));
 
@@ -64,11 +62,11 @@ import {
 } from "@/features/payouts/db";
 import { sendPayoutReleasedEmail } from "@/features/payouts/email";
 import { releasePayout } from "@/features/payouts/release-payout";
-import { readCreatorSettlement } from "@/features/payouts/settlement";
 import {
-  createStripeTransfer,
-  getBrandInvoiceEurSettlement,
-} from "@/features/payouts/stripe";
+  readCreatorSettlement,
+  resolveBrandSideSettlement,
+} from "@/features/payouts/settlement";
+import { createStripeTransfer } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
 import { db } from "@/lib/prisma";
 
@@ -116,12 +114,12 @@ function happyPathSetup() {
     isDetailsSubmitted: true,
     isVerified: true,
   });
-  vi.mocked(db.invoice.findFirst).mockResolvedValue({
-    stripeInvoiceId: "in_1",
-  } as never);
-  vi.mocked(db.campaignLineItem.aggregate).mockResolvedValue({
-    _sum: { amount: 100_000 },
-  } as never);
+  vi.mocked(resolveBrandSideSettlement).mockResolvedValue({
+    kind: "resolved",
+    eurAmountCents: 50_000,
+    brandToEurFxRate: 1,
+    sourceTransactionId: null,
+  });
   vi.mocked(createStripeTransfer).mockResolvedValue({
     id: "tr_1",
     amount: 50_000,
@@ -203,7 +201,7 @@ describe("releasePayout", () => {
     expect(createStripeTransfer).not.toHaveBeenCalled();
   });
 
-  it("defers when the brand-invoice charge has not settled in EUR yet (non-EUR brand)", async () => {
+  it("defers when brand-side settlement is not yet available", async () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(
       buildPayout({
         currency: "USD",
@@ -211,7 +209,11 @@ describe("releasePayout", () => {
       }) as never,
     );
     happyPathSetup();
-    vi.mocked(getBrandInvoiceEurSettlement).mockResolvedValue(null);
+    vi.mocked(resolveBrandSideSettlement).mockResolvedValue({
+      kind: "deferred",
+      reason:
+        "Brand-invoice charge has not settled yet. Retry once the BalanceTransaction is available",
+    });
 
     const result = await releasePayout({ payoutId: "po_1" });
     expect(result.kind).toBe("deferred");

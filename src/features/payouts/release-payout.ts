@@ -7,16 +7,15 @@ import {
   updatePayoutTransfer,
 } from "@/features/payouts/db";
 import { sendPayoutReleasedEmail } from "@/features/payouts/email";
-import { readCreatorSettlement } from "@/features/payouts/settlement";
+import {
+  readCreatorSettlement,
+  resolveBrandSideSettlement,
+} from "@/features/payouts/settlement";
 import {
   createStripeTransfer,
   extractStripeTransferFields,
-  getBrandInvoiceEurSettlement,
-  getInvoiceCharge,
-  isCardPayment,
   tagTransferWithSelfBilledInvoice,
 } from "@/features/payouts/stripe";
-import { proportionalEurSplit } from "@/features/payouts/transfer-math";
 import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -225,101 +224,29 @@ async function prepareTransfer(
   eligible: Eligible,
 ): Promise<Prepared | ReleasePayoutResult> {
   const { payout } = eligible;
-  const lineItemAmount = payout.lineItem!.amount;
-  const brandCurrency = (
-    payout.currency ||
-    payout.campaign.currency ||
-    "EUR"
-  ).toUpperCase();
+  const brandCurrency =
+    payout.currency || payout.campaign.currency || "EUR";
 
-  const brandInvoice = await db.invoice.findFirst({
-    where: { campaignId: payout.campaignId },
-    orderBy: { createdAt: "desc" },
+  const settlement = await resolveBrandSideSettlement({
+    payoutId: payout.id,
+    campaignId: payout.campaignId,
+    brandCurrency,
+    lineItemBrandAmountCents: payout.lineItem!.amount,
   });
-  if (!brandInvoice?.stripeInvoiceId) {
+  if (settlement.kind !== "resolved") {
     return {
-      kind: "deferred",
+      kind: settlement.kind,
       payoutId: payout.id,
-      reason: "Brand-side Stripe invoice not yet available",
+      reason: settlement.reason,
     };
-  }
-
-  const brandInvoiceTotal = await db.campaignLineItem
-    .aggregate({
-      where: { campaignId: payout.campaignId },
-      _sum: { amount: true },
-    })
-    .then((agg) => agg._sum.amount ?? 0);
-
-  if (brandInvoiceTotal <= 0) {
-    return {
-      kind: "ineligible",
-      payoutId: payout.id,
-      reason: "Campaign has no positive line-item total",
-    };
-  }
-
-  let eurReceivedCents: number;
-  let brandToEurFxRate: number;
-  // EUR brands skip the BalanceTransaction lookup: nothing was converted, so EUR received equals the brand invoice total.
-  if (brandCurrency === "EUR") {
-    eurReceivedCents = brandInvoiceTotal;
-    brandToEurFxRate = 1;
-  } else {
-    let settlement: Awaited<ReturnType<typeof getBrandInvoiceEurSettlement>>;
-    try {
-      settlement = await getBrandInvoiceEurSettlement(
-        brandInvoice.stripeInvoiceId,
-      );
-    } catch (error) {
-      logger.error(
-        { error, payoutId: payout.id, stripeInvoiceId: brandInvoice.stripeInvoiceId },
-        "Failed to read brand-invoice EUR settlement",
-      );
-      return {
-        kind: "deferred",
-        payoutId: payout.id,
-        reason: "Could not read brand-invoice settlement from Stripe",
-      };
-    }
-    if (!settlement) {
-      return {
-        kind: "deferred",
-        payoutId: payout.id,
-        reason:
-          "Brand-invoice charge has not settled yet. Retry once the BalanceTransaction is available",
-      };
-    }
-    eurReceivedCents = settlement.eurReceivedCents;
-    brandToEurFxRate = settlement.exchangeRate;
-  }
-
-  const eurAmountCents = proportionalEurSplit({
-    eurReceivedCents,
-    brandInvoiceTotalCents: brandInvoiceTotal,
-    lineItemBrandAmountCents: lineItemAmount,
-  });
-
-  // `source_transaction` only when the brand-side invoice was charged to a card; ACH/SEPA settle later via webhook.
-  let sourceTransactionId: string | null = null;
-  try {
-    const charge = await getInvoiceCharge(brandInvoice.stripeInvoiceId);
-    if (charge && isCardPayment(charge)) {
-      sourceTransactionId = charge.id;
-    }
-  } catch (error) {
-    logger.warn(
-      { error, payoutId: payout.id, stripeInvoiceId: brandInvoice.stripeInvoiceId },
-      "Could not resolve brand-invoice charge; releasing without source_transaction",
-    );
   }
 
   return {
     kind: "continue",
     payout,
-    eurAmountCents,
-    brandToEurFxRate,
-    sourceTransactionId,
+    eurAmountCents: settlement.eurAmountCents,
+    brandToEurFxRate: settlement.brandToEurFxRate,
+    sourceTransactionId: settlement.sourceTransactionId,
   };
 }
 

@@ -10,7 +10,7 @@ vi.mock("@/lib/stripe", () => ({
 }));
 
 import { stripe } from "@/lib/stripe";
-import { readCreatorSettlement } from "./settlement";
+import { proportionalEurSplit, readCreatorSettlement } from "./settlement";
 
 function buildTransfer(
   destination_payment: Stripe.Transfer["destination_payment"],
@@ -110,5 +110,100 @@ describe("readCreatorSettlement", () => {
         stripeAccountId: "acct_x",
       }),
     ).rejects.toThrow(/destination_payment/);
+  });
+});
+
+describe("proportionalEurSplit", () => {
+  it("EUR-brand passthrough: eurReceived == brandTotal collapses to identity", () => {
+    expect(
+      proportionalEurSplit({
+        eurReceivedCents: 10_000,
+        brandInvoiceTotalCents: 10_000,
+        lineItemBrandAmountCents: 3_333,
+      }),
+    ).toBe(3_333);
+  });
+
+  it("non-EUR brand, single line item: returns the full EUR amount", () => {
+    expect(
+      proportionalEurSplit({
+        eurReceivedCents: 9_200,
+        brandInvoiceTotalCents: 10_000,
+        lineItemBrandAmountCents: 10_000,
+      }),
+    ).toBe(9_200);
+  });
+
+  it("non-EUR brand, multi-line: splits proportionally with per-item rounding", () => {
+    expect(
+      proportionalEurSplit({
+        eurReceivedCents: 9_200,
+        brandInvoiceTotalCents: 10_000,
+        lineItemBrandAmountCents: 3_333,
+      }),
+    ).toBe(3_066);
+    expect(
+      proportionalEurSplit({
+        eurReceivedCents: 9_200,
+        brandInvoiceTotalCents: 10_000,
+        lineItemBrandAmountCents: 3_334,
+      }),
+    ).toBe(3_067);
+  });
+
+  it("rounds half values consistently with Math.round", () => {
+    expect(
+      proportionalEurSplit({
+        eurReceivedCents: 1,
+        brandInvoiceTotalCents: 2,
+        lineItemBrandAmountCents: 1,
+      }),
+    ).toBe(1);
+  });
+
+  it("rounding drift across line items is bounded by Stripe's EUR cap", () => {
+    const eur = 9_201;
+    const total = 9_999;
+    const a = proportionalEurSplit({
+      eurReceivedCents: eur,
+      brandInvoiceTotalCents: total,
+      lineItemBrandAmountCents: 3_333,
+    });
+    const b = proportionalEurSplit({
+      eurReceivedCents: eur,
+      brandInvoiceTotalCents: total,
+      lineItemBrandAmountCents: 3_333,
+    });
+    const c = proportionalEurSplit({
+      eurReceivedCents: eur,
+      brandInvoiceTotalCents: total,
+      lineItemBrandAmountCents: 3_333,
+    });
+    expect([a, b, c]).toEqual([3_067, 3_067, 3_067]);
+    expect(a + b + c).toBe(9_201);
+  });
+
+  it("throws on invalid inputs", () => {
+    expect(() =>
+      proportionalEurSplit({
+        eurReceivedCents: 100,
+        brandInvoiceTotalCents: 0,
+        lineItemBrandAmountCents: 50,
+      }),
+    ).toThrow();
+    expect(() =>
+      proportionalEurSplit({
+        eurReceivedCents: Number.NaN,
+        brandInvoiceTotalCents: 100,
+        lineItemBrandAmountCents: 50,
+      }),
+    ).toThrow();
+    expect(() =>
+      proportionalEurSplit({
+        eurReceivedCents: 100,
+        brandInvoiceTotalCents: 100,
+        lineItemBrandAmountCents: -1,
+      }),
+    ).toThrow();
   });
 });
