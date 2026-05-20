@@ -513,203 +513,256 @@ export function CampaignCreatePage({
               </Button>
             </div>
           ) : (
-            <div className="rounded-lg border">
-              <div
-                className="grid gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground"
-                style={{
-                  gridTemplateColumns:
-                    "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 80px 110px 40px",
-                }}
-              >
-                <span>CREATOR</span>
-                <span>DESCRIPTION</span>
-                <span>PRIMARY CHANNEL</span>
-                <span className="text-right">FOLLOWERS</span>
-                <span className="text-right">PAYOUT</span>
-                <span />
-              </div>
-
-              {fields.map((row, index) => {
-                const liCreatorId = lineItemsValue[index]?.creatorId;
-                const liCreator = creators.find((c) => c.id === liCreatorId);
-                return (
-                  <div
-                    key={row.id}
-                    className="grid items-center gap-3 border-b px-3 py-2 last:border-b-0"
-                    style={{
-                      gridTemplateColumns:
-                        "minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) 80px 110px 40px",
-                    }}
-                  >
-                    <Controller
-                      control={form.control}
-                      name={`lineItems.${index}.creatorId`}
-                      render={({ field }) => (
-                        <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
-                        >
-                          <SelectTrigger className="h-9 text-sm">
-                            <SelectValue placeholder="Select creator" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {creators.length === 0 ? (
-                              <div className="px-2 py-3 text-xs text-muted-foreground">
-                                No verified creators yet.{" "}
-                                <Link
-                                  href="/admin/creators"
-                                  className="underline underline-offset-2"
-                                >
-                                  manage creators
-                                </Link>
-                              </div>
-                            ) : (
-                              creators.map((c) => (
-                                <SelectItem key={c.id} value={c.id}>
-                                  {c.name}
-                                </SelectItem>
-                              ))
+            <div className="overflow-hidden rounded-lg border">
+              <table className="w-full table-fixed border-collapse text-sm">
+                <colgroup>
+                  <col className="w-[22%]" />
+                  <col className="w-[32%]" />
+                  <col className="w-[24%]" />
+                  <col className="w-20" />
+                  <col className="w-[110px]" />
+                  <col className="w-10" />
+                </colgroup>
+                <thead className="border-b font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-semibold">
+                      CREATOR
+                    </th>
+                    <th className="px-3 py-2 text-left font-semibold">
+                      DESCRIPTION
+                    </th>
+                    <th className="px-3 py-2 text-left font-semibold">
+                      PRIMARY CHANNEL
+                    </th>
+                    <th className="px-3 py-2 text-right font-semibold">
+                      FOLLOWERS
+                    </th>
+                    <th className="px-3 py-2 text-right font-semibold">
+                      PAYOUT
+                    </th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {fields.map((row, index) => {
+                    const liCreatorId = lineItemsValue[index]?.creatorId;
+                    const liCreator = creators.find(
+                      (c) => c.id === liCreatorId,
+                    );
+                    return (
+                      <tr key={row.id} className="border-b last:border-b-0">
+                        <td className="px-3 py-2 align-middle">
+                          <Controller
+                            control={form.control}
+                            name={`lineItems.${index}.creatorId`}
+                            render={({ field }) => (
+                              <Select
+                                value={field.value}
+                                onValueChange={field.onChange}
+                              >
+                                <SelectTrigger className="h-9 text-sm">
+                                  <SelectValue placeholder="Select creator" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {creators.length === 0 ? (
+                                    <div className="px-2 py-3 text-xs text-muted-foreground">
+                                      No verified creators yet.{" "}
+                                      <Link
+                                        href="/admin/creators"
+                                        className="underline underline-offset-2"
+                                      >
+                                        manage creators
+                                      </Link>
+                                    </div>
+                                  ) : (
+                                    creators.map((c) => (
+                                      <SelectItem key={c.id} value={c.id}>
+                                        {c.name}
+                                      </SelectItem>
+                                    ))
+                                  )}
+                                </SelectContent>
+                              </Select>
                             )}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    <Controller
-                      control={form.control}
-                      name={`lineItems.${index}.description`}
-                      render={({ field }) => (
-                        <Input
-                          {...field}
-                          placeholder="e.g. reel + 2 stories"
-                          className="h-9 text-sm"
-                        />
-                      )}
-                    />
-                    <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                      {liCreator?.primaryChannel ? (
-                        <>
-                          <PlatformIcon
-                            platform={liCreator.primaryChannel.platform}
-                            size={14}
                           />
-                          <span
-                            className="truncate text-foreground"
-                            title={`${liCreator.primaryChannel.handle} · ${PLATFORM_LABELS[liCreator.primaryChannel.platform]}`}
-                          >
-                            {liCreator.primaryChannel.handle}
-                          </span>
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </div>
-                    <div className="text-right text-sm text-muted-foreground">
-                      {liCreator?.primaryChannel
-                        ? formatFollowers(
-                            liCreator.primaryChannel.followerCount,
-                          )
-                        : "—"}
-                    </div>
-                    <Controller
-                      control={form.control}
-                      name={`lineItems.${index}.amount`}
-                      render={({ field }) => (
-                        <InputGroup>
-                          <InputGroupAddon>{currencySymbol}</InputGroupAddon>
-                          <InputGroupInput
-                            type="number"
-                            value={field.value || ""}
-                            onChange={(e) =>
-                              field.onChange(
-                                e.target.value === ""
-                                  ? 0
-                                  : Number(e.target.value),
+                        </td>
+                        <td className="px-3 py-2 align-middle">
+                          <Controller
+                            control={form.control}
+                            name={`lineItems.${index}.description`}
+                            render={({ field }) => (
+                              <Input
+                                {...field}
+                                placeholder="e.g. reel + 2 stories"
+                                className="h-9 text-sm"
+                              />
+                            )}
+                          />
+                        </td>
+                        <td className="px-3 py-2 align-middle">
+                          <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+                            {liCreator?.primaryChannel ? (
+                              <>
+                                <PlatformIcon
+                                  platform={liCreator.primaryChannel.platform}
+                                  size={14}
+                                />
+                                <span
+                                  className="truncate text-foreground"
+                                  title={`${liCreator.primaryChannel.handle} · ${PLATFORM_LABELS[liCreator.primaryChannel.platform]}`}
+                                >
+                                  {liCreator.primaryChannel.handle}
+                                </span>
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-right align-middle text-muted-foreground">
+                          {liCreator?.primaryChannel
+                            ? formatFollowers(
+                                liCreator.primaryChannel.followerCount,
                               )
-                            }
-                            onBlur={field.onBlur}
-                            name={field.name}
-                            ref={field.ref}
-                            placeholder="0.00"
-                            className="text-sm"
+                            : "—"}
+                        </td>
+                        <td className="px-3 py-2 align-middle">
+                          <Controller
+                            control={form.control}
+                            name={`lineItems.${index}.amount`}
+                            render={({ field }) => (
+                              <InputGroup>
+                                <InputGroupAddon>
+                                  {currencySymbol}
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                  type="number"
+                                  value={field.value || ""}
+                                  onChange={(e) =>
+                                    field.onChange(
+                                      e.target.value === ""
+                                        ? 0
+                                        : Number(e.target.value),
+                                    )
+                                  }
+                                  onBlur={field.onBlur}
+                                  name={field.name}
+                                  ref={field.ref}
+                                  placeholder="0.00"
+                                  className="text-sm"
+                                />
+                              </InputGroup>
+                            )}
                           />
-                        </InputGroup>
-                      )}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => remove(index)}
-                      aria-label="Remove line item"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                );
-              })}
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-full justify-center rounded-none rounded-b-md text-xs text-muted-foreground hover:bg-muted/50"
-                onClick={() =>
-                  append({ description: "", amount: 0, creatorId: "" })
-                }
-              >
-                <Plus className="size-3.5" />
-                Add line item
-              </Button>
+                        </td>
+                        <td className="pr-2 align-middle">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => remove(index)}
+                            aria-label="Remove line item"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  <tr>
+                    <td colSpan={6} className="border-t">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-full justify-center rounded-none text-xs text-muted-foreground hover:bg-muted/50"
+                        onClick={() =>
+                          append({
+                            description: "",
+                            amount: 0,
+                            creatorId: "",
+                          })
+                        }
+                      >
+                        <Plus className="size-3.5" />
+                        Add line item
+                      </Button>
+                    </td>
+                  </tr>
+                </tbody>
+                {selectedBrand ? (
+                  <tfoot className="border-t">
+                    <tr className="border-b">
+                      <td
+                        colSpan={4}
+                        className="px-3 py-2.5 text-muted-foreground"
+                      >
+                        Subtotal{" "}
+                        <span className="text-foreground">
+                          {fields.length} creator
+                          {fields.length === 1 ? "" : "s"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-medium tabular-nums">
+                        {formatMoney(subtotal, currency)}
+                      </td>
+                      <td />
+                    </tr>
+                    <tr className="border-b">
+                      <td colSpan={4} className="px-3 py-2.5">
+                        Platform fee{" "}
+                        <span className="text-xs text-muted-foreground">
+                          (Eggflame service charge)
+                        </span>
+                      </td>
+                      <td className="py-2 align-middle">
+                        <Controller
+                          control={form.control}
+                          name="platformFeeAmount"
+                          render={({ field }) => (
+                            <InputGroup>
+                              <InputGroupAddon>
+                                {currencySymbol}
+                              </InputGroupAddon>
+                              <InputGroupInput
+                                type="number"
+                                value={field.value || ""}
+                                onChange={(e) =>
+                                  field.onChange(
+                                    e.target.value === ""
+                                      ? 0
+                                      : Number(e.target.value),
+                                  )
+                                }
+                                onBlur={field.onBlur}
+                                name={field.name}
+                                ref={field.ref}
+                                placeholder="0.00"
+                                className="text-sm"
+                              />
+                            </InputGroup>
+                          )}
+                        />
+                      </td>
+                      <td />
+                    </tr>
+                    <tr>
+                      <td colSpan={4} className="px-3 py-2.5 font-medium">
+                        Total{" "}
+                        <span className="font-normal text-muted-foreground">
+                          billed to {selectedBrand.name}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                        {formatMoney(total, currency)}
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                ) : null}
+              </table>
             </div>
           )}
-
-          {selectedBrand ? (
-            <div className="rounded-lg border">
-              <div className="flex items-center justify-between border-b px-3 py-2.5">
-                <p className="text-sm">
-                  Subtotal{" "}
-                  <span className="text-muted-foreground">
-                    {fields.length} creator{fields.length === 1 ? "" : "s"}
-                  </span>
-                </p>
-                <p className="text-sm font-medium">
-                  {formatMoney(subtotal, currency)}
-                </p>
-              </div>
-              <div className="flex items-center justify-between border-b px-3 py-2.5">
-                <p className="text-sm">Platform fee</p>
-                <Controller
-                  control={form.control}
-                  name="platformFeeAmount"
-                  render={({ field }) => (
-                    <InputGroup className="w-28">
-                      <InputGroupAddon>{currencySymbol}</InputGroupAddon>
-                      <InputGroupInput
-                        type="number"
-                        value={field.value || ""}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value === "" ? 0 : Number(e.target.value),
-                          )
-                        }
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                        placeholder="0.00"
-                        className="text-sm"
-                      />
-                    </InputGroup>
-                  )}
-                />
-              </div>
-              <div className="flex items-center justify-between px-3 py-2.5">
-                <p className="text-sm font-medium">Total</p>
-                <p className="text-sm font-semibold">
-                  {formatMoney(total, currency)}
-                </p>
-              </div>
-            </div>
-          ) : null}
         </SectionShell>
 
         <StickyFooter>
