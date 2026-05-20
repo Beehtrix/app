@@ -23,6 +23,8 @@ Campaigns follow a strict state machine: `draft -> active -> completed`. Transit
 draft -> active -> completed
 ```
 
+The `active -> completed` transition additionally requires the brand-side invoice for the campaign to be `paid`. The completion button is disabled in the UI until that is true, and `adminTransitionCampaignStatusAction` re-checks it on the server. This gate exists because payout release depends on campaign completion, and releasing a payout before the brand has paid would put Eggflame in the red.
+
 ### Status Module
 
 **File:** [`features/campaigns/status.ts`](../../src/features/campaigns/status.ts)

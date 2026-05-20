@@ -75,6 +75,7 @@ interface EditCampaignFormProps {
   brands: { id: string; name: string }[];
   lineItems?: LineItemSummary[];
   platformFeeAmount?: number;
+  invoicePaid?: boolean;
 }
 
 export function EditCampaignForm({
@@ -82,6 +83,7 @@ export function EditCampaignForm({
   brands,
   lineItems = [],
   platformFeeAmount = 0,
+  invoicePaid = false,
 }: EditCampaignFormProps) {
   const router = useRouter();
   const form = useForm<FormValues>({
@@ -237,6 +239,7 @@ export function EditCampaignForm({
         nextStatuses={nextStatuses}
         executeTransition={executeTransition}
         isTransitioning={isTransitioning}
+        invoicePaid={invoicePaid}
       />
     </form>
   );
@@ -263,6 +266,7 @@ function CampaignStatusStepper({
   nextStatuses,
   executeTransition,
   isTransitioning,
+  invoicePaid,
 }: {
   campaign: Campaign & { brand: BrandWithOrg | null };
   lineItems: LineItemSummary[];
@@ -273,6 +277,7 @@ function CampaignStatusStepper({
     newStatus: CampaignStatus;
   }) => void;
   isTransitioning: boolean;
+  invoicePaid: boolean;
 }) {
   const status = campaign.status as CampaignStatus;
 
@@ -365,7 +370,9 @@ function CampaignStatusStepper({
       {forwardStatus && copy && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <p className="max-w-sm text-xs text-muted-foreground">
-            {copy.description}
+            {forwardStatus === "completed" && !invoicePaid
+              ? "The brand invoice must be paid before this campaign can be completed."
+              : copy.description}
           </p>
           <div className="flex items-center gap-2">
             {canCancel && (
@@ -418,7 +425,11 @@ function CampaignStatusStepper({
                 }
                 isPending={isTransitioning}
                 trigger={
-                  <Button type="button" className="px-4">
+                  <Button
+                    type="button"
+                    className="px-4"
+                    disabled={forwardStatus === "completed" && !invoicePaid}
+                  >
                     {copy.primaryLabel}
                   </Button>
                 }

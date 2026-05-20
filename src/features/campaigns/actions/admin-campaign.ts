@@ -232,6 +232,23 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       }
     }
 
+    // Completion gate: payout release depends on the brand-side invoice being
+    // paid, so a campaign cannot move to `completed` until that has happened.
+    if (parsedInput.newStatus === "completed") {
+      const paidInvoice = await db.invoice.findFirst({
+        where: {
+          campaignId: parsedInput.campaignId,
+          stripeInvoiceStatus: "paid",
+        },
+        select: { id: true },
+      });
+      if (!paidInvoice) {
+        throw new ActionError(
+          "Campaign cannot be completed until its invoice is paid.",
+        );
+      }
+    }
+
     // Atomic update: include current status in where clause to prevent
     // concurrent requests from both succeeding
     const updated = await db.campaign.updateMany({
@@ -245,29 +262,17 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       );
     }
 
-    // Auto-mode payout sweep: when a campaign transitions to `completed`,
-    // any pending payouts whose creator is on `payoutMode: "auto"` and
-    // whose brand-side invoice is already paid should fire through the
-    // shared release core. Without this, an `invoice.paid` event that
-    // arrived before the campaign was completed would leave the auto
-    // payout deferred forever (#100).
+    // Auto-mode payout sweep: completion is now gated on a paid invoice
+    // above, so any pending payouts whose creator is on `payoutMode: "auto"`
+    // should fire through the shared release core (#100).
     if (parsedInput.newStatus === "completed") {
-      const paidInvoice = await db.invoice.findFirst({
-        where: {
-          campaignId: parsedInput.campaignId,
-          stripeInvoiceStatus: "paid",
-        },
-        select: { id: true },
-      });
-      if (paidInvoice) {
-        try {
-          await releaseAutoPayoutsForCampaign(parsedInput.campaignId);
-        } catch (error) {
-          logger.error(
-            { error, campaignId: parsedInput.campaignId },
-            "Auto-release sweep on campaign completion threw; admin can release manually",
-          );
-        }
+      try {
+        await releaseAutoPayoutsForCampaign(parsedInput.campaignId);
+      } catch (error) {
+        logger.error(
+          { error, campaignId: parsedInput.campaignId },
+          "Auto-release sweep on campaign completion threw; admin can release manually",
+        );
       }
     }
 

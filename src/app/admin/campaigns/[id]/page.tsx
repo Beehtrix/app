@@ -57,14 +57,11 @@ export default async function CampaignDetailPage({
   const rawPayouts = await getPayoutsByCampaignId(id);
   const payouts = rawPayouts.length > 0 ? toEnrichedPayouts(rawPayouts) : [];
 
-  let invoiceStatus: string | null = null;
-  if (payouts.length > 0) {
-    const invoice = await db.invoice.findFirst({
-      where: { campaignId: id },
-      select: { stripeInvoiceStatus: true },
-    });
-    invoiceStatus = invoice?.stripeInvoiceStatus ?? null;
-  }
+  const invoice = await db.invoice.findFirst({
+    where: { campaignId: id },
+    select: { stripeInvoiceStatus: true },
+  });
+  const invoiceStatus = invoice?.stripeInvoiceStatus ?? null;
   const invoicePaid = invoiceStatus === "paid";
 
   return (
@@ -117,6 +114,7 @@ export default async function CampaignDetailPage({
             initialData={campaign}
             brands={brands}
             platformFeeAmount={campaign.platformFeeAmount}
+            invoicePaid={invoicePaid}
             lineItems={campaign.lineItems.map((li) => ({
               id: li.id,
               description: li.description,
