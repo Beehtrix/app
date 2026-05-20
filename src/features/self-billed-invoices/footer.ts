@@ -1,4 +1,4 @@
-import { isEuCountry } from "./eu-countries";
+import { isEuCountry } from "@/lib/eu-countries";
 
 /**
  * Footer text for self-billed invoices. EU VAT-registered businesses get the
