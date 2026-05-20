@@ -54,18 +54,73 @@ export type ReleasePayoutResult =
       reason: string;
     };
 
+type LoadedPayout = Awaited<ReturnType<typeof loadPayoutRow>>;
+type Eligible = { kind: "continue"; payout: NonNullable<LoadedPayout> };
+type Prepared = {
+  kind: "continue";
+  payout: NonNullable<LoadedPayout>;
+  eurAmountCents: number;
+  brandToEurFxRate: number;
+  sourceTransactionId: string | null;
+};
+type Transferred = {
+  payout: NonNullable<LoadedPayout>;
+  transferId: string;
+  eurAmountCents: number | null;
+  creatorAmountCents: number | null;
+  creatorCurrency: string | null;
+};
+
 /**
- * Shared payout-release core used by both manual and auto-mode paths.
+ * Shared payout-release flow used by manual and auto-mode paths.
  * Per-line EUR is computed as `round(eurReceived * lineItemBrandAmount / brandInvoiceTotal)`.
  * `source_transaction` is only set for card-paid brand invoices; ACH/SEPA defer until settlement.
  * Idempotency: every Stripe call uses a `payoutId`-derived key.
  */
-export async function releasePayoutCore({
+export async function releasePayout({
   payoutId,
 }: {
   payoutId: string;
 }): Promise<ReleasePayoutResult> {
-  const payout = await db.payout.findUnique({
+  const loaded = await load(payoutId);
+  if (loaded.kind !== "continue") return loaded;
+
+  const checked = checkPreconditions(loaded);
+  if (checked.kind !== "continue") return checked;
+
+  const eligible = await checkEligibility(checked);
+  if (eligible.kind !== "continue") return eligible;
+
+  let transferred: Transferred;
+  if (eligible.payout.stripeTransferId) {
+    transferred = {
+      payout: eligible.payout,
+      transferId: eligible.payout.stripeTransferId,
+      eurAmountCents: null,
+      creatorAmountCents: eligible.payout.creatorCurrencyAmount,
+      creatorCurrency: eligible.payout.creatorCurrency,
+    };
+  } else {
+    const prepared = await prepareTransfer(eligible);
+    if (prepared.kind !== "continue") return prepared;
+    transferred = await executeTransfer(prepared);
+  }
+
+  const issued = await issueInvoice(transferred);
+  if (issued.kind !== "continue") return issued;
+
+  await notify(transferred);
+
+  return {
+    kind: "released",
+    payoutId: transferred.payout.id,
+    transferId: transferred.transferId,
+    amountCents: transferred.payout.lineItem!.amount,
+  };
+}
+
+function loadPayoutRow(payoutId: string) {
+  return db.payout.findUnique({
     where: { id: payoutId },
     include: {
       lineItem: {
@@ -75,15 +130,15 @@ export async function releasePayoutCore({
       creatorInvoice: true,
     },
   });
+}
 
+async function load(
+  payoutId: string,
+): Promise<Eligible | ReleasePayoutResult> {
+  const payout = await loadPayoutRow(payoutId);
   if (!payout) {
-    return {
-      kind: "ineligible",
-      payoutId,
-      reason: "Payout not found",
-    };
+    return { kind: "ineligible", payoutId, reason: "Payout not found" };
   }
-
   if (payout.stripeTransferId && payout.creatorInvoice) {
     return {
       kind: "already_released",
@@ -91,298 +146,357 @@ export async function releasePayoutCore({
       transferId: payout.stripeTransferId,
     };
   }
+  return { kind: "continue", payout };
+}
 
+function checkPreconditions(
+  loaded: Eligible,
+): Eligible | ReleasePayoutResult {
+  const { payout } = loaded;
   if (payout.campaign.status !== "completed") {
     return {
       kind: "deferred",
-      payoutId,
+      payoutId: payout.id,
       reason:
         "Campaign must be marked as completed before payouts can be released",
     };
   }
-
-  const creator = payout.lineItem?.creator;
-  if (!creator?.stripeAccountId) {
+  if (!payout.lineItem) {
     return {
       kind: "ineligible",
-      payoutId,
-      reason: "Creator does not have a Stripe account connected",
-    };
-  }
-
-  const lineItem = payout.lineItem;
-  if (!lineItem) {
-    return {
-      kind: "ineligible",
-      payoutId,
+      payoutId: payout.id,
       reason: "Payout has no associated line item",
     };
   }
-  const amountCents = lineItem.amount;
-  if (amountCents <= 0) {
+  if (!payout.lineItem.creator?.stripeAccountId) {
     return {
       kind: "ineligible",
-      payoutId,
+      payoutId: payout.id,
+      reason: "Creator does not have a Stripe account connected",
+    };
+  }
+  if (payout.lineItem.amount <= 0) {
+    return {
+      kind: "ineligible",
+      payoutId: payout.id,
       reason: "Payout amount must be greater than zero",
     };
   }
+  return loaded;
+}
+
+async function checkEligibility(
+  checked: Eligible,
+): Promise<Eligible | ReleasePayoutResult> {
+  const { payout } = checked;
+  const creator = payout.lineItem!.creator!;
+  const stripeAccountId = creator.stripeAccountId!;
 
   let stripeStatus: Awaited<ReturnType<typeof getStripeAccountStatus>>;
   try {
-    stripeStatus = await getStripeAccountStatus(creator.stripeAccountId);
+    stripeStatus = await getStripeAccountStatus(stripeAccountId);
   } catch (error) {
     logger.error(
-      { error, payoutId, creatorId: creator.id },
+      { error, payoutId: payout.id, creatorId: creator.id },
       "Failed to verify creator Stripe account",
     );
     return {
       kind: "ineligible",
-      payoutId,
+      payoutId: payout.id,
       reason: `Could not verify creator "${creator.organization.name}" on Stripe`,
     };
   }
   if (!deriveStripeVerified(stripeStatus)) {
     return {
       kind: "ineligible",
-      payoutId,
+      payoutId: payout.id,
       reason: `Creator "${creator.organization.name}" is not verified on Stripe. Outstanding requirements: ${stripeStatus.currentlyDue.join(", ") || "account not fully configured"}`,
     };
   }
 
-  const eligibility = isCreatorEligibleForSelfBilling({
-    stripeAccountId: creator.stripeAccountId,
+  const selfBilling = isCreatorEligibleForSelfBilling({
+    stripeAccountId,
     selfBillingAgreedAt: creator.selfBillingAgreedAt,
     taxCountry: creator.taxCountry,
   });
-  if (!eligibility.eligible) {
+  if (!selfBilling.eligible) {
     return {
       kind: "ineligible",
-      payoutId,
-      reason: eligibility.reason,
+      payoutId: payout.id,
+      reason: selfBilling.reason,
     };
   }
 
+  return checked;
+}
+
+async function prepareTransfer(
+  eligible: Eligible,
+): Promise<Prepared | ReleasePayoutResult> {
+  const { payout } = eligible;
+  const lineItemAmount = payout.lineItem!.amount;
   const brandCurrency = (
     payout.currency ||
     payout.campaign.currency ||
     "EUR"
   ).toUpperCase();
 
-  // Mid-retry: if Transfer already exists, skip to the self-billed invoice step (Stripe idempotency
-  // would also make a re-issue safe; skipping just saves a round-trip).
-  let transferId = payout.stripeTransferId;
-  let eurAmountCents: number | null = null;
-  let brandToEurFxRate: number | null = null;
-  let creatorAmountCents: number | null = payout.creatorCurrencyAmount;
-  let creatorCurrency: string | null = payout.creatorCurrency;
+  const brandInvoice = await db.invoice.findFirst({
+    where: { campaignId: payout.campaignId },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!brandInvoice?.stripeInvoiceId) {
+    return {
+      kind: "deferred",
+      payoutId: payout.id,
+      reason: "Brand-side Stripe invoice not yet available",
+    };
+  }
 
-  if (!transferId) {
-    // Need both the EUR settlement (non-EUR brands) and the charge id (source_transaction for card-paid invoices).
-    const brandInvoice = await db.invoice.findFirst({
+  const brandInvoiceTotal = await db.campaignLineItem
+    .aggregate({
       where: { campaignId: payout.campaignId },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!brandInvoice?.stripeInvoiceId) {
+      _sum: { amount: true },
+    })
+    .then((agg) => agg._sum.amount ?? 0);
+
+  if (brandInvoiceTotal <= 0) {
+    return {
+      kind: "ineligible",
+      payoutId: payout.id,
+      reason: "Campaign has no positive line-item total",
+    };
+  }
+
+  let eurReceivedCents: number;
+  let brandToEurFxRate: number;
+  // EUR brands skip the BalanceTransaction lookup: nothing was converted, so EUR received equals the brand invoice total.
+  if (brandCurrency === "EUR") {
+    eurReceivedCents = brandInvoiceTotal;
+    brandToEurFxRate = 1;
+  } else {
+    let settlement: Awaited<ReturnType<typeof getBrandInvoiceEurSettlement>>;
+    try {
+      settlement = await getBrandInvoiceEurSettlement(
+        brandInvoice.stripeInvoiceId,
+      );
+    } catch (error) {
+      logger.error(
+        { error, payoutId: payout.id, stripeInvoiceId: brandInvoice.stripeInvoiceId },
+        "Failed to read brand-invoice EUR settlement",
+      );
       return {
         kind: "deferred",
-        payoutId,
-        reason: "Brand-side Stripe invoice not yet available",
+        payoutId: payout.id,
+        reason: "Could not read brand-invoice settlement from Stripe",
       };
     }
-
-    // EUR brands skip the BalanceTransaction lookup: nothing was converted, so EUR received equals the brand invoice total.
-    const brandInvoiceTotal = await db.campaignLineItem
-      .aggregate({
-        where: { campaignId: payout.campaignId },
-        _sum: { amount: true },
-      })
-      .then((agg) => agg._sum.amount ?? 0);
-
-    if (brandInvoiceTotal <= 0) {
+    if (!settlement) {
       return {
-        kind: "ineligible",
-        payoutId,
-        reason: "Campaign has no positive line-item total",
+        kind: "deferred",
+        payoutId: payout.id,
+        reason:
+          "Brand-invoice charge has not settled yet. Retry once the BalanceTransaction is available",
       };
     }
+    eurReceivedCents = settlement.eurReceivedCents;
+    brandToEurFxRate = settlement.exchangeRate;
+  }
 
-    let eurReceivedCents: number;
-    if (brandCurrency === "EUR") {
-      eurReceivedCents = brandInvoiceTotal;
-      brandToEurFxRate = 1;
-    } else {
-      let settlement: Awaited<ReturnType<typeof getBrandInvoiceEurSettlement>>;
-      try {
-        settlement = await getBrandInvoiceEurSettlement(
-          brandInvoice.stripeInvoiceId,
-        );
-      } catch (error) {
-        logger.error(
-          { error, payoutId, stripeInvoiceId: brandInvoice.stripeInvoiceId },
-          "Failed to read brand-invoice EUR settlement",
-        );
-        return {
-          kind: "deferred",
-          payoutId,
-          reason: "Could not read brand-invoice settlement from Stripe",
-        };
-      }
-      if (!settlement) {
-        return {
-          kind: "deferred",
-          payoutId,
-          reason:
-            "Brand-invoice charge has not settled yet. Retry once the BalanceTransaction is available",
-        };
-      }
-      eurReceivedCents = settlement.eurReceivedCents;
-      brandToEurFxRate = settlement.exchangeRate;
+  const eurAmountCents = proportionalEurSplit({
+    eurReceivedCents,
+    brandInvoiceTotalCents: brandInvoiceTotal,
+    lineItemBrandAmountCents: lineItemAmount,
+  });
+
+  // `source_transaction` only when the brand-side invoice was charged to a card; ACH/SEPA settle later via webhook.
+  let sourceTransactionId: string | null = null;
+  try {
+    const charge = await getInvoiceCharge(brandInvoice.stripeInvoiceId);
+    if (charge && isCardPayment(charge)) {
+      sourceTransactionId = charge.id;
     }
-
-    eurAmountCents = proportionalEurSplit({
-      eurReceivedCents,
-      brandInvoiceTotalCents: brandInvoiceTotal,
-      lineItemBrandAmountCents: amountCents,
-    });
-
-    // `source_transaction` only when the brand-side invoice was charged to a card; ACH/SEPA settle later via webhook.
-    let sourceTransactionId: string | null = null;
-    try {
-      const charge = await getInvoiceCharge(brandInvoice.stripeInvoiceId);
-      if (charge && isCardPayment(charge)) {
-        sourceTransactionId = charge.id;
-      }
-    } catch (error) {
-      logger.warn(
-        { error, payoutId, stripeInvoiceId: brandInvoice.stripeInvoiceId },
-        "Could not resolve brand-invoice charge; releasing without source_transaction",
-      );
-    }
-
-    const transfer = await createStripeTransfer({
-      eurAmountCents,
-      stripeAccountId: creator.stripeAccountId,
-      campaignId: payout.campaignId,
-      payoutId: payout.id,
-      sourceTransactionId,
-      idempotencyKey: `payout-${payout.id}`,
-    });
-    transferId = transfer.id;
-
-    try {
-      const settlement = await readCreatorSettlement({
-        transfer,
-        stripeAccountId: creator.stripeAccountId,
-      });
-      creatorAmountCents = settlement.creatorAmountCents;
-      creatorCurrency = settlement.creatorCurrency;
-    } catch (error) {
-      // Non-fatal: Transfer already succeeded, admins can backfill creator-currency fields later.
-      logger.warn(
-        { error, payoutId, transferId },
-        "Could not read creator settlement after successful Transfer",
-      );
-    }
-
-    await updatePayoutTransfer(
-      payout.id,
-      transfer.id,
-      extractStripeTransferFields(transfer),
-      {
-        brandToEurFxRate,
-        creatorCurrency,
-        creatorCurrencyAmount: creatorAmountCents,
-      },
+  } catch (error) {
+    logger.warn(
+      { error, payoutId: payout.id, stripeInvoiceId: brandInvoice.stripeInvoiceId },
+      "Could not resolve brand-invoice charge; releasing without source_transaction",
     );
   }
 
-  if (!payout.creatorInvoice) {
-    // Self-billed invoice is denominated in the creator's settlement currency.
-    if (creatorAmountCents == null || !creatorCurrency) {
-      await setPayoutSelfBillingStatus(payout.id, "failed");
-      await emitSelfBillingFailed({
-        payoutId: payout.id,
-        campaignName: payout.campaign.name,
-        reason: "Creator-side settlement amount/currency unknown",
-      });
-      return {
-        kind: "issuance_failed",
-        payoutId: payout.id,
-        transferId,
-        reason:
-          "Creator-side settlement amount/currency unknown. Cannot denominate the self-billed invoice",
-      };
-    }
+  return {
+    kind: "continue",
+    payout,
+    eurAmountCents,
+    brandToEurFxRate,
+    sourceTransactionId,
+  };
+}
 
-    const platform = await getPlatform();
-    if (!platform) {
-      await setPayoutSelfBillingStatus(payout.id, "failed");
-      await emitSelfBillingFailed({
-        payoutId: payout.id,
-        campaignName: payout.campaign.name,
-        reason: "Platform settings missing",
-      });
-      return {
-        kind: "issuance_failed",
-        payoutId: payout.id,
-        transferId,
-        reason: "Platform settings missing. Cannot issue self-billed invoice",
-      };
-    }
-    try {
-      await issueSelfBilledInvoice({
-        payout: {
-          id: payout.id,
-          selfBillingAttempt: payout.selfBillingAttempt,
-        },
-        campaign: {
-          id: payout.campaign.id,
-          referenceId: payout.campaign.referenceId,
-          name: payout.campaign.name,
-        },
-        creator: {
-          id: creator.id,
-          stripeAccountId: creator.stripeAccountId,
-          stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
-          taxId: creator.taxId,
-          taxCountry: creator.taxCountry,
-        },
-        lineItem: {
-          description: lineItem.description,
-          amountCents: creatorAmountCents,
-          currency: creatorCurrency,
-        },
-        platform: {
-          legalName: platform.legalName,
-          contactEmail: platform.contactEmail,
-          taxId: platform.taxId,
-          taxIdType: platform.taxIdType,
-          address: platform.address ?? null,
-        },
-      });
-      await setPayoutSelfBillingStatus(payout.id, "issued");
-    } catch (error) {
-      logger.error(
-        { error, payoutId, transferId },
-        "Self-billed invoice issuance failed after successful Transfer",
-      );
-      await setPayoutSelfBillingStatus(payout.id, "failed");
-      await emitSelfBillingFailed({
-        payoutId: payout.id,
-        campaignName: payout.campaign.name,
-        reason: "Self-billed invoice issuance failed",
-      });
-      return {
-        kind: "issuance_failed",
-        payoutId: payout.id,
-        transferId,
-        reason:
-          "Transfer succeeded but the self-billed invoice could not be issued. The payout is marked retryable.",
-      };
-    }
-  } else {
-    await setPayoutSelfBillingStatus(payout.id, "issued");
+async function executeTransfer(prepared: Prepared): Promise<Transferred> {
+  const { payout, eurAmountCents, brandToEurFxRate, sourceTransactionId } =
+    prepared;
+  const creator = payout.lineItem!.creator!;
+  const stripeAccountId = creator.stripeAccountId!;
+
+  const transfer = await createStripeTransfer({
+    eurAmountCents,
+    stripeAccountId,
+    campaignId: payout.campaignId,
+    payoutId: payout.id,
+    sourceTransactionId,
+    idempotencyKey: `payout-${payout.id}`,
+  });
+
+  let creatorAmountCents: number | null = null;
+  let creatorCurrency: string | null = null;
+  try {
+    const settlement = await readCreatorSettlement({
+      transfer,
+      stripeAccountId,
+    });
+    creatorAmountCents = settlement.creatorAmountCents;
+    creatorCurrency = settlement.creatorCurrency;
+  } catch (error) {
+    // Non-fatal: Transfer already succeeded, admins can backfill creator-currency fields later.
+    logger.warn(
+      { error, payoutId: payout.id, transferId: transfer.id },
+      "Could not read creator settlement after successful Transfer",
+    );
   }
+
+  await updatePayoutTransfer(
+    payout.id,
+    transfer.id,
+    extractStripeTransferFields(transfer),
+    {
+      brandToEurFxRate,
+      creatorCurrency,
+      creatorCurrencyAmount: creatorAmountCents,
+    },
+  );
+
+  return {
+    payout,
+    transferId: transfer.id,
+    eurAmountCents,
+    creatorAmountCents,
+    creatorCurrency,
+  };
+}
+
+async function issueInvoice(
+  transferred: Transferred,
+): Promise<{ kind: "continue" } | ReleasePayoutResult> {
+  const { payout, transferId, creatorAmountCents, creatorCurrency } =
+    transferred;
+
+  if (payout.creatorInvoice) {
+    await setPayoutSelfBillingStatus(payout.id, "issued");
+    return { kind: "continue" };
+  }
+
+  // Self-billed invoice is denominated in the creator's settlement currency.
+  if (creatorAmountCents == null || !creatorCurrency) {
+    return markIssuanceFailed(
+      payout,
+      transferId,
+      "Creator-side settlement amount/currency unknown",
+      "Creator-side settlement amount/currency unknown. Cannot denominate the self-billed invoice",
+    );
+  }
+
+  const platform = await getPlatform();
+  if (!platform) {
+    return markIssuanceFailed(
+      payout,
+      transferId,
+      "Platform settings missing",
+      "Platform settings missing. Cannot issue self-billed invoice",
+    );
+  }
+
+  const creator = payout.lineItem!.creator!;
+  const lineItem = payout.lineItem!;
+
+  try {
+    await issueSelfBilledInvoice({
+      payout: {
+        id: payout.id,
+        selfBillingAttempt: payout.selfBillingAttempt,
+      },
+      campaign: {
+        id: payout.campaign.id,
+        referenceId: payout.campaign.referenceId,
+        name: payout.campaign.name,
+      },
+      creator: {
+        id: creator.id,
+        stripeAccountId: creator.stripeAccountId!,
+        stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
+        taxId: creator.taxId,
+        taxCountry: creator.taxCountry,
+      },
+      lineItem: {
+        description: lineItem.description,
+        amountCents: creatorAmountCents,
+        currency: creatorCurrency,
+      },
+      platform: {
+        legalName: platform.legalName,
+        contactEmail: platform.contactEmail,
+        taxId: platform.taxId,
+        taxIdType: platform.taxIdType,
+        address: platform.address ?? null,
+      },
+    });
+    await setPayoutSelfBillingStatus(payout.id, "issued");
+    return { kind: "continue" };
+  } catch (error) {
+    logger.error(
+      { error, payoutId: payout.id, transferId },
+      "Self-billed invoice issuance failed after successful Transfer",
+    );
+    return markIssuanceFailed(
+      payout,
+      transferId,
+      "Self-billed invoice issuance failed",
+      "Transfer succeeded but the self-billed invoice could not be issued. The payout is marked retryable.",
+    );
+  }
+}
+
+async function markIssuanceFailed(
+  payout: NonNullable<LoadedPayout>,
+  transferId: string,
+  adminReason: string,
+  resultReason: string,
+): Promise<ReleasePayoutResult> {
+  await setPayoutSelfBillingStatus(payout.id, "failed");
+  await emitAdminEvent({
+    type: "self_billing_failed",
+    title: `Self-billed invoice issuance failed for ${payout.campaign.name}`,
+    body: `${adminReason}. The Transfer succeeded; the payout is marked retryable.`,
+    entity: "payout",
+    entityId: payout.id,
+  });
+  return {
+    kind: "issuance_failed",
+    payoutId: payout.id,
+    transferId,
+    reason: resultReason,
+  };
+}
+
+async function notify(transferred: Transferred): Promise<void> {
+  const { payout, transferId, eurAmountCents, creatorAmountCents, creatorCurrency } =
+    transferred;
+  const creator = payout.lineItem!.creator!;
+  const lineItemAmount = payout.lineItem!.amount;
+  const brandCurrency = (
+    payout.currency ||
+    payout.campaign.currency ||
+    "EUR"
+  ).toUpperCase();
 
   logger.info(
     {
@@ -390,7 +504,7 @@ export async function releasePayoutCore({
       transferId,
       campaignId: payout.campaignId,
       creatorId: creator.id,
-      amountCents,
+      amountCents: lineItemAmount,
       brandCurrency,
       eurAmountCents,
       creatorCurrency,
@@ -406,15 +520,8 @@ export async function releasePayoutCore({
     creatorAmountCents,
     creatorCurrency,
     fallbackEurAmountCents:
-      eurAmountCents ?? payout.stripeTransferAmount ?? amountCents,
+      eurAmountCents ?? payout.stripeTransferAmount ?? lineItemAmount,
   });
-
-  return {
-    kind: "released",
-    payoutId: payout.id,
-    transferId,
-    amountCents,
-  };
 }
 
 /**
@@ -460,48 +567,9 @@ export async function releaseAutoPayoutsForCampaign(
     }
 
     try {
-      const result = await releasePayoutCore({ payoutId: payout.id });
+      const result = await releasePayout({ payoutId: payout.id });
       results.push(result);
-      switch (result.kind) {
-        case "released":
-          logger.info(
-            {
-              payoutId: result.payoutId,
-              transferId: result.transferId,
-              campaignId,
-            },
-            "Automatic payout released to creator",
-          );
-          break;
-        case "already_released":
-          logger.info(
-            { payoutId: result.payoutId },
-            "Auto-release skipped: payout already released",
-          );
-          break;
-        case "deferred":
-          logger.info(
-            { payoutId: result.payoutId, reason: result.reason },
-            "Auto-release deferred",
-          );
-          break;
-        case "ineligible":
-          logger.warn(
-            { payoutId: result.payoutId, reason: result.reason },
-            "Auto-release skipped: payout ineligible",
-          );
-          break;
-        case "issuance_failed":
-          logger.error(
-            {
-              payoutId: result.payoutId,
-              transferId: result.transferId,
-              reason: result.reason,
-            },
-            "Auto-release: Transfer succeeded but self-billed invoice issuance failed",
-          );
-          break;
-      }
+      logAutoReleaseResult(result, campaignId);
     } catch (error) {
       logger.error(
         { error, payoutId: payout.id, campaignId },
@@ -512,20 +580,45 @@ export async function releaseAutoPayoutsForCampaign(
   return results;
 }
 
-async function emitSelfBillingFailed({
-  payoutId,
-  campaignName,
-  reason,
-}: {
-  payoutId: string;
-  campaignName: string;
-  reason: string;
-}) {
-  await emitAdminEvent({
-    type: "self_billing_failed",
-    title: `Self-billed invoice issuance failed for ${campaignName}`,
-    body: `${reason}. The Transfer succeeded; the payout is marked retryable.`,
-    entity: "payout",
-    entityId: payoutId,
-  });
+function logAutoReleaseResult(result: ReleasePayoutResult, campaignId: string) {
+  switch (result.kind) {
+    case "released":
+      logger.info(
+        {
+          payoutId: result.payoutId,
+          transferId: result.transferId,
+          campaignId,
+        },
+        "Automatic payout released to creator",
+      );
+      break;
+    case "already_released":
+      logger.info(
+        { payoutId: result.payoutId },
+        "Auto-release skipped: payout already released",
+      );
+      break;
+    case "deferred":
+      logger.info(
+        { payoutId: result.payoutId, reason: result.reason },
+        "Auto-release deferred",
+      );
+      break;
+    case "ineligible":
+      logger.warn(
+        { payoutId: result.payoutId, reason: result.reason },
+        "Auto-release skipped: payout ineligible",
+      );
+      break;
+    case "issuance_failed":
+      logger.error(
+        {
+          payoutId: result.payoutId,
+          transferId: result.transferId,
+          reason: result.reason,
+        },
+        "Auto-release: Transfer succeeded but self-billed invoice issuance failed",
+      );
+      break;
+  }
 }

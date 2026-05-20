@@ -32,7 +32,7 @@ export type EligibilityVerdict =
   | { allowed: false; reason: string };
 
 /**
- * Mirrors server-side gates in `releasePayoutCore`. Order matches the
+ * Mirrors server-side gates in `releasePayout`. Order matches the
  * server so the first failing gate surfaces the most actionable tooltip.
  * Verified-creator and self-billing gates require live Stripe state and
  * are only enforced server-side.

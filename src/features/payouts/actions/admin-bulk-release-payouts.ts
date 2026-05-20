@@ -1,6 +1,6 @@
 "use server";
 
-import { releasePayoutCore } from "@/features/payouts/release-payout";
+import { releasePayout } from "@/features/payouts/release-payout";
 import { bulkReleasePayoutIdsSchema } from "@/features/payouts/schema";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -19,7 +19,7 @@ export type BulkReleaseResult = {
 };
 
 /**
- * Releases each payout via `releasePayoutCore`. Failures are aggregated rather
+ * Releases each payout via `releasePayout`. Failures are aggregated rather
  * than thrown so one bad row doesn't abort the batch.
  */
 export const adminBulkReleasePayoutsAction = adminActionClient
@@ -50,7 +50,7 @@ export const adminBulkReleasePayoutsAction = adminActionClient
 
     for (const payoutId of ids) {
       try {
-        const result = await releasePayoutCore({ payoutId });
+        const result = await releasePayout({ payoutId });
         switch (result.kind) {
           case "released":
           case "already_released":
