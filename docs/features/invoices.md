@@ -6,12 +6,12 @@ For the high-level flow (campaign → invoice → payment → payout), see [`bil
 
 ## Model
 
-| Field             | Purpose                        |
-| ----------------- | ------------------------------ |
-| `stripeInvoiceId` | Links to the Stripe Invoice    |
-| `brandId`         | Which brand the invoice is for |
-| `campaignId`      | Which campaign (required)      |
-| `currency`        | Snapshot of the campaign's currency at invoice creation |
+| Field             | Purpose                                                             |
+| ----------------- | ------------------------------------------------------------------- |
+| `stripeInvoiceId` | Links to the Stripe Invoice                                         |
+| `brandId`         | Which brand the invoice is for                                      |
+| `campaignId`      | Which campaign (required)                                           |
+| `currency`        | Snapshot of the campaign's currency at invoice creation             |
 | `stripeInvoice*`  | Denormalized Stripe fields (status, amount, dates, hosted URL, PDF) |
 
 ### Denormalized Stripe fields
@@ -24,7 +24,7 @@ Invoice financial data (amounts, status, dates, hosted URLs, PDFs) is cached loc
 
 `Brand.currency` (ISO 4217, default `"EUR"`) is the source of truth during negotiation. Stripe's `Customer.currency` is a downstream constraint that locks on the first finalized invoice in that currency.
 
-- **One-way sync.** Stripe's `Customer.currency` is read-only and is set automatically by Stripe when the first invoice is finalized. We write the negotiated currency to the Stripe Customer's `metadata.eggflame_currency` at creation time so it round-trips to the Stripe dashboard. There is no reverse webhook sync — `customer.updated` does not carry meaningful currency changes for this flow.
+- **One-way sync.** Stripe's `Customer.currency` is read-only and is set automatically by Stripe when the first invoice is finalized. We write the negotiated currency to the Stripe Customer's `metadata.currency` at creation time so it round-trips to the Stripe dashboard. There is no reverse webhook sync — `customer.updated` does not carry meaningful currency changes for this flow.
 - **Locking.** `Brand.currency` is editable until any of the brand's invoices is finalized (i.e. `stripeInvoiceStatus` is anything other than `null` or `"draft"`). After that, the admin form renders the field read-only with "Locked by the first finalized invoice." `adminSaveBillingInfoAction` enforces this server-side; `isBrandCurrencyLocked()` lives in `features/brands/db.ts`.
 
 ### Invoice currency
@@ -58,10 +58,10 @@ There is no in-app pay-invoice surface. Brands pay through the **Stripe-hosted i
 
 ## Routes
 
-| Route                  | Role  | Purpose                                  |
-| ---------------------- | ----- | ---------------------------------------- |
-| `/admin/invoices`      | Admin | List all invoices                        |
-| `/admin/invoices/[id]` | Admin | Invoice detail + per-payout release      |
+| Route                  | Role  | Purpose                             |
+| ---------------------- | ----- | ----------------------------------- |
+| `/admin/invoices`      | Admin | List all invoices                   |
+| `/admin/invoices/[id]` | Admin | Invoice detail + per-payout release |
 
 The detail page also surfaces the line-item-level payout release buttons — that flow lives in [`payouts.md`](./payouts.md#payout-release).
 
@@ -76,10 +76,10 @@ The endpoint is described in full in [`payouts.md`](./payouts.md#stripe-webhooks
 
 ## Key files
 
-| File                                    | Purpose                                       |
-| --------------------------------------- | --------------------------------------------- |
-| `features/invoices/stripe.ts`           | Stripe Invoice helpers                        |
-| `features/invoices/db.ts`               | Invoice DB queries + enrichment               |
+| File                                    | Purpose                                           |
+| --------------------------------------- | ------------------------------------------------- |
+| `features/invoices/stripe.ts`           | Stripe Invoice helpers                            |
+| `features/invoices/db.ts`               | Invoice DB queries + enrichment                   |
 | `features/invoices/campaign-invoice.ts` | Auto-invoice + payout orchestration on activation |
-| `features/invoices/webhooks.ts`         | `invoice.paid` handler                        |
-| `features/invoices/actions/`            | Server actions: admin create invoice          |
+| `features/invoices/webhooks.ts`         | `invoice.paid` handler                            |
+| `features/invoices/actions/`            | Server actions: admin create invoice              |

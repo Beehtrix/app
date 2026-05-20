@@ -14,19 +14,19 @@ Verify the full brand CRUD path: create, list, detail page tabs (Overview / Peop
 
 Use the values below or adjust to anything that doesn't collide with brands already in your DB.
 
-| Field | Value |
-|---|---|
-| Brand name | `Acme Test` |
-| Owner name | `Acme Owner` |
-| Owner email | a fresh address, e.g. `acme-owner@example.com` |
-| Billing email | (leave blank — should default to owner) |
-| Currency | EUR |
-| Address line 1 | `1 Test Street` |
-| City | `Amsterdam` |
-| Postal code | `1011AA` |
-| Country | Netherlands |
-| Payment terms | 30 |
-| Tax ID | `NL123456789B01` |
+| Field          | Value                                          |
+| -------------- | ---------------------------------------------- |
+| Brand name     | `Acme Test`                                    |
+| Owner name     | `Acme Owner`                                   |
+| Owner email    | a fresh address, e.g. `acme-owner@example.com` |
+| Billing email  | (leave blank — should default to owner)        |
+| Currency       | EUR                                            |
+| Address line 1 | `1 Test Street`                                |
+| City           | `Amsterdam`                                    |
+| Postal code    | `1011AA`                                       |
+| Country        | Netherlands                                    |
+| Payment terms  | 30                                             |
+| Tax ID         | `NL123456789B01`                               |
 
 If "Acme Test" already exists, append your initials or a number.
 
@@ -45,7 +45,7 @@ If "Acme Test" already exists, append your initials or a number.
    **Expect:** Sticky footer status flips from "Fill in N required fields…" to "Ready to create — saved as draft on this device". **Create brand** becomes enabled.
 6. **Do:** Click **Create brand**.
    **Expect:** Button shows a spinner briefly. Toast "Brand created". Redirect to `/admin/brands/<id>` (the new brand's detail page).
-7. **Expect (Window B):** Refresh https://dashboard.stripe.com/test/customers. A new Customer with your brand name appears, email matching the billing email. Open it — Metadata should include `eggflame_currency: EUR` and `eggflame_brand_id` matching the URL `<id>`.
+7. **Expect (Window B):** Refresh https://dashboard.stripe.com/test/customers. A new Customer with your brand name appears, email matching the billing email. Open it — Metadata should include `currency: EUR` and `brand_id` matching the URL `<id>`.
 
 ---
 
@@ -103,22 +103,27 @@ Repeat section A with a different name (e.g. `Beta Test`) and a different owner 
 ## Failure modes
 
 ### F1. Required-field validation
+
 1. **Do:** Visit `/admin/brands/new`, type a name only, then try clicking **Create brand**.
    **Expect:** Button is disabled. Sticky footer status reads "Fill in N required fields to create". No network request.
 
 ### F2. Invalid email format
+
 1. **Do:** Enter Owner email `not-an-email`. Tab out.
    **Expect:** Inline field error.
 
 ### F3. Discard with dirty form
+
 1. **Do:** On `/admin/brands/new`, type a brand name, then click **Discard** in the sticky footer.
    **Expect:** An AlertDialog "Discard \<name\>?" with "Keep editing" / "Discard changes" buttons. Click **Discard changes** → navigates back to `/admin/brands`, the localStorage draft is cleared.
 
 ### F4. Draft restore
+
 1. **Do:** Start a new brand. Fill some fields. Refresh the page (Cmd+R) before submitting.
    **Expect:** On reload, a success toast "Restored your unsaved brand" appears with a "Discard" action. The form pre-fills with what you typed.
 
 ### F5. Duplicate owner email
+
 1. **Do:** Try creating another brand with the same owner email used in section A.
    **Expect:** Submission fails with a toast error (server rejects the duplicate user). The form remains filled.
 

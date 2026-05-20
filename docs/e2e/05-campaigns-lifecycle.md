@@ -8,12 +8,12 @@ Verify the campaign status state machine: `draft → active → completed | canc
 
 From `src/features/campaigns/status.ts`:
 
-| From | Allowed next | Disallowed |
-|---|---|---|
-| `draft` | `active`, `cancelled` | `completed` (must activate first) |
-| `active` | `completed`, `cancelled` | `draft` (no rewind) |
-| `completed` | — | terminal |
-| `cancelled` | — | terminal |
+| From        | Allowed next             | Disallowed                        |
+| ----------- | ------------------------ | --------------------------------- |
+| `draft`     | `active`, `cancelled`    | `completed` (must activate first) |
+| `active`    | `completed`, `cancelled` | `draft` (no rewind)               |
+| `completed` | —                        | terminal                          |
+| `cancelled` | —                        | terminal                          |
 
 The Overview tab on a campaign shows a workflow stepper with the next-step CTA (e.g. "Activate campaign", "Mark as completed"). A separate "Cancel campaign" button appears alongside while cancellation is still possible.
 
@@ -38,7 +38,7 @@ Throughout this doc, `<spring-launch-id>` and `<second-id>` refer to the URL ids
 3. **Do:** Click **Activate campaign** in the dialog.
    **Expect:** Spinner, toast confirming. Dialog closes. Status badge flips to **Active**. The "Activate campaign" CTA disappears; "Mark as completed" appears as the next CTA, with "Cancel campaign" still available.
 4. **Expect:** Line items tab — the line items table is now **read-only** (no edit/delete icons, no "Add line item" button). The Platform fee row is read-only.
-5. **Expect (Window B — Stripe):** Within ~5 seconds, a new Invoice appears in https://dashboard.stripe.com/test/invoices. Status: **draft** (assuming the brand has `autoFinalizeInvoices = false`). Customer matches the campaign's brand. Amount = €2,645.00. Metadata includes `eggflame_campaign_id` matching the URL.
+5. **Expect (Window B — Stripe):** Within ~5 seconds, a new Invoice appears in https://dashboard.stripe.com/test/invoices. Status: **draft** (assuming the brand has `autoFinalizeInvoices = false`). Customer matches the campaign's brand. Amount = €2,645.00. Metadata includes `campaign_id` matching the URL.
 6. **Expect:** Payouts tab on the campaign detail page — two payout rows now exist (one per line item), both with status **awaiting_payment** (invoice not paid yet).
 
 ---
@@ -87,18 +87,22 @@ Throughout this doc, `<spring-launch-id>` and `<second-id>` refer to the URL ids
 ## Failure modes
 
 ### F1. Cannot un-cancel
+
 1. **Do:** On the cancelled campaign from section E, inspect the Overview tab.
    **Expect:** No status-change CTAs. Workflow stepper terminal.
 
 ### F2. Cannot un-complete
+
 1. **Do:** On `Spring Launch` (completed), inspect the Overview tab.
    **Expect:** No status-change CTAs. Workflow stepper terminal.
 
 ### F3. Cannot skip draft → completed
+
 1. **Expect:** There is no "Mark as completed" button while in draft. Only "Activate campaign" and "Cancel campaign" appear. The state machine enforces it both client- and server-side.
 
 ### F4. Activation with no verified creators on line items
-This is hard to reproduce after 03-creators. To exercise it: create a campaign whose line items reference an *unverified* creator (you'd need to manually link one via Prisma Studio). On activation, the server action throws and the dialog shows an error toast.
+
+This is hard to reproduce after 03-creators. To exercise it: create a campaign whose line items reference an _unverified_ creator (you'd need to manually link one via Prisma Studio). On activation, the server action throws and the dialog shows an error toast.
 
 ---
 

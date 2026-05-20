@@ -27,7 +27,7 @@ Verify the brand-side billing path end-to-end: invoice list, manual invoice crea
 
 The Eggflame admin UI does **not** include a finalize button (auto-finalize is a brand-level toggle covered in 02-brands section F). To finalize a one-off draft, go to Stripe.
 
-1. **Do (Window B):** Open the matching invoice in https://dashboard.stripe.com/test/invoices (filter by metadata: `eggflame_campaign_id = <spring-launch-id>`).
+1. **Do (Window B):** Open the matching invoice in https://dashboard.stripe.com/test/invoices (filter by metadata: `campaign_id = <spring-launch-id>`).
 2. **Do:** Click **Finalize invoice**. Then **Send invoice** (Stripe emails the brand owner, though in test mode no email actually leaves).
    **Expect (Eggflame):** Within ~10 seconds, refresh the local invoice list. The invoice status flips to **open** (Stripe's terminology). A `hosted_invoice_url` is now available.
 

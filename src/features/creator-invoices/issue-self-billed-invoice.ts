@@ -1,7 +1,7 @@
-import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
+import type Stripe from "stripe";
 import { isEuCountry } from "./eu-countries";
 import { formatSelfBilledLineDescription } from "./line-description";
 
@@ -145,7 +145,7 @@ async function ensureBuyerCustomer({
             ],
           }
         : {}),
-      metadata: { eggflame_role: "platform_buyer" },
+      metadata: { role: "platform_buyer" },
     },
     {
       stripeAccount: creator.stripeAccountId,
@@ -232,9 +232,9 @@ export async function issueSelfBilledInvoice(
       footer,
       issuer: { type: "self" },
       metadata: {
-        eggflame_payout_id: payout.id,
-        eggflame_campaign_id: campaign.id,
-        eggflame_creator_id: creator.id,
+        payout_id: payout.id,
+        campaign_id: campaign.id,
+        creator_id: creator.id,
       },
     },
     {
