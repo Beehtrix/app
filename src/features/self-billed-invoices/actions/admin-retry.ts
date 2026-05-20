@@ -1,9 +1,9 @@
 "use server";
 
-import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue-self-billed-invoice";
 import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
-import { retrySelfBilledInvoiceSchema } from "@/features/payouts/schema";
 import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
+import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
+import { retrySelfBilledInvoiceSchema } from "@/features/self-billed-invoices/schemas";
 import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";

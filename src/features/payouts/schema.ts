@@ -28,10 +28,3 @@ export type BulkReleasePayoutIdsInput = z.infer<
   typeof bulkReleasePayoutIdsSchema
 >;
 
-export const retrySelfBilledInvoiceSchema = z.object({
-  payoutId: z.string().min(1, "Payout ID is required"),
-});
-
-export type RetrySelfBilledInvoiceInput = z.infer<
-  typeof retrySelfBilledInvoiceSchema
->;

@@ -9,7 +9,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/features/self-billed-invoices/issue-self-billed-invoice", () => ({
+vi.mock("@/features/self-billed-invoices/issue", () => ({
   issueSelfBilledInvoice: vi.fn(),
 }));
 
@@ -55,7 +55,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue-self-billed-invoice";
+import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {

@@ -1,4 +1,4 @@
-import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue-self-billed-invoice";
+import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
 import { emitAdminEvent } from "@/features/notifications/admin";

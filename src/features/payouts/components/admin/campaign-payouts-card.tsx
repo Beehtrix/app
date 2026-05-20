@@ -11,8 +11,8 @@ import {
 import { releasablePayoutGate } from "@/features/payouts/eligibility";
 import type { EnrichedPayout } from "@/features/payouts/db";
 import { formatCurrency } from "@/lib/format";
+import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
 import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
-import { RetrySelfBilledInvoiceButton } from "./retry-self-billed-invoice-button";
 
 function getPayoutStatus(payout: EnrichedPayout, invoicePaid: boolean) {
   if (payout.transfer) return "released";

@@ -3,7 +3,12 @@ import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import type Stripe from "stripe";
-import { isEuCountry } from "./eu-countries";
+import {
+  createSelfBilledInvoice,
+  findSelfBilledInvoiceByPayoutId,
+} from "./db";
+import { selfBilledInvoiceFooter } from "./footer";
+import { idempotencyKey } from "./idempotency";
 import { formatSelfBilledLineDescription } from "./line-description";
 
 /**
@@ -15,24 +20,6 @@ export type IssueSelfBilledInvoiceResult = {
   selfBilledInvoiceId: string;
   stripeInvoiceId: string;
 };
-
-/**
- * Footer text for self-billed invoices. EU VAT-registered businesses get the
- * reverse-charge statement required by EU VAT Directive art. 224; everyone else gets "Outside scope of EU VAT".
- */
-export function selfBilledInvoiceFooter({
-  taxId,
-  taxCountry,
-}: {
-  taxId?: string | null;
-  taxCountry?: string | null;
-}): string {
-  const isEuVatRegisteredBusiness = Boolean(taxId) && isEuCountry(taxCountry);
-  if (isEuVatRegisteredBusiness) {
-    return "Self-billing. Invoice issued by the customer on behalf of the supplier. VAT reverse charge: VAT to be accounted for by the recipient (Article 196 of Council Directive 2006/112/EC).";
-  }
-  return "Outside scope of EU VAT.";
-}
 
 type Platform = {
   legalName: string;
@@ -84,9 +71,6 @@ export type IssueSelfBilledInvoiceInput = {
   lineItem: LineItem;
   platform: Platform;
 };
-
-const idempotency = (payout: Payout, suffix: string) =>
-  `payout_${payout.id}_a${payout.selfBillingAttempt}_${suffix}`;
 
 async function ensureBuyerCustomer({
   creator,
@@ -150,7 +134,11 @@ async function ensureBuyerCustomer({
     },
     {
       stripeAccount: creator.stripeAccountId,
-      idempotencyKey: idempotency(payout, "buyer_customer"),
+      idempotencyKey: idempotencyKey(
+        payout.id,
+        payout.selfBillingAttempt,
+        "buyer_customer",
+      ),
     },
   );
 
@@ -170,9 +158,7 @@ export async function issueSelfBilledInvoice(
   // Idempotency at the persistence layer: if we already have a row for
   // this payout, return it. The Stripe-side idempotency keys protect the
   // intermediate steps if we crashed before persisting.
-  const existing = await db.selfBilledInvoice.findUnique({
-    where: { payoutId: payout.id },
-  });
+  const existing = await findSelfBilledInvoiceByPayoutId(payout.id);
   if (existing) {
     return {
       selfBilledInvoiceId: existing.id,
@@ -210,7 +196,11 @@ export async function issueSelfBilledInvoice(
     },
     {
       stripeAccount: stripeAccountId,
-      idempotencyKey: idempotency(payout, "invoice_item"),
+      idempotencyKey: idempotencyKey(
+        payout.id,
+        payout.selfBillingAttempt,
+        "invoice_item",
+      ),
     },
   );
 
@@ -240,7 +230,11 @@ export async function issueSelfBilledInvoice(
     },
     {
       stripeAccount: stripeAccountId,
-      idempotencyKey: idempotency(payout, "invoice"),
+      idempotencyKey: idempotencyKey(
+        payout.id,
+        payout.selfBillingAttempt,
+        "invoice",
+      ),
     },
   );
 
@@ -254,7 +248,11 @@ export async function issueSelfBilledInvoice(
     {},
     {
       stripeAccount: stripeAccountId,
-      idempotencyKey: idempotency(payout, "invoice_finalize"),
+      idempotencyKey: idempotencyKey(
+        payout.id,
+        payout.selfBillingAttempt,
+        "invoice_finalize",
+      ),
     },
   );
 
@@ -269,29 +267,31 @@ export async function issueSelfBilledInvoice(
           { paid_out_of_band: true },
           {
             stripeAccount: stripeAccountId,
-            idempotencyKey: idempotency(payout, "invoice_pay"),
+            idempotencyKey: idempotencyKey(
+              payout.id,
+              payout.selfBillingAttempt,
+              "invoice_pay",
+            ),
           },
         );
 
-  const created = await db.selfBilledInvoice.create({
-    data: {
-      stripeInvoiceId: invoiceId,
-      stripeAccountId,
-      payoutId: payout.id,
-      campaignId: campaign.id,
-      creatorId: creator.id,
-      stripeInvoiceNumber: paid.number ?? finalized.number ?? null,
-      stripeInvoiceStatus: paid.status ?? finalized.status ?? null,
-      stripeInvoiceAmount: paid.amount_due ?? finalized.amount_due ?? null,
-      stripeInvoiceCurrency: paid.currency ?? finalized.currency ?? null,
-      stripeInvoiceHostedUrl:
-        paid.hosted_invoice_url ?? finalized.hosted_invoice_url ?? null,
-      stripeInvoicePdf: paid.invoice_pdf ?? finalized.invoice_pdf ?? null,
-      stripeInvoicePaidAt:
-        typeof paid.status_transitions?.paid_at === "number"
-          ? new Date(paid.status_transitions.paid_at * 1000)
-          : null,
-    },
+  const created = await createSelfBilledInvoice({
+    stripeInvoiceId: invoiceId,
+    stripeAccountId,
+    payoutId: payout.id,
+    campaignId: campaign.id,
+    creatorId: creator.id,
+    stripeInvoiceNumber: paid.number ?? finalized.number ?? null,
+    stripeInvoiceStatus: paid.status ?? finalized.status ?? null,
+    stripeInvoiceAmount: paid.amount_due ?? finalized.amount_due ?? null,
+    stripeInvoiceCurrency: paid.currency ?? finalized.currency ?? null,
+    stripeInvoiceHostedUrl:
+      paid.hosted_invoice_url ?? finalized.hosted_invoice_url ?? null,
+    stripeInvoicePdf: paid.invoice_pdf ?? finalized.invoice_pdf ?? null,
+    stripeInvoicePaidAt:
+      typeof paid.status_transitions?.paid_at === "number"
+        ? new Date(paid.status_transitions.paid_at * 1000)
+        : null,
   });
 
   logger.info(
