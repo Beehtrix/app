@@ -1,13 +1,3 @@
-import { formatDistanceToNow } from "date-fns";
-import {
-  ArrowRight,
-  Banknote,
-  Check,
-  FileText,
-  type LucideIcon,
-} from "lucide-react";
-import Link from "next/link";
-import type { ReactNode } from "react";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { getRecentCampaigns } from "@/features/campaigns/db";
 import { getAllInvoices, toEnrichedInvoices } from "@/features/invoices/db";
@@ -17,6 +7,11 @@ import { countPendingPayouts } from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
+import { formatDistanceToNowStrict } from "date-fns";
+import { ArrowRight, Banknote, FileText, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 type QueueRow = {
   title: string;
@@ -34,7 +29,7 @@ async function AdminPage() {
     await Promise.all([
       getAllInvoices().then(toEnrichedInvoices),
       countPendingPayouts(),
-      getRecentCampaigns(10),
+      getRecentCampaigns(5, ["draft", "active"]),
       getAdminNotificationsForUser(auth.user.id),
     ]);
   const recentNotifications = notifications.items.slice(0, 5);
@@ -55,7 +50,6 @@ async function AdminPage() {
     currency,
   });
 
-  const urgentCount = queue.filter((q) => q.tone !== "muted").length;
   const firstName = auth.user.name?.split(" ")[0] || "there";
   const now = new Date();
   const greeting = getGreeting(now);
@@ -74,17 +68,6 @@ async function AdminPage() {
             {greeting}, {firstName}
           </h1>
         </div>
-        {urgentCount === 0 ? (
-          <span className="inline-flex items-center gap-1.5 text-[13px] text-success">
-            <Check className="size-3.5" />
-            All clear
-          </span>
-        ) : (
-          <span className="text-[13px] text-muted-foreground">
-            {urgentCount} {urgentCount === 1 ? "thing needs" : "things need"}{" "}
-            your attention
-          </span>
-        )}
       </header>
 
       <Section title="Your queue">
@@ -118,28 +101,11 @@ async function AdminPage() {
         </ul>
       </Section>
 
-      <Section
-        title="Notifications"
-        action={
-          <Link
-            href="/admin/notifications"
-            className="inline-flex items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            View all
-            <ArrowRight className="size-3.5" />
-          </Link>
-        }
-      >
-        <NotificationsList
-          items={recentNotifications}
-          emptyLabel="No notifications yet."
-        />
-      </Section>
-
-      <Section
-        title="Recent campaigns"
-        action={
-          recentCampaigns.length > 0 ? (
+      <div className="flex flex-col gap-6 md:flex-row md:items-stretch">
+        <Section
+          className="flex flex-1 flex-col"
+          title="Active campaigns"
+          action={
             <Link
               href="/admin/campaigns"
               className="inline-flex items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
@@ -147,23 +113,20 @@ async function AdminPage() {
               View all
               <ArrowRight className="size-3.5" />
             </Link>
-          ) : null
-        }
-      >
-        {recentCampaigns.length === 0 ? (
-          <EmptyRow>No campaigns yet.</EmptyRow>
-        ) : (
-          <ul className="divide-y rounded-lg border">
-            {recentCampaigns.map((campaign) => (
-              <li key={campaign.id}>
-                <Link
-                  href={`/admin/campaigns/${campaign.id}`}
-                  className="group flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-muted/40"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[11px] font-semibold tracking-wide text-muted-foreground">
-                      {campaign.name.slice(0, 2).toUpperCase()}
-                    </div>
+          }
+        >
+          {recentCampaigns.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-lg border py-8 text-center text-sm text-muted-foreground">
+              No active campaigns.
+            </div>
+          ) : (
+            <ul className="divide-y rounded-lg border">
+              {recentCampaigns.map((campaign) => (
+                <li key={campaign.id}>
+                  <Link
+                    href={`/admin/campaigns/${campaign.id}`}
+                    className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-muted/40"
+                  >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium leading-tight">
                         {campaign.name}
@@ -172,21 +135,43 @@ async function AdminPage() {
                         {campaign.brand.organization.name}
                       </p>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <StatusBadge status={campaign.status} />
-                    <span className="hidden w-24 text-right text-xs text-muted-foreground tabular-nums sm:block">
-                      {formatDistanceToNow(campaign.createdAt, {
-                        addSuffix: true,
-                      })}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+                    <div className="flex shrink-0 items-center gap-4">
+                      <StatusBadge status={campaign.status} />
+                      <span className="hidden whitespace-nowrap text-right text-xs text-muted-foreground tabular-nums sm:block">
+                        {formatDistanceToNowStrict(campaign.createdAt, {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section
+          className="flex flex-1 flex-col"
+          title="Notifications"
+          action={
+            <Link
+              href="/admin/notifications"
+              className="inline-flex items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              View all
+              <ArrowRight className="size-3.5" />
+            </Link>
+          }
+        >
+          {recentNotifications.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-lg border py-8 text-center text-sm text-muted-foreground">
+              No notifications yet.
+            </div>
+          ) : (
+            <NotificationsList items={recentNotifications} />
+          )}
+        </Section>
+      </div>
     </div>
   );
 }
@@ -195,13 +180,15 @@ function Section({
   title,
   action,
   children,
+  className,
 }: {
   title: string;
   action?: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="space-y-3">
+    <section className={cn("space-y-3", className)}>
       <div className="flex items-baseline justify-between">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           {title}
@@ -252,14 +239,6 @@ function CountPill({
     <span className={`text-sm font-semibold tabular-nums ${styles}`}>
       {value}
     </span>
-  );
-}
-
-function EmptyRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-      {children}
-    </div>
   );
 }
 

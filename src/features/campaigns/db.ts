@@ -5,6 +5,7 @@ import type {
   UpdateCampaignInput,
   UpdateLineItemInput,
 } from "@/features/campaigns/schema";
+import type { CampaignStatus } from "@/features/campaigns/status";
 import { db } from "@/lib/prisma";
 
 export const getCampaigns = async () => {
@@ -68,8 +69,12 @@ export const getCampaignById = async (
   });
 };
 
-export const getRecentCampaigns = async (take: number = 5) => {
+export const getRecentCampaigns = async (
+  take: number = 5,
+  statuses?: CampaignStatus[],
+) => {
   return await db.campaign.findMany({
+    where: statuses && statuses.length > 0 ? { status: { in: statuses } } : {},
     orderBy: { createdAt: "desc" },
     take,
     select: {
