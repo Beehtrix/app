@@ -22,7 +22,6 @@ import {
   PLATFORM_LABELS,
   PlatformIcon,
 } from "@/components/shared/platform-icon";
-import { StatusBadge } from "@/components/shared/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +33,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   InputGroup,
@@ -149,7 +155,6 @@ export function CampaignCreatePage({
 }: CampaignCreatePageProps) {
   const router = useRouter();
   const [discardOpen, setDiscardOpen] = React.useState(false);
-  const [editingRef, setEditingRef] = React.useState(false);
   const [pendingBrandSwap, setPendingBrandSwap] = React.useState<{
     brandId: string;
     fromCurrency: string;
@@ -338,41 +343,81 @@ export function CampaignCreatePage({
       </Link>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-10">
-        <header className="space-y-2">
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <input
-                {...field}
-                placeholder="Untitled campaign"
-                aria-label="Campaign name"
-                className="w-full border-0 bg-transparent font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40"
-              />
-            )}
-          />
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <StatusBadge status="draft" />
-            <span>New campaign · draft until created</span>
-            <span>·</span>
-            <ReferenceIdField
-              editing={editingRef}
-              setEditing={setEditingRef}
-              control={form.control}
-            />
-          </div>
-          <Controller
-            control={form.control}
-            name="brief"
-            render={({ field }) => (
-              <Textarea
-                {...field}
-                placeholder="+ Add a brief…"
-                className="mt-2 min-h-[60px] resize-none border-0 px-0 text-sm shadow-none placeholder:text-muted-foreground focus-visible:ring-0 dark:bg-transparent"
-              />
-            )}
-          />
+        <header className="space-y-1">
+          <h1 className="font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em]">
+            New campaign
+          </h1>
+          <p className="text-xs text-muted-foreground">Draft until created</p>
         </header>
+
+        <SectionShell
+          title="Details"
+          description="Name, brief, and an optional reference for your records."
+        >
+          <FieldGroup>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid || undefined}>
+                  <FieldLabel htmlFor="name">Campaign name</FieldLabel>
+                  <Input
+                    id="name"
+                    {...field}
+                    placeholder="e.g. Spring launch"
+                    aria-invalid={fieldState.invalid || undefined}
+                  />
+                  {fieldState.error?.message ? (
+                    <FieldError>{fieldState.error.message}</FieldError>
+                  ) : null}
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="brief"
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="brief">
+                    Brief
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                      · optional
+                    </span>
+                  </FieldLabel>
+                  <Textarea
+                    id="brief"
+                    {...field}
+                    placeholder="What is this campaign about?"
+                    className="min-h-[80px]"
+                  />
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="referenceId"
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="referenceId">
+                    Reference
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                      · optional
+                    </span>
+                  </FieldLabel>
+                  <Input
+                    id="referenceId"
+                    {...field}
+                    placeholder="e.g. PO-123"
+                    className="font-mono"
+                  />
+                  <FieldDescription>
+                    Your internal reference. Appears on the invoice.
+                  </FieldDescription>
+                </Field>
+              )}
+            />
+          </FieldGroup>
+        </SectionShell>
 
         <SectionShell
           title="Brand"
@@ -880,30 +925,3 @@ export function CampaignCreatePage({
   );
 }
 
-function ReferenceIdField({
-  editing,
-  setEditing,
-  control,
-}: {
-  editing: boolean;
-  setEditing: (b: boolean) => void;
-  control: ReturnType<typeof useForm<FormValues>>["control"];
-}) {
-  return (
-    <Controller
-      control={control}
-      name="referenceId"
-      render={({ field }) => (
-        <span className="inline-flex items-center font-mono text-xs">
-          <span className="text-muted-foreground">Reference:&nbsp;</span>
-          <input
-            {...field}
-            placeholder="PO-123"
-            onBlur={() => setEditing(false)}
-            className="w-28 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/40"
-          />
-        </span>
-      )}
-    />
-  );
-}

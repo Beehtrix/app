@@ -60,26 +60,9 @@ function emptyDefaults(): FormValues {
     name: "",
     ownerName: "",
     ownerEmail: "",
-    // Country is required by Stripe at create time; the empty default
-    // is intentional so the form starts invalid and the admin must pick.
     country: "" as FormValues["country"],
-    channels: [
-      { platform: "youtube", handle: "", followerCount: undefined },
-    ],
+    channels: [{ platform: "youtube", handle: "" }],
   };
-}
-
-function formatReach(channels: FormValues["channels"]): string {
-  const total = channels.reduce(
-    (sum, c) =>
-      sum + (typeof c.followerCount === "number" ? c.followerCount : 0),
-    0,
-  );
-  if (total === 0) return "— total reach";
-  if (total >= 1_000_000)
-    return `${(total / 1_000_000).toFixed(1)}M total reach`;
-  if (total >= 1_000) return `${Math.round(total / 1_000)}K total reach`;
-  return `${total} total reach`;
 }
 
 export function CreatorCreatePage() {
@@ -98,18 +81,13 @@ export function CreatorCreatePage() {
   });
 
   const hasSubmittedRef = React.useRef(false);
-
   useDirtyGuard(form.formState.isDirty && !hasSubmittedRef.current);
 
   const { execute, status } = useAction(adminCreateCreatorAction, {
     onSuccess: ({ data }) => {
       hasSubmittedRef.current = true;
       toast.success("Creator created");
-      if (data?.orgId) {
-        router.push(`/admin/creators/${data.orgId}`);
-      } else {
-        router.push("/admin/creators");
-      }
+      router.push(data?.orgId ? `/admin/creators/${data.orgId}` : "/admin/creators");
     },
     onError: ({ error }) => {
       toast.error(error.serverError ?? "Failed to create creator");
@@ -117,20 +95,16 @@ export function CreatorCreatePage() {
   });
 
   const isPending = status === "executing";
-  const isValid = form.formState.isValid;
-  const channelsValue = form.watch("channels");
-  const requiredCount = countMissingRequired(form.getValues());
+  const values = form.watch();
+  const parsed = createCreatorSchema.safeParse(values);
+  const isValid = parsed.success;
+  const missingCount = parsed.success ? 0 : parsed.error.issues.length;
   const readinessMessage = isValid
     ? "Ready to create"
-    : `Fill in ${requiredCount} required field${requiredCount === 1 ? "" : "s"} to create`;
+    : `Fill in ${missingCount} required field${missingCount === 1 ? "" : "s"} to create`;
 
-  function onSubmit(values: FormValues) {
-    execute(values);
-  }
-
-  function handleDiscard() {
-    setDiscardOpen(false);
-    router.push("/admin/creators");
+  function onSubmit(v: FormValues) {
+    execute(v);
   }
 
   return (
@@ -145,28 +119,52 @@ export function CreatorCreatePage() {
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-10">
         <header className="space-y-1">
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <input
-                {...field}
-                placeholder="Untitled creator"
-                aria-label="Creator name"
-                className="w-full border-0 bg-transparent font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40"
-              />
-            )}
-          />
+          <h1 className="font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em]">
+            New creator
+          </h1>
           <p className="text-xs text-muted-foreground">
-            New creator · draft until created
+            Draft until created
           </p>
         </header>
 
         <SectionShell
-          title="Owner"
-          description="Primary contact for this creator."
+          title="Identity"
+          description="Creator name and primary contact."
         >
           <FieldGroup>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid || undefined}>
+                  <FieldLabel htmlFor="name">Creator name</FieldLabel>
+                  <Input
+                    id="name"
+                    {...field}
+                    placeholder="e.g. Jane Doe"
+                    aria-invalid={fieldState.invalid || undefined}
+                    onBlur={(e) => {
+                      field.onBlur();
+                      // Auto-fill owner name with creator name if still empty.
+                      const current = form.getValues("ownerName");
+                      if (!current && e.target.value.trim().length >= 2) {
+                        form.setValue("ownerName", e.target.value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }
+                    }}
+                  />
+                  {fieldState.error?.message ? (
+                    <FieldError>{fieldState.error.message}</FieldError>
+                  ) : (
+                    <FieldDescription>
+                      Visible to members and on shared documents.
+                    </FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <Controller
                 control={form.control}
@@ -181,7 +179,11 @@ export function CreatorCreatePage() {
                     />
                     {fieldState.error?.message ? (
                       <FieldError>{fieldState.error.message}</FieldError>
-                    ) : null}
+                    ) : (
+                      <FieldDescription>
+                        Defaults to creator name.
+                      </FieldDescription>
+                    )}
                   </Field>
                 )}
               />
@@ -229,8 +231,7 @@ export function CreatorCreatePage() {
                       <FieldError>{fieldState.error.message}</FieldError>
                     ) : (
                       <FieldDescription>
-                        Can&apos;t be changed after the Stripe account is
-                        created.
+                        Can&apos;t be changed after the Stripe account is created.
                       </FieldDescription>
                     )}
                   </Field>
@@ -241,114 +242,73 @@ export function CreatorCreatePage() {
         </SectionShell>
 
         <SectionShell
-          title="Channels & reach"
-          description="At least one channel is required."
+          title="Channels"
+          description="At least one channel is required. Follower counts are pulled later via API."
         >
-          <div className="flex items-baseline justify-end">
-            <p className="text-xs text-muted-foreground">
-              {fields.length} channel{fields.length === 1 ? "" : "s"} ·{" "}
-              {formatReach(channelsValue ?? [])}
-            </p>
-          </div>
-
           <div className="rounded-md border">
-            <div className="grid grid-cols-[200px_1fr_140px_40px] gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
+            <div className="grid grid-cols-[200px_1fr_40px] gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
               <span>PLATFORM</span>
               <span>HANDLE</span>
-              <span className="text-right">FOLLOWERS</span>
               <span />
             </div>
 
-            {fields.map((row, index) => {
-              return (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-[200px_1fr_140px_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
+            {fields.map((row, index) => (
+              <div
+                key={row.id}
+                className="grid grid-cols-[200px_1fr_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
+              >
+                <Controller
+                  control={form.control}
+                  name={`channels.${index}.platform`}
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger className="h-9 text-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PLATFORM_OPTIONS.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            <span className="inline-flex items-center gap-2">
+                              <PlatformIcon platform={p} size={14} />
+                              {PLATFORM_LABELS[p]}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <Controller
+                  control={form.control}
+                  name={`channels.${index}.handle`}
+                  render={({ field, fieldState }) => (
+                    <Input
+                      {...field}
+                      placeholder="@handle"
+                      aria-invalid={fieldState.invalid || undefined}
+                      className="h-9 text-sm"
+                    />
+                  )}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => remove(index)}
+                  disabled={fields.length === 1}
+                  aria-label="Remove channel"
                 >
-                  <Controller
-                    control={form.control}
-                    name={`channels.${index}.platform`}
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className="h-9 text-sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {PLATFORM_OPTIONS.map((p) => (
-                            <SelectItem key={p} value={p}>
-                              <span className="inline-flex items-center gap-2">
-                                <PlatformIcon platform={p} size={14} />
-                                {PLATFORM_LABELS[p]}
-                              </span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name={`channels.${index}.handle`}
-                    render={({ field, fieldState }) => (
-                      <Input
-                        {...field}
-                        placeholder="@handle"
-                        aria-invalid={fieldState.invalid || undefined}
-                        className="h-9 text-sm"
-                      />
-                    )}
-                  />
-                  <Controller
-                    control={form.control}
-                    name={`channels.${index}.followerCount`}
-                    render={({ field }) => (
-                      <Input
-                        type="number"
-                        value={field.value ?? ""}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value === ""
-                              ? undefined
-                              : Number(e.target.value),
-                          )
-                        }
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                        placeholder="0"
-                        className="h-9 text-right text-sm"
-                      />
-                    )}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => remove(index)}
-                    disabled={fields.length === 1}
-                    aria-label="Remove channel"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </div>
-              );
-            })}
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            ))}
 
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="w-full justify-center rounded-none rounded-b-md text-xs text-muted-foreground hover:bg-muted/50"
-              onClick={() =>
-                append({
-                  platform: "youtube",
-                  handle: "",
-                  followerCount: undefined,
-                })
-              }
+              onClick={() => append({ platform: "youtube", handle: "" })}
             >
               <Plus className="size-3.5" />
               Add channel
@@ -373,9 +333,7 @@ export function CreatorCreatePage() {
               Discard
             </Button>
             <Button type="submit" disabled={!isValid || isPending}>
-              {isPending ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : null}
+              {isPending ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
               Create creator
             </Button>
           </div>
@@ -392,7 +350,7 @@ export function CreatorCreatePage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDiscard}>
+            <AlertDialogAction onClick={() => router.push("/admin/creators")}>
               Discard changes
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -400,16 +358,4 @@ export function CreatorCreatePage() {
       </AlertDialog>
     </div>
   );
-}
-
-function countMissingRequired(values: FormValues): number {
-  let n = 0;
-  if (!values.name || values.name.length < 2) n += 1;
-  if (!values.ownerName || values.ownerName.length < 2) n += 1;
-  if (!values.ownerEmail) n += 1;
-  if (!values.country) n += 1;
-  for (const c of values.channels ?? []) {
-    if (!c.handle) n += 1;
-  }
-  return n;
 }

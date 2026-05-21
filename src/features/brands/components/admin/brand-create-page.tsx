@@ -116,11 +116,13 @@ export function BrandCreatePage() {
   });
 
   const isPending = status === "executing";
-  const isValid = form.formState.isValid;
-  const requiredCount = countMissingRequired(form.getValues());
+  const values = form.watch();
+  const parsed = createBrandSchema.safeParse(values);
+  const isValid = parsed.success;
+  const missingCount = parsed.success ? 0 : parsed.error.issues.length;
   const readinessMessage = isValid
     ? "Ready to create"
-    : `Fill in ${requiredCount} required field${requiredCount === 1 ? "" : "s"} to create`;
+    : `Fill in ${missingCount} required field${missingCount === 1 ? "" : "s"} to create`;
 
   function onSubmit(values: FormValues) {
     execute(values);
@@ -130,8 +132,6 @@ export function BrandCreatePage() {
     setDiscardOpen(false);
     router.push("/admin/brands");
   }
-
-  const nameValue = form.watch("name");
 
   return (
     <div className="pb-32">
@@ -145,28 +145,39 @@ export function BrandCreatePage() {
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-10">
         <header className="space-y-1">
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <input
-                {...field}
-                placeholder="Untitled brand"
-                aria-label="Brand name"
-                className="w-full border-0 bg-transparent font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em] outline-none placeholder:text-muted-foreground/40"
-              />
-            )}
-          />
-          <p className="text-xs text-muted-foreground">
-            New brand · draft until created
-          </p>
+          <h1 className="font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em]">
+            New brand
+          </h1>
+          <p className="text-xs text-muted-foreground">Draft until created</p>
         </header>
 
         <SectionShell
-          title="Contact Person"
-          description="The contact person for this brand."
+          title="Identity"
+          description="Brand name and primary contact."
         >
           <FieldGroup>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid || undefined}>
+                  <FieldLabel htmlFor="name">Brand name</FieldLabel>
+                  <Input
+                    id="name"
+                    {...field}
+                    placeholder="e.g. Acme Co."
+                    aria-invalid={fieldState.invalid || undefined}
+                  />
+                  {fieldState.error?.message ? (
+                    <FieldError>{fieldState.error.message}</FieldError>
+                  ) : (
+                    <FieldDescription>
+                      Visible to members and on shared documents.
+                    </FieldDescription>
+                  )}
+                </Field>
+              )}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <Controller
                 control={form.control}
@@ -471,9 +482,7 @@ export function BrandCreatePage() {
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Discard {nameValue ? nameValue : "this brand"}?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Discard this brand?</AlertDialogTitle>
             <AlertDialogDescription>
               Your changes haven&apos;t been saved. This can&apos;t be undone.
             </AlertDialogDescription>
@@ -490,17 +499,3 @@ export function BrandCreatePage() {
   );
 }
 
-function countMissingRequired(values: FormValues): number {
-  let n = 0;
-  if (!values.name || values.name.length < 2) n += 1;
-  if (!values.ownerName || values.ownerName.length < 2) n += 1;
-  if (!values.ownerEmail) n += 1;
-  if (!values.billingEmail) n += 1;
-  if (!values.currency) n += 1;
-  if (!values.billingAddress?.line1) n += 1;
-  if (!values.billingAddress?.city) n += 1;
-  if (!values.billingAddress?.postalCode) n += 1;
-  if (!values.billingAddress?.country) n += 1;
-  if (!values.paymentTerms) n += 1;
-  return n;
-}
