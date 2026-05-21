@@ -43,29 +43,42 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminSaveBillingInfoAction } from "@/features/brands/actions";
+import { isEuTaxCountry } from "@/features/brands/eu-tax";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { cn } from "@/lib/utils";
 
-const schema = z.object({
-  billingEmail: z.email("Invalid email address"),
-  line1: z.string().min(1, "Address line 1 is required"),
-  line2: z.string().optional(),
-  city: z.string().min(1, "City is required"),
-  state: z.string().optional(),
-  postalCode: z.string().min(1, "Postal code is required"),
-  country: z.string().min(1, "Country is required"),
-  taxId: z.string().min(1, "Tax ID is required"),
-  taxIdType: z.string().optional(),
-  currency: z
-    .string()
-    .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code"),
-  paymentTerms: z
-    .number()
-    .int()
-    .min(1, "Must be at least 1 day")
-    .max(365, "Must be at most 365 days"),
-  autoFinalizeInvoices: z.boolean(),
-});
+const schema = z
+  .object({
+    billingEmail: z.email("Invalid email address"),
+    line1: z.string().min(1, "Address line 1 is required"),
+    line2: z.string().optional(),
+    city: z.string().min(1, "City is required"),
+    state: z.string().optional(),
+    postalCode: z.string().min(1, "Postal code is required"),
+    country: z.string().min(1, "Country is required"),
+    taxId: z.string(),
+    taxIdType: z.string().optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code"),
+    paymentTerms: z
+      .number()
+      .int()
+      .min(1, "Must be at least 1 day")
+      .max(365, "Must be at most 365 days"),
+    autoFinalizeInvoices: z.boolean(),
+  })
+  .superRefine((val, ctx) => {
+    // Tax ID is required for EU brands (VAT obligation); for non-EU brands
+    // it's optional since they typically don't have an equivalent identifier.
+    if (isEuTaxCountry(val.country) && !val.taxId.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["taxId"],
+        message: "Tax ID is required for EU brands",
+      });
+    }
+  });
 
 type FormValues = z.infer<typeof schema>;
 
@@ -142,6 +155,8 @@ export function StripeBillingCard({
   const isSubmitting = status === "executing";
   const isDirty = form.formState.isDirty;
   const isValid = form.formState.isValid;
+  const countryValue = form.watch("country");
+  const taxRequired = isEuTaxCountry(countryValue);
 
   useDirtyGuard(isDirty);
 
@@ -319,10 +334,21 @@ export function StripeBillingCard({
                   name="taxId"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel>Tax ID</FieldLabel>
+                      <FieldLabel>
+                        Tax ID
+                        {!taxRequired && (
+                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                            (optional)
+                          </span>
+                        )}
+                      </FieldLabel>
                       <Input
                         {...field}
-                        placeholder="Tax identification number"
+                        placeholder={
+                          taxRequired
+                            ? "VAT / Tax identification number"
+                            : "Leave blank if not applicable"
+                        }
                       />
                       <FieldError errors={[fieldState.error]} />
                     </Field>
@@ -333,7 +359,14 @@ export function StripeBillingCard({
                   name="taxIdType"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel>Tax ID type</FieldLabel>
+                      <FieldLabel>
+                        Tax ID type
+                        {!taxRequired && (
+                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                            (optional)
+                          </span>
+                        )}
+                      </FieldLabel>
                       <TaxIdTypeCombobox
                         value={field.value ?? ""}
                         onChange={field.onChange}

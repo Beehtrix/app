@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { isBrandCurrencyLocked } from "@/features/brands/db";
+import { isEuTaxCountry } from "@/features/brands/eu-tax";
 import { addressSchema, currencySchema } from "@/features/brands/schema";
 import { syncBillingToStripe } from "@/features/brands/stripe";
 import { failStep } from "@/lib/action-errors";
@@ -9,20 +10,33 @@ import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
-const adminBillingInfoSchema = z.object({
-  organizationId: z.string(),
-  billingEmail: z.email("Invalid email address"),
-  billingAddress: addressSchema,
-  taxId: z.string().min(1, "Tax ID is required"),
-  taxIdType: z.string().optional(),
-  currency: currencySchema,
-  paymentTerms: z
-    .number()
-    .int()
-    .min(1, "Must be at least 1 day")
-    .max(365, "Must be at most 365 days"),
-  autoFinalizeInvoices: z.boolean(),
-});
+const adminBillingInfoSchema = z
+  .object({
+    organizationId: z.string(),
+    billingEmail: z.email("Invalid email address"),
+    billingAddress: addressSchema,
+    taxId: z.string(),
+    taxIdType: z.string().optional(),
+    currency: currencySchema,
+    paymentTerms: z
+      .number()
+      .int()
+      .min(1, "Must be at least 1 day")
+      .max(365, "Must be at most 365 days"),
+    autoFinalizeInvoices: z.boolean(),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      isEuTaxCountry(val.billingAddress.country) &&
+      !val.taxId.trim()
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["taxId"],
+        message: "Tax ID is required for EU brands",
+      });
+    }
+  });
 
 export const adminSaveBillingInfoAction = adminActionClient
   .inputSchema(adminBillingInfoSchema)
