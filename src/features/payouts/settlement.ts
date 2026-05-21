@@ -214,19 +214,37 @@ function isCardPayment(charge: Stripe.Charge | null | undefined): boolean {
 async function readInvoiceCharge(
   stripeInvoiceId: string,
 ): Promise<Stripe.Charge | null> {
+  // The 2025-03-31.basil API removed `invoice.charge` / `invoice.payment_intent`
+  // in favour of `invoice.payments` (an InvoicePayment list). The charge id is
+  // reached via the InvoicePayment's PaymentIntent.latest_charge, or directly
+  // via InvoicePayment.payment.charge for legacy non-PI payments.
   const invoice = await stripe.invoices.retrieve(stripeInvoiceId, {
-    expand: ["charge.payment_method_details", "charge.balance_transaction"],
+    expand: ["payments.data.payment.payment_intent"],
   });
-  const charge = (
-    invoice as unknown as { charge?: Stripe.Charge | string | null }
-  ).charge;
-  if (!charge) return null;
-  if (typeof charge === "string") {
-    return await stripe.charges.retrieve(charge, {
-      expand: ["balance_transaction", "payment_method_details"],
-    });
-  }
-  return charge;
+  const chargeId = extractLatestChargeId(invoice.payments);
+  if (!chargeId) return null;
+  return await stripe.charges.retrieve(chargeId, {
+    expand: ["balance_transaction", "payment_method_details"],
+  });
+}
+
+function extractLatestChargeId(
+  payments: Stripe.ApiList<Stripe.InvoicePayment> | undefined,
+): string | null {
+  const entries = payments?.data ?? [];
+  if (entries.length === 0) return null;
+  const preferred =
+    entries.find((e) => e.is_default && e.status !== "canceled") ??
+    entries.find((e) => e.status !== "canceled") ??
+    entries[0];
+  const p = preferred.payment;
+  const charge = p.charge;
+  if (charge) return typeof charge === "string" ? charge : charge.id;
+  const pi = p.payment_intent;
+  if (!pi || typeof pi === "string") return null;
+  const latest = pi.latest_charge;
+  if (!latest) return null;
+  return typeof latest === "string" ? latest : latest.id;
 }
 
 async function readBrandInvoiceEurSettlement(
