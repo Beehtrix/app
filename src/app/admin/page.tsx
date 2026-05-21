@@ -51,6 +51,7 @@ async function AdminPage() {
     pendingPayoutCount: pendingSummary.count,
     pendingPayoutTotal: pendingSummary.total,
     payoutCurrency: pendingSummary.currency,
+    payoutOtherCurrencies: pendingSummary.otherCurrencies,
   });
 
   const firstName = auth.user.name?.split(" ")[0] || "there";
@@ -248,6 +249,7 @@ function buildQueue({
   pendingPayoutCount,
   pendingPayoutTotal,
   payoutCurrency,
+  payoutOtherCurrencies,
 }: {
   unpaidCount: number;
   unpaidTotal: number;
@@ -255,6 +257,7 @@ function buildQueue({
   pendingPayoutCount: number;
   pendingPayoutTotal: number;
   payoutCurrency: string;
+  payoutOtherCurrencies: number;
 }): QueueRow[] {
   return [
     unpaidCount === 0
@@ -286,7 +289,10 @@ function buildQueue({
       : {
           key: "payouts",
           title: `${formatCurrency(pendingPayoutTotal, payoutCurrency)} ready to release`,
-          meta: `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"}`,
+          meta:
+            payoutOtherCurrencies > 0
+              ? `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"} (+${payoutOtherCurrencies} other currenc${payoutOtherCurrencies === 1 ? "y" : "ies"})`
+              : `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"}`,
           href: "/admin/payouts?payoutStatus=pending",
           icon: Banknote,
           tone: "info" as const,

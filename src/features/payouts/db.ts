@@ -140,6 +140,14 @@ export async function getAllPayoutsForAdminList() {
           },
         },
       },
+      selfBilledInvoice: {
+        select: {
+          stripeInvoiceId: true,
+          stripeInvoiceNumber: true,
+          stripeInvoiceHostedUrl: true,
+          stripeInvoicePdf: true,
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
     take: 1000,
@@ -152,17 +160,50 @@ export async function countPendingPayouts() {
   });
 }
 
+/**
+ * "Pending release" matches the data-table's `Pending` status: no transfer yet
+ * AND the brand-side invoice is paid. Awaiting-payment payouts are excluded —
+ * they aren't actually ready to release until the brand pays.
+ *
+ * Totals are bucketed by currency since payouts span EUR/USD/etc.; the dashboard
+ * picks the largest bucket for display and notes "+N more in other currencies".
+ */
 export async function getPendingPayoutsSummary() {
   const pending = await db.payout.findMany({
-    where: { stripeTransferId: null },
+    where: {
+      stripeTransferId: null,
+      campaign: {
+        invoices: { some: { stripeInvoiceStatus: "paid" } },
+      },
+    },
     select: {
       currency: true,
       lineItem: { select: { amount: true } },
     },
   });
-  const total = pending.reduce((sum, p) => sum + (p.lineItem?.amount ?? 0), 0);
-  const currency = pending[0]?.currency ?? "EUR";
-  return { count: pending.length, total, currency };
+
+  const totalsByCurrency = new Map<string, number>();
+  for (const p of pending) {
+    const c = (p.currency || "EUR").toUpperCase();
+    totalsByCurrency.set(
+      c,
+      (totalsByCurrency.get(c) ?? 0) + (p.lineItem?.amount ?? 0),
+    );
+  }
+  let primaryCurrency = "EUR";
+  let primaryTotal = 0;
+  for (const [c, t] of totalsByCurrency) {
+    if (t > primaryTotal) {
+      primaryTotal = t;
+      primaryCurrency = c;
+    }
+  }
+  return {
+    count: pending.length,
+    total: primaryTotal,
+    currency: primaryCurrency,
+    otherCurrencies: totalsByCurrency.size > 1 ? totalsByCurrency.size - 1 : 0,
+  };
 }
 
 export async function getPendingPayoutsByCampaignId(campaignId: string) {

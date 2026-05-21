@@ -14,7 +14,7 @@ import {
 } from "@/features/payouts/eligibility";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Text } from "lucide-react";
+import { FileText, Text } from "lucide-react";
 import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
 
 // One row per `Payout`. Build from `getAllPayoutsForAdminList` so derived
@@ -47,6 +47,11 @@ export type AdminPayoutRow = {
     stripeTransferId: string | null;
     transferCreatedAt: Date | null;
   };
+  selfBilledInvoice: {
+    number: string | null;
+    hostedUrl: string | null;
+    pdfUrl: string | null;
+  } | null;
 };
 
 function payoutStatusFromRow(row: AdminPayoutRow): string {
@@ -202,6 +207,36 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     meta: { label: "Released at" },
   },
   {
+    id: "selfBilledInvoice",
+    accessorFn: (row) => row.selfBilledInvoice?.number ?? "",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Self-bill" />
+    ),
+    cell: ({ row }) => {
+      const sbi = row.original.selfBilledInvoice;
+      if (!sbi) return <span className="text-muted-foreground">—</span>;
+      const href = sbi.hostedUrl ?? sbi.pdfUrl;
+      const label = sbi.number ?? "View";
+      if (!href) {
+        return <span className="text-muted-foreground">{label}</span>;
+      }
+      return (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+        >
+          <FileText className="size-3.5" />
+          <span className="font-mono text-xs">{label}</span>
+        </a>
+      );
+    },
+    enableSorting: false,
+    meta: { label: "Self-billed invoice" },
+  },
+  {
     id: "actions",
     cell: ({ row }) => {
       const r = row.original;
@@ -214,6 +249,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
         lineItem: { amount: r.lineItemAmountCents },
       });
       if (r.payout.stripeTransferId) return null;
+      if (r.invoice?.statusKey !== "paid") return null;
       // The data-table's row-click handler ignores clicks landing on a
       // `<button>`, so no extra stopPropagation wrapper is needed.
       const button = (
@@ -225,7 +261,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
         />
       );
       return (
-        <div className="flex justify-end">
+        <div className="flex justify-end opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
           {gate.eligible ? (
             button
           ) : (

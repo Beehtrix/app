@@ -77,6 +77,13 @@ export default async function AdminPayoutsPage() {
         stripeTransferId: p.stripeTransferId,
         transferCreatedAt: p.stripeTransferCreatedAt,
       },
+      selfBilledInvoice: p.selfBilledInvoice
+        ? {
+            number: p.selfBilledInvoice.stripeInvoiceNumber,
+            hostedUrl: p.selfBilledInvoice.stripeInvoiceHostedUrl,
+            pdfUrl: p.selfBilledInvoice.stripeInvoicePdf,
+          }
+        : null,
     };
   });
 
