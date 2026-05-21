@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  ExternalLink,
-  MoreHorizontal,
-  Send,
-  Trash2,
-  XCircle,
-} from "lucide-react";
+import { ExternalLink, Loader2, Send, Trash2, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
@@ -23,13 +17,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   adminDeleteInvoiceAction,
   adminFinalizeInvoiceAction,
   adminVoidInvoiceAction,
@@ -37,17 +24,17 @@ import {
 
 type ConfirmKind = "finalize" | "void" | "delete";
 
-interface InvoiceRowActionsProps {
+interface InvoiceDetailActionsProps {
   invoiceId: string;
   status: string;
   hostedInvoiceUrl: string | null;
 }
 
-export function InvoiceRowActions({
+export function InvoiceDetailActions({
   invoiceId,
   status,
   hostedInvoiceUrl,
-}: InvoiceRowActionsProps) {
+}: InvoiceDetailActionsProps) {
   const router = useRouter();
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
 
@@ -82,8 +69,6 @@ export function InvoiceRowActions({
   const canFinalize = status === "draft";
   const canDelete = status === "draft";
   const canVoid = status === "open" || status === "uncollectible";
-  const hasStateActions = canFinalize || canVoid;
-  const hasDestructive = canDelete;
 
   const dialog =
     confirm === "finalize"
@@ -116,58 +101,37 @@ export function InvoiceRowActions({
           : null;
 
   return (
-    <div className="flex justify-end">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Invoice actions"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
-          {canFinalize && (
-            <DropdownMenuItem onSelect={() => setConfirm("finalize")}>
-              <Send />
-              Finalize &amp; send
-            </DropdownMenuItem>
-          )}
-          {canVoid && (
-            <DropdownMenuItem onSelect={() => setConfirm("void")}>
-              <XCircle />
-              Void invoice
-            </DropdownMenuItem>
-          )}
-          {hostedInvoiceUrl && (
-            <DropdownMenuItem asChild>
-              <a
-                href={hostedInvoiceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink />
-                View on Stripe
-              </a>
-            </DropdownMenuItem>
-          )}
-
-          {hasDestructive && (hasStateActions || hostedInvoiceUrl) && (
-            <DropdownMenuSeparator />
-          )}
-          {canDelete && (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => setConfirm("delete")}
-            >
-              <Trash2 />
-              Delete draft
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <div className="flex items-center gap-2">
+      {hostedInvoiceUrl && (
+        <Button variant="outline" size="sm" asChild>
+          <a href={hostedInvoiceUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink />
+            View on Stripe
+          </a>
+        </Button>
+      )}
+      {canVoid && (
+        <Button variant="outline" size="sm" onClick={() => setConfirm("void")}>
+          <XCircle />
+          Void
+        </Button>
+      )}
+      {canDelete && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setConfirm("delete")}
+        >
+          <Trash2 />
+          Delete draft
+        </Button>
+      )}
+      {canFinalize && (
+        <Button size="sm" onClick={() => setConfirm("finalize")}>
+          <Send />
+          Finalize &amp; send
+        </Button>
+      )}
 
       <AlertDialog
         open={confirm !== null}
@@ -194,6 +158,9 @@ export function InvoiceRowActions({
                     dialog.run();
                   }}
                 >
+                  {dialog.isPending && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
                   {dialog.actionLabel}
                 </AlertDialogAction>
               </AlertDialogFooter>

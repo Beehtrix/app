@@ -6,7 +6,6 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { EnrichedInvoice } from "@/features/invoices/db";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { InvoiceRowActions } from "./invoice-row-actions";
 
 const INVOICE_STATUS_PRIORITY: Record<string, number> = {
   draft: 0,
@@ -110,17 +109,5 @@ export const columns: ColumnDef<EnrichedInvoice>[] = [
     meta: {
       label: "Created",
     },
-  },
-  {
-    id: "actions",
-    cell: ({ row }) => (
-      <InvoiceRowActions
-        invoiceId={row.original.id}
-        status={row.original.status}
-        hostedInvoiceUrl={row.original.hostedInvoiceUrl}
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
   },
 ];

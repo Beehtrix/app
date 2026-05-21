@@ -89,11 +89,7 @@ export function PayoutsDataTable({ data }: PayoutsDataTableProps) {
     <>
       <DataTable
         table={table}
-        onRowClick={(row) =>
-          router.push(
-            `/admin/campaigns/${row.original.campaign.id}?tab=payouts#payout-${row.original.id}`,
-          )
-        }
+        onRowClick={(row) => router.push(`/admin/payouts/${row.original.id}`)}
       >
         <DataTableToolbar table={table} />
       </DataTable>

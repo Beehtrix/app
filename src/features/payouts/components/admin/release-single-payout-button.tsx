@@ -29,6 +29,8 @@ interface ReleaseSinglePayoutButtonProps {
   creatorName: string;
   amountFormatted: string;
   disabled?: boolean;
+  /** "icon" (default) shows a compact send icon for table rows; "labeled" shows a full primary button. */
+  variant?: "icon" | "labeled";
 }
 
 export function ReleaseSinglePayoutButton({
@@ -36,6 +38,7 @@ export function ReleaseSinglePayoutButton({
   creatorName,
   amountFormatted,
   disabled,
+  variant = "icon",
 }: ReleaseSinglePayoutButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -56,21 +59,34 @@ export function ReleaseSinglePayoutButton({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <AlertDialogTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={disabled}
-              aria-label={`Release payout to ${creatorName}`}
-            >
-              <Send />
-            </Button>
-          </AlertDialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Release {amountFormatted}</TooltipContent>
-      </Tooltip>
+      {variant === "labeled" ? (
+        <AlertDialogTrigger asChild>
+          <Button
+            size="sm"
+            disabled={disabled}
+            aria-label={`Release payout to ${creatorName}`}
+          >
+            <Send />
+            Release {amountFormatted}
+          </Button>
+        </AlertDialogTrigger>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={disabled}
+                aria-label={`Release payout to ${creatorName}`}
+              >
+                <Send />
+              </Button>
+            </AlertDialogTrigger>
+          </TooltipTrigger>
+          <TooltipContent>Release {amountFormatted}</TooltipContent>
+        </Tooltip>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Release payout?</AlertDialogTitle>

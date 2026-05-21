@@ -154,6 +154,66 @@ export async function getAllPayoutsForAdminList() {
   });
 }
 
+export async function getPayoutById(id: string) {
+  return await db.payout.findUnique({
+    where: { id },
+    include: {
+      campaign: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          currency: true,
+          platformFeeAmount: true,
+          brand: {
+            select: {
+              id: true,
+              organization: { select: { name: true, slug: true } },
+            },
+          },
+          lineItems: { select: { id: true, amount: true } },
+          invoices: {
+            select: {
+              id: true,
+              stripeInvoiceStatus: true,
+              stripeInvoicePaidAt: true,
+              stripeInvoiceAmountDue: true,
+              stripeInvoiceAmountPaid: true,
+              currency: true,
+            },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+      },
+      lineItem: {
+        select: {
+          id: true,
+          description: true,
+          amount: true,
+          creator: {
+            select: {
+              id: true,
+              stripeAccountId: true,
+              organization: { select: { name: true, slug: true } },
+            },
+          },
+        },
+      },
+      selfBilledInvoice: {
+        select: {
+          stripeInvoiceId: true,
+          stripeInvoiceNumber: true,
+          stripeInvoiceStatus: true,
+          stripeInvoiceHostedUrl: true,
+          stripeInvoicePdf: true,
+          stripeInvoicePaidAt: true,
+        },
+      },
+    },
+  });
+}
+
 export async function countPendingPayouts() {
   return await db.payout.count({
     where: { stripeTransferId: null },

@@ -15,7 +15,6 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Text } from "lucide-react";
-import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
 
 // One row per `Payout`. Build from `getAllPayoutsForAdminList` so derived
 // fields (feeShareCents/amountCents/invoice) are precomputed at server time.
@@ -215,44 +214,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
       </div>
     ),
     cell: ({ row }) => {
-      const r = row.original;
-      const sbi = r.selfBilledInvoice;
-      const isPending =
-        !r.payout.stripeTransferId && r.invoice?.statusKey === "paid";
-
-      if (isPending) {
-        const gate = releasablePayoutGate({
-          payout: { stripeTransferId: r.payout.stripeTransferId },
-          invoice: r.invoice
-            ? { stripeInvoiceStatus: r.invoice.statusKey }
-            : null,
-          campaign: { status: r.campaign.status },
-          lineItem: { amount: r.lineItemAmountCents },
-        });
-        const button = (
-          <ReleaseSinglePayoutButton
-            payoutId={r.id}
-            creatorName={r.creator?.name ?? "creator"}
-            amountFormatted={formatCurrency(r.creatorAmountCents, r.currency)}
-            disabled={!gate.eligible}
-          />
-        );
-        return (
-          <div className="flex justify-end opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-            {gate.eligible ? (
-              button
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>{button}</span>
-                </TooltipTrigger>
-                <TooltipContent>{gate.reason}</TooltipContent>
-              </Tooltip>
-            )}
-          </div>
-        );
-      }
-
+      const sbi = row.original.selfBilledInvoice;
       if (!sbi) {
         return (
           <div className="flex justify-end text-muted-foreground">—</div>

@@ -1,9 +1,14 @@
-import { ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
+import {
+  StickyFooter,
+  StickyFooterStatus,
+} from "@/components/ui/sticky-footer";
+import { InvoiceDetailActions } from "@/features/invoices/components/admin/invoice-detail-actions";
 import { getInvoiceById, toEnrichedInvoice } from "@/features/invoices/db";
 import { projectInvoiceForDisplay } from "@/features/invoices/display";
 import { ReleaseSinglePayoutButton } from "@/features/payouts/components/admin/release-single-payout-button";
@@ -63,7 +68,12 @@ export default async function AdminInvoiceDetailPage({
             <StatusBadge status={enriched.status} />
           </div>
           <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-            <span>{enriched.campaign.name}</span>
+            <Link
+              href={`/admin/campaigns/${enriched.campaign.id}`}
+              className="hover:text-foreground hover:underline"
+            >
+              {enriched.campaign.name}
+            </Link>
             <span className="text-border">·</span>
             <span>Created {formatDate(enriched.createdAt, { locale })}</span>
           </div>
@@ -75,18 +85,6 @@ export default async function AdminInvoiceDetailPage({
           title="Invoice"
           description={
             enriched.description || "Issued to the brand for this campaign."
-          }
-          action={
-            enriched.hostedInvoiceUrl && (
-              <a
-                href={enriched.hostedInvoiceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-              >
-                View on Stripe <ExternalLink className="h-3 w-3" />
-              </a>
-            )
           }
         >
           <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
@@ -184,8 +182,40 @@ export default async function AdminInvoiceDetailPage({
           )}
         </SectionShell>
       </div>
+
+      {hasInvoiceActions(enriched.status, enriched.hostedInvoiceUrl) && (
+        <StickyFooter>
+          <StickyFooterStatus message={invoiceFooterStatus(enriched.status)} />
+          <InvoiceDetailActions
+            invoiceId={enriched.id}
+            status={enriched.status}
+            hostedInvoiceUrl={enriched.hostedInvoiceUrl ?? null}
+          />
+        </StickyFooter>
+      )}
     </div>
   );
+}
+
+function hasInvoiceActions(
+  status: string,
+  hostedInvoiceUrl: string | null,
+): boolean {
+  return (
+    status === "draft" ||
+    status === "open" ||
+    status === "uncollectible" ||
+    !!hostedInvoiceUrl
+  );
+}
+
+function invoiceFooterStatus(status: string): string {
+  if (status === "draft") return "Draft — not yet sent to the brand.";
+  if (status === "open") return "Awaiting brand payment.";
+  if (status === "uncollectible") return "Marked uncollectible.";
+  if (status === "paid") return "Paid in full.";
+  if (status === "void") return "Voided.";
+  return "";
 }
 
 function Row({
