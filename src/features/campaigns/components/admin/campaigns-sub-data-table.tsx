@@ -12,11 +12,14 @@ import { type CampaignRow, createColumns } from "./campaigns-sub-columns";
 interface CampaignsSubDataTableProps {
   campaigns: CampaignRow[];
   relatedLabel: "Brand" | "Creator";
+  /** When set, the "New Campaign" button pre-selects this brand. */
+  newCampaignBrandId?: string;
 }
 
 export function CampaignsSubDataTable({
   campaigns,
   relatedLabel,
+  newCampaignBrandId,
 }: CampaignsSubDataTableProps) {
   const router = useRouter();
   const columns = createColumns(relatedLabel);
@@ -39,7 +42,13 @@ export function CampaignsSubDataTable({
     >
       <DataTableToolbar table={table}>
         <Button size="sm" asChild>
-          <Link href="/admin/campaigns/new">
+          <Link
+            href={
+              newCampaignBrandId
+                ? `/admin/campaigns/new?brandId=${newCampaignBrandId}`
+                : "/admin/campaigns/new"
+            }
+          >
             <Plus data-icon="inline-start" />
             <span className="hidden sm:inline">New Campaign</span>
           </Link>

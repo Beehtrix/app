@@ -94,6 +94,7 @@ export default async function BrandDetailPage({
               })),
             }))}
             relatedLabel="Creator"
+            newCampaignBrandId={brand.id}
           />
         </AnimatedTabsContent>
 

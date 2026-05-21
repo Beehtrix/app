@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
+import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -155,11 +156,30 @@ export function CampaignCreatePage({
     toCurrency: string;
   } | null>(null);
 
+  // Pre-select brand when arriving from a brand detail's "New Campaign" button
+  // (`/admin/campaigns/new?brandId=...`). nuqs reads the URL only after
+  // hydration, so we apply it via setValue once the value lands; then strip the
+  // param so a refresh after the user changes brand doesn't snap back.
+  const [initialBrandId, setInitialBrandId] = useQueryState(
+    "brandId",
+    parseAsString,
+  );
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: emptyDefaults(),
     mode: "onBlur",
   });
+
+  const appliedPresetRef = React.useRef(false);
+  React.useEffect(() => {
+    if (appliedPresetRef.current) return;
+    if (!initialBrandId) return;
+    if (!brands.some((b) => b.id === initialBrandId)) return;
+    appliedPresetRef.current = true;
+    form.setValue("brandId", initialBrandId, { shouldDirty: false });
+    void setInitialBrandId(null);
+  }, [initialBrandId, brands, form, setInitialBrandId]);
 
   const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
