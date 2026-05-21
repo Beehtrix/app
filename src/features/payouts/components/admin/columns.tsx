@@ -210,73 +210,78 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     id: "selfBilledInvoice",
     accessorFn: (row) => row.selfBilledInvoice?.number ?? "",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Self-bill" />
+      <div className="flex justify-end">
+        <DataTableColumnHeader column={column} label="Self-bill" />
+      </div>
     ),
     cell: ({ row }) => {
-      const sbi = row.original.selfBilledInvoice;
-      if (!sbi) return <span className="text-muted-foreground">—</span>;
+      const r = row.original;
+      const sbi = r.selfBilledInvoice;
+      const isPending =
+        !r.payout.stripeTransferId && r.invoice?.statusKey === "paid";
+
+      if (isPending) {
+        const gate = releasablePayoutGate({
+          payout: { stripeTransferId: r.payout.stripeTransferId },
+          invoice: r.invoice
+            ? { stripeInvoiceStatus: r.invoice.statusKey }
+            : null,
+          campaign: { status: r.campaign.status },
+          lineItem: { amount: r.lineItemAmountCents },
+        });
+        const button = (
+          <ReleaseSinglePayoutButton
+            payoutId={r.id}
+            creatorName={r.creator?.name ?? "creator"}
+            amountFormatted={formatCurrency(r.creatorAmountCents, r.currency)}
+            disabled={!gate.eligible}
+          />
+        );
+        return (
+          <div className="flex justify-end opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+            {gate.eligible ? (
+              button
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>{button}</span>
+                </TooltipTrigger>
+                <TooltipContent>{gate.reason}</TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+        );
+      }
+
+      if (!sbi) {
+        return (
+          <div className="flex justify-end text-muted-foreground">—</div>
+        );
+      }
       const href = sbi.hostedUrl ?? sbi.pdfUrl;
       const label = sbi.number ?? "View";
       if (!href) {
-        return <span className="text-muted-foreground">{label}</span>;
+        return (
+          <div className="flex justify-end text-muted-foreground">{label}</div>
+        );
       }
       return (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
-        >
-          <FileText className="size-3.5" />
-          <span className="font-mono text-xs">{label}</span>
-        </a>
-      );
-    },
-    enableSorting: false,
-    meta: { label: "Self-billed invoice" },
-  },
-  {
-    id: "actions",
-    cell: ({ row }) => {
-      const r = row.original;
-      const gate = releasablePayoutGate({
-        payout: { stripeTransferId: r.payout.stripeTransferId },
-        invoice: r.invoice
-          ? { stripeInvoiceStatus: r.invoice.statusKey }
-          : null,
-        campaign: { status: r.campaign.status },
-        lineItem: { amount: r.lineItemAmountCents },
-      });
-      if (r.payout.stripeTransferId) return null;
-      if (r.invoice?.statusKey !== "paid") return null;
-      // The data-table's row-click handler ignores clicks landing on a
-      // `<button>`, so no extra stopPropagation wrapper is needed.
-      const button = (
-        <ReleaseSinglePayoutButton
-          payoutId={r.id}
-          creatorName={r.creator?.name ?? "creator"}
-          amountFormatted={formatCurrency(r.creatorAmountCents, r.currency)}
-          disabled={!gate.eligible}
-        />
-      );
-      return (
-        <div className="flex justify-end opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-          {gate.eligible ? (
-            button
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span>{button}</span>
-              </TooltipTrigger>
-              <TooltipContent>{gate.reason}</TooltipContent>
-            </Tooltip>
-          )}
+        <div className="flex justify-end">
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+          >
+            <FileText className="size-3.5" />
+            <span className="font-mono text-xs">{label}</span>
+          </a>
         </div>
       );
     },
     enableSorting: false,
-    enableHiding: false,
+    meta: { label: "Self-billed invoice" },
   },
 ];
 

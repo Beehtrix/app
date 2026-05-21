@@ -70,9 +70,10 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       const bp = CAMPAIGN_STATUS_PRIORITY[b.original.status] ?? 99;
       return ap - bp;
     },
+    filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     meta: {
       label: "Status",
-      variant: "select",
+      variant: "multiSelect",
       options: [
         { label: "Draft", value: "draft" },
         { label: "Active", value: "active" },

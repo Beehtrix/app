@@ -93,9 +93,10 @@ export function createColumns(
         <DataTableColumnHeader column={column} label="Status" />
       ),
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
       meta: {
         label: "Status",
-        variant: "select",
+        variant: "multiSelect",
         options: [
           { label: "Draft", value: "draft" },
           { label: "Active", value: "active" },
