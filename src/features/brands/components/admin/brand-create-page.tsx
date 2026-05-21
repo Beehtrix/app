@@ -67,10 +67,10 @@ function emptyDefaults(): FormValues {
 
 function OptionalLabel({ children }: { children: React.ReactNode }) {
   return (
-    <FieldLabel>
-      {children}
-      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-        · optional
+    <FieldLabel className="items-baseline gap-1.5">
+      <span>{children}</span>
+      <span className="text-[11px] font-normal text-muted-foreground/70">
+        (optional)
       </span>
     </FieldLabel>
   );
@@ -399,7 +399,7 @@ export function BrandCreatePage() {
                 name="taxIdType"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid || undefined}>
-                    <FieldLabel>Tax ID type</FieldLabel>
+                    <OptionalLabel>Tax ID type</OptionalLabel>
                     <TaxIdTypeCombobox
                       value={field.value ?? ""}
                       onChange={field.onChange}

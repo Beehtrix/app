@@ -18,9 +18,9 @@ export const addressSchema = z.object({
 // the brand is invoice-ready from creation (no half-stub records).
 export const createBrandSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
-  ownerEmail: z.email("Invalid email address"),
-  ownerName: z.string().min(2, "Owner name must be at least 2 characters"),
-  billingEmail: z.email("Invalid email address"),
+  ownerEmail: z.email("Invalid contact email address"),
+  ownerName: z.string().min(2, "Contact name must be at least 2 characters"),
+  billingEmail: z.email("Invalid billing email address"),
   currency: currencySchema,
   billingAddress: addressSchema,
   taxId: z.string().optional(),

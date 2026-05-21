@@ -1,22 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Loader2,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
-import { parseAsString, useQueryState } from "nuqs";
-import * as React from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   PLATFORM_LABELS,
@@ -34,6 +17,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -47,13 +38,6 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   StickyFooter,
   StickyFooterStatus,
 } from "@/components/ui/sticky-footer";
@@ -65,6 +49,23 @@ import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { getCurrencySymbol } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Loader2,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useAction } from "next-safe-action/hooks";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 
 type Address = {
   line1: string;
@@ -135,13 +136,6 @@ function formatMoney(amount: number, currencyCode: string): string {
   } catch {
     return `${getCurrencySymbol(currencyCode)} ${amount.toFixed(2)}`;
   }
-}
-
-function formatFollowers(count: number | null | undefined): string {
-  if (typeof count !== "number") return "—";
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${Math.round(count / 1_000)}K`;
-  return count.toLocaleString();
 }
 
 interface CampaignCreatePageProps {
@@ -380,8 +374,8 @@ export function CampaignCreatePage({
                 <Field>
                   <FieldLabel htmlFor="brief">
                     Brief
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      · optional
+                    <span className="ml-1.5 text-[11px] font-normal text-muted-foreground/70">
+                      (optional)
                     </span>
                   </FieldLabel>
                   <Textarea
@@ -400,8 +394,8 @@ export function CampaignCreatePage({
                 <Field>
                   <FieldLabel htmlFor="referenceId">
                     Reference
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      · optional
+                    <span className="ml-1.5 text-[11px] font-normal text-muted-foreground/70">
+                      (optional)
                     </span>
                   </FieldLabel>
                   <Input
@@ -441,21 +435,32 @@ export function CampaignCreatePage({
               control={form.control}
               name="brandId"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={handleBrandChange}>
-                  <SelectTrigger className="h-11 text-sm">
-                    <SelectValue placeholder="Select a brand…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {brands.map((b) => (
-                      <SelectItem key={b.id} value={b.id}>
-                        <span className="font-medium">{b.name}</span>
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          {b.currency}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Combobox
+                  items={brands}
+                  itemToStringValue={(b: CampaignCreateBrand) => b.id}
+                  itemToStringLabel={(b: CampaignCreateBrand) =>
+                    `${b.name} · ${b.currency}`
+                  }
+                  value={brands.find((b) => b.id === field.value) ?? null}
+                  onValueChange={(v) =>
+                    handleBrandChange(v ? (v as CampaignCreateBrand).id : "")
+                  }
+                >
+                  <ComboboxInput placeholder="Select a brand…" />
+                  <ComboboxContent>
+                    <ComboboxList>
+                      {(b: CampaignCreateBrand) => (
+                        <ComboboxItem key={b.id} value={b}>
+                          <span className="font-medium">{b.name}</span>
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {b.currency}
+                          </span>
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                    <ComboboxEmpty>No brands match.</ComboboxEmpty>
+                  </ComboboxContent>
+                </Combobox>
               )}
             />
           ) : (
@@ -543,12 +548,6 @@ export function CampaignCreatePage({
               : "Pick a brand first — currency and tax come from the brand record."
           }
         >
-          <div className="flex items-baseline justify-end">
-            <p className="text-xs text-muted-foreground">
-              {fields.length} engagement{fields.length === 1 ? "" : "s"}
-            </p>
-          </div>
-
           {!selectedBrand ? (
             <div className="rounded-lg border border-dashed py-10 text-center">
               <p className="text-sm font-medium">No line items yet</p>
@@ -582,11 +581,10 @@ export function CampaignCreatePage({
             <div className="overflow-hidden rounded-lg border">
               <table className="w-full table-fixed border-collapse text-sm">
                 <colgroup>
-                  <col className="w-[22%]" />
-                  <col className="w-[32%]" />
                   <col className="w-[24%]" />
-                  <col className="w-20" />
-                  <col className="w-[110px]" />
+                  <col className="w-[36%]" />
+                  <col className="w-[26%]" />
+                  <col className="w-[140px]" />
                   <col className="w-10" />
                 </colgroup>
                 <thead className="border-b font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
@@ -599,9 +597,6 @@ export function CampaignCreatePage({
                     </th>
                     <th className="px-3 py-2 text-left font-semibold">
                       PRIMARY CHANNEL
-                    </th>
-                    <th className="px-3 py-2 text-right font-semibold">
-                      FOLLOWERS
                     </th>
                     <th className="px-3 py-2 text-right font-semibold">
                       PAYOUT
@@ -622,33 +617,38 @@ export function CampaignCreatePage({
                             control={form.control}
                             name={`lineItems.${index}.creatorId`}
                             render={({ field }) => (
-                              <Select
-                                value={field.value}
-                                onValueChange={field.onChange}
+                              <Combobox
+                                items={creators}
+                                itemToStringValue={(c: CampaignCreateCreator) =>
+                                  c.id
+                                }
+                                itemToStringLabel={(c: CampaignCreateCreator) =>
+                                  c.name
+                                }
+                                value={
+                                  creators.find((c) => c.id === field.value) ??
+                                  null
+                                }
+                                onValueChange={(v) =>
+                                  field.onChange(
+                                    v ? (v as CampaignCreateCreator).id : "",
+                                  )
+                                }
                               >
-                                <SelectTrigger className="h-9 text-sm">
-                                  <SelectValue placeholder="Select creator" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {creators.length === 0 ? (
-                                    <div className="px-2 py-3 text-xs text-muted-foreground">
-                                      No verified creators yet.{" "}
-                                      <Link
-                                        href="/admin/creators"
-                                        className="underline underline-offset-2"
-                                      >
-                                        manage creators
-                                      </Link>
-                                    </div>
-                                  ) : (
-                                    creators.map((c) => (
-                                      <SelectItem key={c.id} value={c.id}>
+                                <ComboboxInput placeholder="Select creator" />
+                                <ComboboxContent>
+                                  <ComboboxList>
+                                    {(c: CampaignCreateCreator) => (
+                                      <ComboboxItem key={c.id} value={c}>
                                         {c.name}
-                                      </SelectItem>
-                                    ))
-                                  )}
-                                </SelectContent>
-                              </Select>
+                                      </ComboboxItem>
+                                    )}
+                                  </ComboboxList>
+                                  <ComboboxEmpty>
+                                    No creators match.
+                                  </ComboboxEmpty>
+                                </ComboboxContent>
+                              </Combobox>
                             )}
                           />
                         </td>
@@ -685,41 +685,36 @@ export function CampaignCreatePage({
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-right align-middle text-muted-foreground">
-                          {liCreator?.primaryChannel
-                            ? formatFollowers(
-                                liCreator.primaryChannel.followerCount,
-                              )
-                            : "—"}
-                        </td>
-                        <td className="px-3 py-2 align-middle">
-                          <Controller
-                            control={form.control}
-                            name={`lineItems.${index}.amount`}
-                            render={({ field }) => (
-                              <InputGroup>
-                                <InputGroupAddon>
-                                  {currencySymbol}
-                                </InputGroupAddon>
-                                <InputGroupInput
-                                  type="number"
-                                  value={field.value || ""}
-                                  onChange={(e) =>
-                                    field.onChange(
-                                      e.target.value === ""
-                                        ? 0
-                                        : Number(e.target.value),
-                                    )
-                                  }
-                                  onBlur={field.onBlur}
-                                  name={field.name}
-                                  ref={field.ref}
-                                  placeholder="0.00"
-                                  className="text-sm"
-                                />
-                              </InputGroup>
-                            )}
-                          />
+                        <td className="py-2 pr-3 align-middle">
+                          <div className="flex justify-end">
+                            <Controller
+                              control={form.control}
+                              name={`lineItems.${index}.amount`}
+                              render={({ field }) => (
+                                <InputGroup className="w-auto">
+                                  <InputGroupAddon>
+                                    {currencySymbol}
+                                  </InputGroupAddon>
+                                  <InputGroupInput
+                                    type="number"
+                                    value={field.value || ""}
+                                    onChange={(e) =>
+                                      field.onChange(
+                                        e.target.value === ""
+                                          ? 0
+                                          : Number(e.target.value),
+                                      )
+                                    }
+                                    onBlur={field.onBlur}
+                                    name={field.name}
+                                    ref={field.ref}
+                                    placeholder="0.00"
+                                    className="min-w-12 text-right text-sm [field-sizing:content]"
+                                  />
+                                </InputGroup>
+                              )}
+                            />
+                          </div>
                         </td>
                         <td className="pr-2 align-middle">
                           <Button
@@ -736,7 +731,7 @@ export function CampaignCreatePage({
                     );
                   })}
                   <tr>
-                    <td colSpan={6} className="border-t">
+                    <td colSpan={5} className="border-t">
                       <Button
                         type="button"
                         variant="ghost"
@@ -760,66 +755,58 @@ export function CampaignCreatePage({
                   <tfoot className="border-t">
                     <tr className="border-b">
                       <td
-                        colSpan={4}
+                        colSpan={3}
                         className="px-3 py-2.5 text-muted-foreground"
                       >
-                        Subtotal{" "}
-                        <span className="text-foreground">
-                          {fields.length} creator
-                          {fields.length === 1 ? "" : "s"}
-                        </span>
+                        Subtotal
                       </td>
-                      <td className="px-3 py-2.5 text-right font-medium tabular-nums">
+                      <td className="py-2.5 pr-3 text-right font-medium tabular-nums">
                         {formatMoney(subtotal, currency)}
                       </td>
                       <td />
                     </tr>
                     <tr className="border-b">
-                      <td colSpan={4} className="px-3 py-2.5">
-                        Platform fee{" "}
-                        <span className="text-xs text-muted-foreground">
-                          (Eggflame service charge)
-                        </span>
+                      <td colSpan={3} className="px-3 py-2.5">
+                        Platform fee
                       </td>
-                      <td className="py-2 align-middle">
-                        <Controller
-                          control={form.control}
-                          name="platformFeeAmount"
-                          render={({ field }) => (
-                            <InputGroup>
-                              <InputGroupAddon>
-                                {currencySymbol}
-                              </InputGroupAddon>
-                              <InputGroupInput
-                                type="number"
-                                value={field.value || ""}
-                                onChange={(e) =>
-                                  field.onChange(
-                                    e.target.value === ""
-                                      ? 0
-                                      : Number(e.target.value),
-                                  )
-                                }
-                                onBlur={field.onBlur}
-                                name={field.name}
-                                ref={field.ref}
-                                placeholder="0.00"
-                                className="text-sm"
-                              />
-                            </InputGroup>
-                          )}
-                        />
+                      <td className="py-2 pr-3 align-middle">
+                        <div className="flex justify-end">
+                          <Controller
+                            control={form.control}
+                            name="platformFeeAmount"
+                            render={({ field }) => (
+                              <InputGroup className="w-auto">
+                                <InputGroupAddon>
+                                  {currencySymbol}
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                  type="number"
+                                  value={field.value || ""}
+                                  onChange={(e) =>
+                                    field.onChange(
+                                      e.target.value === ""
+                                        ? 0
+                                        : Number(e.target.value),
+                                    )
+                                  }
+                                  onBlur={field.onBlur}
+                                  name={field.name}
+                                  ref={field.ref}
+                                  placeholder="0.00"
+                                  className="min-w-12 text-right text-sm [field-sizing:content]"
+                                />
+                              </InputGroup>
+                            )}
+                          />
+                        </div>
                       </td>
                       <td />
                     </tr>
                     <tr>
-                      <td colSpan={4} className="px-3 py-2.5 font-medium">
-                        Total{" "}
-                        <span className="font-normal text-muted-foreground">
-                          billed to {selectedBrand.name}
-                        </span>
+                      <td colSpan={3} className="px-3 py-2.5 font-medium">
+                        Total
                       </td>
-                      <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                      <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">
                         {formatMoney(total, currency)}
                       </td>
                       <td />
@@ -924,4 +911,3 @@ export function CampaignCreatePage({
     </div>
   );
 }
-
