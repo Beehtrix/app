@@ -39,7 +39,6 @@ import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 const schema = z.object({
   id: z.string(),
   name: z.string().min(2, "Name must be at least 2 characters"),
-  slug: z.string().min(2, "Slug must be at least 2 characters"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -48,7 +47,6 @@ interface EditOrganizationFormProps {
   initialData: {
     id: string;
     name: string;
-    slug: string;
     type: string;
   };
 }
@@ -62,7 +60,6 @@ export function EditOrganizationForm({
   const defaultValues: FormValues = {
     id: initialData.id,
     name: initialData.name,
-    slug: initialData.slug,
   };
 
   const form = useForm<FormValues>({
@@ -108,45 +105,24 @@ export function EditOrganizationForm({
     <form onSubmit={form.handleSubmit(onSubmit)} className="pb-32">
       <SectionShell
         title="Details"
-        description={`Update ${initialData.type} name and slug.`}
+        description={`Update ${initialData.type} name.`}
       >
         <FieldSet>
           <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Controller
-                control={form.control}
-                name="name"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Name</FieldLabel>
-                    <Input {...field} placeholder={`${typeName} name`} />
-                    <FieldDescription>
-                      Visible to members and on shared documents.
-                    </FieldDescription>
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="slug"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Slug</FieldLabel>
-                    <Input
-                      {...field}
-                      placeholder="organization-slug"
-                      className="font-mono text-sm"
-                    />
-                    <FieldDescription>
-                      Used in URLs. Lowercase, hyphens only.
-                    </FieldDescription>
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-            </div>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Name</FieldLabel>
+                  <Input {...field} placeholder={`${typeName} name`} />
+                  <FieldDescription>
+                    Visible to members and on shared documents.
+                  </FieldDescription>
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
           </FieldGroup>
         </FieldSet>
       </SectionShell>

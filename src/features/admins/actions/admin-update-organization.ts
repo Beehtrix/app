@@ -3,7 +3,6 @@
 import { z } from "zod";
 import {
   getOrganizationById,
-  getOrganizationBySlug,
   updateOrganization,
 } from "@/features/admins/db";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
@@ -11,7 +10,6 @@ import { ActionError, adminActionClient } from "@/lib/safe-action";
 const updateOrganizationSchema = z.object({
   id: z.string(),
   name: z.string().min(2, "Name must be at least 2 characters"),
-  slug: z.string().min(2, "Slug must be at least 2 characters"),
 });
 
 export const adminUpdateOrganizationAction = adminActionClient
@@ -23,16 +21,8 @@ export const adminUpdateOrganizationAction = adminActionClient
       throw new ActionError("Organization not found");
     }
 
-    if (parsedInput.slug !== existing.slug) {
-      const slugTaken = await getOrganizationBySlug(parsedInput.slug);
-      if (slugTaken) {
-        throw new ActionError("Slug is already taken");
-      }
-    }
-
     const updated = await updateOrganization(parsedInput.id, {
       name: parsedInput.name,
-      slug: parsedInput.slug,
     });
 
     return updated;

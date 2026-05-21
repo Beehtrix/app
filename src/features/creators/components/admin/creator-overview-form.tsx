@@ -62,7 +62,6 @@ import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 const schema = z.object({
   id: z.string(),
   name: z.string().min(2, "Name must be at least 2 characters"),
-  slug: z.string().min(2, "Slug must be at least 2 characters"),
   channels: z.array(channelEntrySchema),
 });
 
@@ -71,7 +70,6 @@ type FormValues = z.infer<typeof schema>;
 interface CreatorOverviewFormProps {
   organizationId: string;
   name: string;
-  slug: string;
   channels: Array<{
     id: string;
     platform: ChannelPlatform;
@@ -84,7 +82,6 @@ interface CreatorOverviewFormProps {
 export function CreatorOverviewForm({
   organizationId,
   name,
-  slug,
   channels,
 }: CreatorOverviewFormProps) {
   const router = useRouter();
@@ -93,7 +90,6 @@ export function CreatorOverviewForm({
   const defaultValues: FormValues = {
     id: organizationId,
     name,
-    slug,
     channels: channels.map((c) => ({
       id: c.id,
       platform: c.platform,
@@ -139,14 +135,13 @@ export function CreatorOverviewForm({
     if (!isDirty) return;
     setIsSubmitting(true);
     try {
-      const detailsDirty = Boolean(dirtyFields.name || dirtyFields.slug);
+      const detailsDirty = Boolean(dirtyFields.name);
       const channelsDirty = Boolean(dirtyFields.channels);
 
       if (detailsDirty) {
         await updateOrg({
           id: values.id,
           name: values.name,
-          slug: values.slug,
         });
       }
       if (channelsDirty) {
@@ -170,43 +165,23 @@ export function CreatorOverviewForm({
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pb-32">
-      <SectionShell title="Details" description="Update creator name and slug.">
+      <SectionShell title="Details" description="Update creator name.">
         <FieldSet>
           <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Controller
-                control={form.control}
-                name="name"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Name</FieldLabel>
-                    <Input {...field} placeholder="Creator name" />
-                    <FieldDescription>
-                      Visible to members and on shared documents.
-                    </FieldDescription>
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="slug"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Slug</FieldLabel>
-                    <Input
-                      {...field}
-                      placeholder="organization-slug"
-                      className="font-mono text-sm"
-                    />
-                    <FieldDescription>
-                      Used in URLs. Lowercase, hyphens only.
-                    </FieldDescription>
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-            </div>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Name</FieldLabel>
+                  <Input {...field} placeholder="Creator name" />
+                  <FieldDescription>
+                    Visible to members and on shared documents.
+                  </FieldDescription>
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
           </FieldGroup>
         </FieldSet>
       </SectionShell>

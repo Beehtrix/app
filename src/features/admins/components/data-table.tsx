@@ -25,7 +25,7 @@ export function OrganizationsDataTable({
     () =>
       columns.filter((col) => {
         if (col.id === "type") return false;
-        if (organizationType === "brand" && col.id === "stripeStatus")
+        if (organizationType === "brand" && col.id === "stripeVerified")
           return false;
         return true;
       }),

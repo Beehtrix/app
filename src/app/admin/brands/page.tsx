@@ -11,7 +11,6 @@ export default async function OrganizationsPage() {
   const rows = organizations.map((org) => ({
     id: org.id,
     name: org.name,
-    slug: org.slug,
     type: "brand" as const,
     createdAt: org.createdAt,
     ownerEmail: org.members[0]?.user.email,

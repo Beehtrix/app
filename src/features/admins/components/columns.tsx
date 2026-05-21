@@ -34,7 +34,6 @@ import { formatDate } from "@/lib/format";
 export const schema = z.object({
   id: z.string(),
   name: z.string(),
-  slug: z.string(),
   type: z.enum(["brand", "creator"]),
   createdAt: z.date().or(z.string()),
   ownerEmail: z.string().email().optional(),
@@ -62,28 +61,17 @@ export const columns: ColumnDef<Organization>[] = [
     enableColumnFilter: true,
   },
   {
-    id: "slug",
-    accessorKey: "slug",
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Slug" />
-    ),
-    cell: ({ row }) => {
-      return <div className="text-muted-foreground">{row.original.slug}</div>;
-    },
-    meta: {
-      label: "Slug",
-    },
-  },
-  {
     id: "type",
     accessorKey: "type",
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Type" />
     ),
     cell: ({ row }) => (
-      <Badge variant="outline" className="capitalize">
-        {row.original.type}
-      </Badge>
+      <RowLink>
+        <Badge variant="outline" className="capitalize">
+          {row.original.type}
+        </Badge>
+      </RowLink>
     ),
     enableColumnFilter: true,
   },
@@ -93,13 +81,11 @@ export const columns: ColumnDef<Organization>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Created At" />
     ),
-    cell: ({ row }) => {
-      return (
-        <div className="text-muted-foreground">
-          {formatDate(row.original.createdAt)}
-        </div>
-      );
-    },
+    cell: ({ row }) => (
+      <RowLink className="text-muted-foreground">
+        {formatDate(row.original.createdAt)}
+      </RowLink>
+    ),
     meta: {
       label: "Created At",
     },
@@ -115,7 +101,11 @@ export const columns: ColumnDef<Organization>[] = [
     cell: ({ row }) => {
       const verified = row.original.stripeVerified;
       if (verified === undefined) return null;
-      return <StatusBadge status={verified ? "verified" : "unverified"} />;
+      return (
+        <RowLink>
+          <StatusBadge status={verified ? "verified" : "unverified"} />
+        </RowLink>
+      );
     },
     meta: {
       label: "Stripe Account",

@@ -5,14 +5,12 @@ import { cn } from "@/lib/utils";
 interface EntityHeaderProps {
   id: string;
   name: string;
-  slug: string;
   type?: string;
   createdAt: Date | string;
 }
 
 export function EntityHeader({
   name,
-  slug,
   type,
   createdAt,
 }: EntityHeaderProps) {
@@ -44,8 +42,6 @@ export function EntityHeader({
           )}
         </div>
         <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-          <span className="font-mono text-foreground/70">{slug}</span>
-          <span className="text-border">·</span>
           <span>Created {formatDate(createdAt)}</span>
         </div>
       </div>

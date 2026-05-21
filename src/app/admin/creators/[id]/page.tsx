@@ -53,12 +53,7 @@ export default async function CreatorDetailPage({
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={org.name} />
 
-      <EntityHeader
-        id={id}
-        name={org.name}
-        slug={org.slug}
-        createdAt={org.createdAt}
-      />
+      <EntityHeader id={id} name={org.name} createdAt={org.createdAt} />
 
       <AnimatedTabs
         defaultValue="overview"
@@ -86,7 +81,6 @@ export default async function CreatorDetailPage({
           <CreatorOverviewForm
             organizationId={org.id}
             name={org.name}
-            slug={org.slug}
             channels={creator.channels}
           />
         </AnimatedTabsContent>

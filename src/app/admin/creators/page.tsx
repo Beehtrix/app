@@ -13,7 +13,6 @@ export default async function OrganizationsPage() {
         select: {
           id: true,
           name: true,
-          slug: true,
           createdAt: true,
           members: {
             where: { role: "owner" },
@@ -27,7 +26,6 @@ export default async function OrganizationsPage() {
   const rows = creators.map((creator) => ({
     id: creator.organization.id,
     name: creator.organization.name,
-    slug: creator.organization.slug,
     type: "creator" as const,
     createdAt: creator.organization.createdAt,
     ownerEmail: creator.organization.members[0]?.user.email,

@@ -41,12 +41,7 @@ export default async function BrandDetailPage({
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={org.name} />
 
-      <EntityHeader
-        id={id}
-        name={org.name}
-        slug={org.slug}
-        createdAt={org.createdAt}
-      />
+      <EntityHeader id={id} name={org.name} createdAt={org.createdAt} />
 
       <AnimatedTabs
         defaultValue="overview"
@@ -75,7 +70,6 @@ export default async function BrandDetailPage({
             initialData={{
               id: org.id,
               name: org.name,
-              slug: org.slug,
               type: "brand",
             }}
           />

@@ -64,7 +64,11 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Status" />
     ),
-    cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    cell: ({ row }) => (
+      <RowLink>
+        <StatusBadge status={row.original.status} />
+      </RowLink>
+    ),
     sortingFn: (a, b) => {
       const ap = CAMPAIGN_STATUS_PRIORITY[a.original.status] ?? 99;
       const bp = CAMPAIGN_STATUS_PRIORITY[b.original.status] ?? 99;
@@ -89,9 +93,9 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Brand" />
     ),
     cell: ({ row }) => (
-      <div className="text-muted-foreground">
+      <RowLink className="text-muted-foreground">
         {row.original.brand?.organization.name}
-      </div>
+      </RowLink>
     ),
     meta: {
       label: "Brand",
@@ -104,9 +108,9 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Created" />
     ),
     cell: ({ row }) => (
-      <div className="text-muted-foreground">
+      <RowLink className="text-muted-foreground">
         {formatDate(row.original.createdAt)}
-      </div>
+      </RowLink>
     ),
     meta: {
       label: "Created",
