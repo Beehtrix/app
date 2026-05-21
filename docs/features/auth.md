@@ -25,9 +25,8 @@ User types:
 - `requireEmailVerification: true` — unverified users blocked from email/password sign-in
 - `revokeSessionsOnPasswordReset: true` — all sessions invalidated on password reset
 - `admin()` plugin for user management (impersonation, banning, session revocation)
-- `apiKey()` plugin — Bearer token auth (100 requests/day rate limit). Reserved for the eventual public REST API; no public endpoints currently consume it.
-- `organization()` plugin — brand/creator/admin org types, Stripe resources auto-created on org creation
-- `magicLink()` plugin — invite-only sign-in via magic link (sign-up disabled, 7-day expiry)
+- `organization()` plugin — adds an `approvalStatus` field to `Organization`; org creation by users is disabled (`allowUserToCreateOrganization: false`). Domain subtypes (Brand/Creator/Platform) live on sibling models, not as an organization-type field.
+- `magicLink()` plugin — invite-only sign-in via magic link (sign-up disabled, 7-day expiry, 5 allowed attempts)
 - `nextCookies()` plugin — Next.js cookie handling
 - Cookie prefix: `egflm`
 - `allowUserToCreateOrganization: false` — org creation is admin-only
@@ -35,7 +34,7 @@ User types:
 - `trustedOrigins` — CSRF whitelist from `NEXT_PUBLIC_APP_URL`
 - `useSecureCookies` — forced in production
 - Session `cookieCache` — 5-minute cache to reduce DB reads
-- Global rate limiting: 10 requests/minute (disabled when `DISABLE_RATE_LIMIT=true`)
+- Global rate limiting: 30 requests/minute (disabled when `DISABLE_RATE_LIMIT=true`)
 - Per-endpoint rate limits: sign-in (5/min), magic-link (3/min), password reset (3/5min)
 - Audit logging via `databaseHooks` — session creation events
 - 7-day session expiry with 1-day refresh interval
@@ -50,7 +49,6 @@ React hooks for authentication, exported from `authClient`:
 - `adminClient()` — admin management
 - `organizationClient()` — org management with inferred additional fields
 - `magicLinkClient()` — magic link sign-in
-- `apiKeyClient()` — API key management
 
 ### API Routes
 
@@ -122,13 +120,6 @@ There is no brand sign-up flow in the current app. Brands are created by admins 
 2. Server validates credentials via `auth.api.signInEmail()`
 3. Session created → client navigates to `/`. The root route forwards admins to `/admin`; non-admins receive a 404.
 
-### API Key Authentication
-
-1. API middleware extracts `Authorization: Bearer <key>`
-2. Verifies key via `auth.api.verifyApiKey()`
-3. Resolves organization via Member lookup
-4. Sets `organizationId` and `scopes` in context
-
 ## User Roles
 
 | Role      | Description      | Registration      |
@@ -139,18 +130,15 @@ There is no brand sign-up flow in the current app. Brands are created by admins 
 
 ## Database Schema
 
-**Models:** User, Session, Account, Verification, Organization
+**Better Auth models:** User, Session, Account, Verification, Organization, Member, Invitation
 
-Organization additional fields:
+**Domain subtype models** (one of, linked by `organizationId`): `Brand`, `Creator`, `Platform`. Stripe identifiers, billing info, tax fields, and payout settings live on these sibling models — not on `Organization` itself.
 
-| Field               | Type                              | Notes                  |
-| ------------------- | --------------------------------- | ---------------------- |
-| `type`              | `"brand" \| "creator"` (Prisma enum `OrganizationType`) | Required, defaults to `"creator"` |
-| `stripeCustomerId`  | string                            | Optional, brands only  |
-| `stripeAccountId`   | string                            | Optional, creators only |
-| `billingAddress`    | JSON                              | Optional               |
-| `taxId`             | string                            | Optional               |
-| `approvalStatus`    | `"pending" \| "approved" \| "rejected"` | Optional        |
+Organization additional fields (added by the `organization()` plugin):
+
+| Field            | Type                                    | Notes    |
+| ---------------- | --------------------------------------- | -------- |
+| `approvalStatus` | `"pending" \| "approved" \| "rejected"` | Optional |
 
 ### Creator onboarding gate
 

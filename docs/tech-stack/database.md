@@ -46,7 +46,6 @@ const prisma = new PrismaClient();
 - **Organization** — top-level org row; the domain subtype is held on a sibling model (`Brand`, `Creator`, or `Platform`)
 - **Member** — organization memberships
 - **Invitation** — organization invitations
-- **Apikey** — Better Auth API key plugin model (currently used for internal scripts; no public REST API today)
 
 ### Domain organisation models
 

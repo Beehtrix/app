@@ -16,7 +16,7 @@ For the high-level flow (campaign → invoice → payment → payout), see [`bil
 | `campaignId`              | Which campaign                                            |
 | `lineItemId`              | Which campaign line item                                  |
 
-The creator is derived through `Campaign → Creator`. Transfer fields are populated when a payout is released and updated via webhooks. A backfill script (`src/scripts/backfill-payout-stripe-fields.ts`) can populate existing records.
+The creator is derived through `Campaign → Creator`. Transfer fields are populated when a payout is released and updated via webhooks.
 
 Pending `Payout` rows are created during campaign activation, one per creator-linked line item — see [`invoices.md`](./invoices.md#campaign-activation-flow).
 
@@ -32,12 +32,9 @@ The admin campaign UI shows an estimated payout per line item in the creator's c
 
 ## Platform fee
 
-Set per campaign at creation time (default 15%, stored as `Campaign.platformFeeAmount` in cents). Applied when the admin releases a payout:
+Stored per campaign as `Campaign.platformFeeAmount` — a flat **cents** amount in the campaign's currency (default `0`). It is set when the campaign is created and editable on the campaign detail page while in draft. It is included in the brand-side Stripe invoice on activation as part of `sum(lineItems) + platformFeeAmount`.
 
-```
-platformFeeCents = Math.round(amountPaid × platformFeeRate / 100)
-creatorAmount = amountPaid - platformFeeCents
-```
+There is **no rate field** — the fee is a fixed amount, not a percentage. At payout-release time, the brand-side EUR amount is split proportionally to each line item against the **full brand-invoice total (line items + platform fee)**, so the EUR that corresponds to the platform fee stays with Eggflame and is never paid out to creators. The math lives in [`features/payouts/settlement.ts`](../../src/features/payouts/settlement.ts) (denominator construction) and [`features/payouts/transfer-math.ts`](../../src/features/payouts/transfer-math.ts) (proportional distribution).
 
 ## Payout release
 

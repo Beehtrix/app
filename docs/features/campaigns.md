@@ -101,11 +101,11 @@ Line item CRUD actions (`adminAddLineItemAction`, `adminUpdateLineItemAction`, `
 
 When a campaign is activated, the system creates a Stripe invoice for the brand (single line item with total amount) and pending payout records for each creator-linked line item.
 
-**File:** [`features/invoices/campaign-invoice.ts`](../../src/features/invoices/campaign-invoice.ts)
+**File:** [`features/campaigns/activate.ts`](../../src/features/campaigns/activate.ts)
 
-### `maybeCreateCampaignInvoice(campaignId, opts?)`
+### `activateCampaign(campaignId, opts)`
 
-Options: `{ autoFinalize?: boolean; dueDate?: Date }`
+Options: `{ autoFinalize: boolean; dueDate: Date }`
 
 Validates preconditions:
 
@@ -113,7 +113,7 @@ Validates preconditions:
 2. Brand has a `stripeCustomerId`
 3. All creator-linked line items reference Stripe-verified creators (`isDetailsSubmitted && canReceivePayouts`)
 
-Creates a Stripe invoice (with `referenceId` metadata if present) and payout records for each creator-linked line item. The `autoFinalize` option controls whether the invoice is finalized and sent or kept as a Stripe draft. The `dueDate` option sets the invoice due date (defaults to 30 days if omitted).
+Creates a Stripe invoice (with `referenceId` metadata if present) and pending payout records for each line item, then flips the campaign from `draft → active`. The `autoFinalize` option controls whether the invoice is finalized and sent or kept as a Stripe draft. Returns a tagged result `{ kind: "activated" | "failed" }` — user-fixable precondition failures surface as `failed`; mid-flow infrastructure failures throw and are safe to retry thanks to the Stripe idempotency key `campaign-${id}-activation-invoice`.
 
 ## Key Files
 
@@ -125,7 +125,7 @@ Creates a Stripe invoice (with `referenceId` metadata if present) and payout rec
 | [`features/campaigns/actions/admin-line-item.ts`](../../src/features/campaigns/actions/admin-line-item.ts) | Line item CRUD actions (draft-only) |
 | [`features/campaigns/db.ts`](../../src/features/campaigns/db.ts) | DB queries including line item CRUD and dashboard stats |
 | [`features/campaigns/components/admin/line-items-card.tsx`](../../src/features/campaigns/components/admin/line-items-card.tsx) | Line items management UI |
-| [`features/invoices/campaign-invoice.ts`](../../src/features/invoices/campaign-invoice.ts) | Invoice and payout creation orchestration |
+| [`features/campaigns/activate.ts`](../../src/features/campaigns/activate.ts) | Invoice and payout creation orchestration |
 
 ## Campaign Detail Page
 
