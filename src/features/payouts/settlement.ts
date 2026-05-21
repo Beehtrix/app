@@ -48,17 +48,28 @@ export async function resolveBrandSideSettlement({
     };
   }
 
-  const brandInvoiceTotal = await db.campaignLineItem
-    .aggregate({
+  // Must match the brand-side Stripe invoice composition in
+  // `src/features/campaigns/activate.ts` (lineItems + platformFeeAmount).
+  // Using only the line-item sum as the denominator would attribute the
+  // platform-fee portion of the EUR received to creators.
+  const [lineItemTotalAgg, campaign] = await Promise.all([
+    db.campaignLineItem.aggregate({
       where: { campaignId },
       _sum: { amount: true },
-    })
-    .then((agg) => agg._sum.amount ?? 0);
+    }),
+    db.campaign.findUnique({
+      where: { id: campaignId },
+      select: { platformFeeAmount: true },
+    }),
+  ]);
+  const lineItemTotal = lineItemTotalAgg._sum.amount ?? 0;
+  const platformFeeAmount = campaign?.platformFeeAmount ?? 0;
+  const brandInvoiceTotal = lineItemTotal + platformFeeAmount;
 
   if (brandInvoiceTotal <= 0) {
     return {
       kind: "ineligible",
-      reason: "Campaign has no positive line-item total",
+      reason: "Campaign has no positive brand-invoice total",
     };
   }
 
