@@ -25,6 +25,7 @@ interface CampaignPayoutsCardProps {
   invoicePaid: boolean;
   invoiceStatus: string | null;
   campaignStatus: string;
+  campaignCurrency: string;
 }
 
 export function CampaignPayoutsCard({
@@ -32,6 +33,7 @@ export function CampaignPayoutsCard({
   invoicePaid,
   invoiceStatus,
   campaignStatus,
+  campaignCurrency,
 }: CampaignPayoutsCardProps) {
   // Honors deep-links from /admin/payouts: `…#payout-<id>` scrolls the row into view and pulses it.
   // TODO (#119): tab auto-select from `?tab=payouts` still requires the admin to click the Payouts tab once.
@@ -97,7 +99,7 @@ export function CampaignPayoutsCard({
                 <p className="font-medium truncate">{payout.creator.name}</p>
                 {payout.lineItem && (
                   <p className="text-xs font-mono tabular-nums text-muted-foreground">
-                    {formatCurrency(amount)}
+                    {formatCurrency(amount, campaignCurrency)}
                   </p>
                 )}
               </div>
@@ -108,7 +110,7 @@ export function CampaignPayoutsCard({
                     <ReleaseSinglePayoutButton
                       payoutId={payout.id}
                       creatorName={payout.creator.name}
-                      amountFormatted={formatCurrency(amount)}
+                      amountFormatted={formatCurrency(amount, campaignCurrency)}
                     />
                   ) : (
                     <Tooltip>
@@ -117,7 +119,7 @@ export function CampaignPayoutsCard({
                           <ReleaseSinglePayoutButton
                             payoutId={payout.id}
                             creatorName={payout.creator.name}
-                            amountFormatted={formatCurrency(amount)}
+                            amountFormatted={formatCurrency(amount, campaignCurrency)}
                             disabled
                           />
                         </span>

@@ -172,6 +172,7 @@ export default async function CampaignDetailPage({
             invoicePaid={invoicePaid}
             invoiceStatus={invoiceStatus}
             campaignStatus={campaign.status}
+            campaignCurrency={campaign.currency}
           />
         </AnimatedTabsContent>
       </AnimatedTabs>
