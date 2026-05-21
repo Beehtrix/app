@@ -24,11 +24,17 @@ import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminDeleteCampaignAction } from "@/features/campaigns/actions";
 import type { Campaign } from "@/generated/prisma/client";
+import { formatDate } from "@/lib/format";
+
+const CAMPAIGN_STATUS_PRIORITY: Record<string, number> = {
+  draft: 0,
+  active: 1,
+  completed: 2,
+};
 
 export type CampaignWithRelations = Campaign & {
   brand: { organization: { name: string } } | null;
@@ -59,6 +65,11 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Status" />
     ),
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    sortingFn: (a, b) => {
+      const ap = CAMPAIGN_STATUS_PRIORITY[a.original.status] ?? 99;
+      const bp = CAMPAIGN_STATUS_PRIORITY[b.original.status] ?? 99;
+      return ap - bp;
+    },
     meta: {
       label: "Status",
       variant: "select",
@@ -83,6 +94,21 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
     ),
     meta: {
       label: "Brand",
+    },
+  },
+  {
+    id: "createdAt",
+    accessorKey: "createdAt",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Created" />
+    ),
+    cell: ({ row }) => (
+      <div className="text-muted-foreground">
+        {formatDate(row.original.createdAt)}
+      </div>
+    ),
+    meta: {
+      label: "Created",
     },
   },
   {
@@ -138,22 +164,21 @@ function CellAction({ row }: { row: { original: CampaignWithRelations } }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <TooltipProvider delayDuration={0}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="destructive"
-              size="icon-sm"
-              onClick={() => setDeleteOpen(true)}
-              disabled={isPending}
-            >
-              <Trash2 />
-              <span className="sr-only">Delete</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Delete</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Delete campaign"
+            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            onClick={() => setDeleteOpen(true)}
+            disabled={isPending}
+          >
+            <Trash2 />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Delete</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

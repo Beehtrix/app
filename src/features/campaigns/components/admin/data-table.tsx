@@ -18,7 +18,10 @@ export function CampaignsDataTable({ data }: DataTableProps) {
     columns,
     pageCount: Math.ceil(data.length / 10),
     initialState: {
-      sorting: [{ id: "name", desc: false }],
+      sorting: [
+        { id: "status", desc: false },
+        { id: "createdAt", desc: true },
+      ],
       pagination: { pageSize: 10, pageIndex: 0 },
     },
     getRowId: (row) => row.id,

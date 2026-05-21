@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { resendInvitationAction } from "@/features/auth/actions/resend-invitation";
@@ -93,26 +92,21 @@ function ResendCell({ member }: { member: PlatformMember }) {
 
   return (
     <div className="flex justify-end">
-      <TooltipProvider delayDuration={0}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => execute({ email: member.email })}
-              disabled={isPending}
-            >
-              {isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Mail data-icon="inline-start" />
-              )}
-              Resend invite
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Send another magic-link email</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Resend invite"
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => execute({ email: member.email })}
+            disabled={isPending}
+          >
+            {isPending ? <Loader2 className="animate-spin" /> : <Mail />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Resend invite</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

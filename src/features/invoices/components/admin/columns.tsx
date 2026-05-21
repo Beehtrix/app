@@ -1,11 +1,12 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
+import { Text } from "lucide-react";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { EnrichedInvoice } from "@/features/invoices/db";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Text } from "lucide-react";
+import { InvoiceRowActions } from "./invoice-row-actions";
 
 const INVOICE_STATUS_PRIORITY: Record<string, number> = {
   draft: 0,
@@ -52,11 +53,19 @@ export const columns: ColumnDef<EnrichedInvoice>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Amount" />
     ),
-    cell: ({ row }) => (
-      <div className="font-mono tabular-nums">
-        {formatCurrency(row.original.amountDue, row.original.currency)}
-      </div>
-    ),
+    cell: ({ row }) => {
+      // Stripe drafts report amount_due = 0 until finalized; fall back to the
+      // campaign total so the column stays meaningful for draft rows.
+      const amount =
+        row.original.status === "draft" && row.original.amountDue === 0
+          ? row.original.campaign.totalCents
+          : row.original.amountDue;
+      return (
+        <div className="font-mono tabular-nums">
+          {formatCurrency(amount, row.original.currency)}
+        </div>
+      );
+    },
     meta: {
       label: "Amount",
     },
@@ -101,5 +110,17 @@ export const columns: ColumnDef<EnrichedInvoice>[] = [
     meta: {
       label: "Created",
     },
+  },
+  {
+    id: "actions",
+    cell: ({ row }) => (
+      <InvoiceRowActions
+        invoiceId={row.original.id}
+        status={row.original.status}
+        hostedInvoiceUrl={row.original.hostedInvoiceUrl}
+      />
+    ),
+    enableSorting: false,
+    enableHiding: false,
   },
 ];

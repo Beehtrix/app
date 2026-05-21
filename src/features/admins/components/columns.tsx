@@ -26,7 +26,6 @@ import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminDeleteOrganizationAction } from "@/features/admins/actions";
@@ -176,22 +175,21 @@ function CellAction({ row }: { row: { original: Organization } }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <TooltipProvider delayDuration={0}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="destructive"
-              size="icon-sm"
-              onClick={() => setDeleteOpen(true)}
-              disabled={disabled}
-            >
-              <Trash2 />
-              <span className="sr-only">Delete</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Delete</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Delete organization"
+            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            onClick={() => setDeleteOpen(true)}
+            disabled={disabled}
+          >
+            <Trash2 />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Delete</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

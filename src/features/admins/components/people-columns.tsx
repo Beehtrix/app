@@ -82,19 +82,19 @@ function MemberActions({
   const disabled = isRemoving;
 
   return (
-    <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+    <div className="flex justify-end">
       <AlertDialog>
         <Tooltip>
           <TooltipTrigger asChild>
             <AlertDialogTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                size="icon-sm"
+                aria-label="Remove member"
+                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                 disabled={disabled}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span className="sr-only">Remove member</span>
+                <Trash2 />
               </Button>
             </AlertDialogTrigger>
           </TooltipTrigger>
@@ -151,7 +151,7 @@ function InvitationActions({
   const canCancel = person.status === "invited";
 
   return (
-    <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+    <div className="flex justify-end">
       {canCancel && (
         <AlertDialog>
           <Tooltip>
@@ -159,12 +159,12 @@ function InvitationActions({
               <AlertDialogTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  size="icon-sm"
+                  aria-label="Cancel invitation"
+                  className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                   disabled={disabled}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span className="sr-only">Cancel invitation</span>
+                  <Trash2 />
                 </Button>
               </AlertDialogTrigger>
             </TooltipTrigger>
