@@ -12,7 +12,6 @@ import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   PLATFORM_LABELS,
   PLATFORM_OPTIONS,
-  PLATFORM_URL_PLACEHOLDERS,
   PlatformIcon,
 } from "@/components/shared/platform-icon";
 import {
@@ -94,7 +93,6 @@ export function CreatorOverviewForm({
       id: c.id,
       platform: c.platform,
       handle: c.handle,
-      url: c.url ?? "",
       followerCount: c.followerCount ?? undefined,
     })),
   };
@@ -193,10 +191,9 @@ export function CreatorOverviewForm({
         description="Where this creator publishes content and audience size."
       >
         <div className="rounded-md border">
-          <div className="grid grid-cols-[200px_1fr_1fr_140px_40px] gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
+          <div className="grid grid-cols-[200px_1fr_140px_40px] gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
             <span>PLATFORM</span>
             <span>HANDLE</span>
-            <span>URL</span>
             <span className="text-right">FOLLOWERS</span>
             <span />
           </div>
@@ -205,8 +202,6 @@ export function CreatorOverviewForm({
             const gate = canDeleteChannel(fields.length);
             const platformValue = form.watch(`channels.${index}.platform`);
             const platformLabel = PLATFORM_LABELS[platformValue] ?? "channel";
-            const urlPlaceholder =
-              PLATFORM_URL_PLACEHOLDERS[platformValue] ?? "https://…";
             const trashButton = (
               <Button
                 type="button"
@@ -222,7 +217,7 @@ export function CreatorOverviewForm({
             return (
               <div
                 key={field.id}
-                className="grid grid-cols-[200px_1fr_1fr_140px_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
+                className="grid grid-cols-[200px_1fr_140px_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
               >
                 <Controller
                   name={`channels.${index}.platform`}
@@ -256,18 +251,6 @@ export function CreatorOverviewForm({
                       {...handleField}
                       placeholder="@handle"
                       aria-invalid={fieldState.invalid || undefined}
-                      className="h-9 text-sm"
-                    />
-                  )}
-                />
-                <Controller
-                  name={`channels.${index}.url`}
-                  control={form.control}
-                  render={({ field: urlField }) => (
-                    <Input
-                      {...urlField}
-                      value={urlField.value ?? ""}
-                      placeholder={urlPlaceholder}
                       className="h-9 text-sm"
                     />
                   )}
@@ -317,7 +300,6 @@ export function CreatorOverviewForm({
               append({
                 platform: "youtube",
                 handle: "",
-                url: "",
                 followerCount: undefined,
               })
             }

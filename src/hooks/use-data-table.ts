@@ -212,18 +212,14 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
 
     return Object.entries(filterValues).reduce<ColumnFiltersState>(
       (filters, [key, value]) => {
-        if (value !== null) {
-          const processedValue = Array.isArray(value)
-            ? value
-            : typeof value === "string" && /[^a-zA-Z0-9]/.test(value)
-              ? value.split(/[^a-zA-Z0-9]+/).filter(Boolean)
-              : [value];
-
-          filters.push({
-            id: key,
-            value: processedValue,
-          });
-        }
+        if (value === null) return filters;
+        // Text/string-shaped filters (text, number, select, date, boolean)
+        // round-trip as plain strings. Only array-shaped filters (multiSelect,
+        // configured via column.meta.options + the array parser above) get an
+        // array value. Previously this branch split string values on
+        // non-alphanumerics, which broke text filters whose values contain
+        // spaces, e.g. ?campaign=Diagnosis+Campaign.
+        filters.push({ id: key, value });
         return filters;
       },
       [],

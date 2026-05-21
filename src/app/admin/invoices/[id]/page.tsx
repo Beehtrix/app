@@ -1,9 +1,9 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Badge } from "@/components/ui/badge";
 import {
   StickyFooter,
   StickyFooterStatus,
@@ -11,11 +11,7 @@ import {
 import { InvoiceDetailActions } from "@/features/invoices/components/admin/invoice-detail-actions";
 import { getInvoiceById, toEnrichedInvoice } from "@/features/invoices/db";
 import { projectInvoiceForDisplay } from "@/features/invoices/display";
-import { ReleaseSinglePayoutButton } from "@/features/payouts/components/admin/release-single-payout-button";
-import {
-  getPayoutsByCampaignId,
-  toEnrichedPayouts,
-} from "@/features/payouts/db";
+import { getPayoutsByCampaignId } from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
@@ -48,7 +44,12 @@ export default async function AdminInvoiceDetailPage({
   });
 
   const rawPayouts = await getPayoutsByCampaignId(invoice.campaignId);
-  const payouts = rawPayouts.length > 0 ? toEnrichedPayouts(rawPayouts) : [];
+  const payoutCount = rawPayouts.length;
+  const releasedCount = rawPayouts.filter((p) => p.stripeTransferId).length;
+  const pendingCount = payoutCount - releasedCount;
+  const pendingTotal = rawPayouts
+    .filter((p) => !p.stripeTransferId)
+    .reduce((sum, p) => sum + (p.lineItem?.amount ?? 0), 0);
 
   return (
     <div className="container mx-auto space-y-6">
@@ -124,61 +125,36 @@ export default async function AdminInvoiceDetailPage({
 
         <SectionShell
           title="Creator payouts"
-          description={
-            payouts.length === 0
-              ? "No payouts are linked to this campaign."
-              : payouts.every((p) => p.transfer)
-                ? "All payouts have been released."
-                : enriched.status === "paid"
-                  ? "Invoice is paid. Release transfers to creators."
-                  : "Payouts unlock once the invoice is paid."
-          }
+          description="Released from this invoice. Manage them in Payouts."
         >
-          {payouts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No creator payouts linked to this campaign.
-            </p>
+          {payoutCount === 0 ? (
+            <div className="rounded-lg border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
+              No payouts linked to this campaign.
+            </div>
           ) : (
-            <ul className="divide-y divide-border/60 rounded-lg border bg-card/50">
-              {payouts.map((payout) => {
-                const amount = payout.lineItem?.amount ?? 0;
-                const canRelease =
-                  enriched.status === "paid" && !payout.transfer && amount > 0;
-
-                return (
-                  <li
-                    key={payout.id}
-                    className="flex items-center justify-between gap-4 px-4 py-3 text-sm"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-medium truncate">
-                        {payout.creator.name}
-                      </span>
-                      <span className="font-mono tabular-nums text-muted-foreground">
-                        {formatCurrency(amount, enriched.currency)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {payout.transfer ? (
-                        <Badge variant="success">Released</Badge>
-                      ) : (
-                        <Badge variant="outline">Pending</Badge>
-                      )}
-                      {canRelease && (
-                        <ReleaseSinglePayoutButton
-                          payoutId={payout.id}
-                          creatorName={payout.creator.name}
-                          amountFormatted={formatCurrency(
-                            amount,
-                            enriched.currency,
-                          )}
-                        />
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            <Link
+              href={`/admin/payouts?campaign=${encodeURIComponent(enriched.campaign.name)}`}
+              className="group flex items-center justify-between gap-4 rounded-lg border bg-card/50 px-4 py-3 text-sm transition-colors hover:bg-muted/40"
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-medium">
+                  {payoutCount} {payoutCount === 1 ? "payout" : "payouts"}
+                </span>
+                <span className="text-muted-foreground">
+                  {pendingCount > 0
+                    ? `${pendingCount} pending · ${releasedCount} released`
+                    : "all released"}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-muted-foreground">
+                {pendingCount > 0 && (
+                  <span className="font-mono tabular-nums">
+                    {formatCurrency(pendingTotal, enriched.currency)} pending
+                  </span>
+                )}
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </Link>
           )}
         </SectionShell>
       </div>

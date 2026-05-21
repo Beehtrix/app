@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { getOrganizationBySlug } from "@/features/admins/db";
+import { buildChannelUrl } from "@/features/creators/channel-url";
 import { createCreatorSchema } from "@/features/creators/schema";
 import { createStripeAccount } from "@/features/creators/stripe";
 import { failStep } from "@/lib/action-errors";
@@ -97,7 +98,9 @@ export const adminCreateCreatorAction = adminActionClient
               create: channels.map((c) => ({
                 platform: c.platform,
                 handle: c.handle,
-                url: c.url ? c.url : null,
+                url:
+                  buildChannelUrl(c.platform, c.handle) ??
+                  (c.url ? c.url : null),
                 followerCount:
                   typeof c.followerCount === "number" ? c.followerCount : null,
               })),
