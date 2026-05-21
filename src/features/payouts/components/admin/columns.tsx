@@ -1,7 +1,5 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
-import { Text } from "lucide-react";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,8 +12,9 @@ import {
   type PayoutEligibility,
   releasablePayoutGate,
 } from "@/features/payouts/eligibility";
-import { projectInvoiceForDisplay } from "@/features/invoices/display";
 import { formatCurrency, formatDate } from "@/lib/format";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Text } from "lucide-react";
 import { ReleaseSinglePayoutButton } from "./release-single-payout-button";
 
 // One row per `Payout`. Build from `getAllPayoutsForAdminList` so derived
@@ -55,6 +54,12 @@ function payoutStatusFromRow(row: AdminPayoutRow): string {
   if (row.invoice?.statusKey === "paid") return "pending";
   return "awaiting_payment";
 }
+
+const PAYOUT_STATUS_PRIORITY: Record<string, number> = {
+  pending: 0,
+  awaiting_payment: 1,
+  released: 2,
+};
 
 /** Exported so the select-all header and bulk-release confirmation share the per-row gate logic. */
 export function rowReleasableGate(row: AdminPayoutRow): PayoutEligibility {
@@ -119,33 +124,12 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     size: 32,
   },
   {
-    id: "brand",
-    accessorFn: (row) => row.brand.name,
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Brand" />
-    ),
-    cell: ({ row }) => (
-      <div className="font-medium">{row.original.brand.name}</div>
-    ),
-    meta: {
-      label: "Brand",
-      placeholder: "Search brands...",
-      variant: "text",
-      icon: Text,
-    },
-    enableColumnFilter: true,
-  },
-  {
     id: "creator",
     accessorFn: (row) => row.creator?.name ?? "",
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Creator" />
     ),
-    cell: ({ row }) => (
-      <div className="text-muted-foreground">
-        {row.original.creator?.name ?? "—"}
-      </div>
-    ),
+    cell: ({ row }) => <div>{row.original.creator?.name ?? "—"}</div>,
     meta: { label: "Creator" },
   },
   {
@@ -157,39 +141,19 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     cell: ({ row }) => (
       <div className="text-muted-foreground">{row.original.campaign.name}</div>
     ),
-    meta: { label: "Campaign" },
-  },
-  {
-    id: "amount",
-    accessorFn: (row) => row.amountCents,
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Amount" />
-    ),
-    cell: ({ row }) => (
-      <div className="font-mono tabular-nums">
-        {formatCurrency(row.original.amountCents, row.original.currency)}
-      </div>
-    ),
-    meta: { label: "Amount" },
-  },
-  {
-    id: "feeShare",
-    accessorFn: (row) => row.feeShareCents,
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Platform fee" />
-    ),
-    cell: ({ row }) => (
-      <div className="font-mono tabular-nums text-muted-foreground">
-        {formatCurrency(row.original.feeShareCents, row.original.currency)}
-      </div>
-    ),
-    meta: { label: "Platform fee" },
+    meta: {
+      label: "Campaign",
+      placeholder: "Search campaigns...",
+      variant: "text",
+      icon: Text,
+    },
+    enableColumnFilter: true,
   },
   {
     id: "creatorAmount",
     accessorFn: (row) => row.creatorAmountCents,
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Creator amount" />
+      <DataTableColumnHeader column={column} label="Amount" />
     ),
     cell: ({ row }) => (
       <div className="font-mono tabular-nums">
@@ -199,48 +163,22 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     meta: { label: "Creator amount" },
   },
   {
-    id: "invoiceStatus",
-    accessorFn: (row) => row.invoice?.statusKey ?? "draft",
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Invoice Status" />
-    ),
-    cell: ({ row }) => {
-      const display = projectInvoiceForDisplay({
-        status: row.original.invoice?.statusKey ?? null,
-        amountDueCents: row.original.invoice?.amountDueCents ?? 0,
-        amountPaidCents: row.original.invoice?.amountPaidCents ?? 0,
-        currency: row.original.currency,
-        paidAt: row.original.invoice?.paidAt ?? null,
-        campaignTotalCents: row.original.campaign.totalCents,
-      });
-      return <StatusBadge status={display.statusKey} />;
-    },
-    filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
-    meta: {
-      label: "Invoice Status",
-      variant: "multiSelect",
-      options: [
-        { label: "Draft", value: "draft" },
-        { label: "Open", value: "open" },
-        { label: "Paid", value: "paid" },
-        { label: "Void", value: "void" },
-        { label: "Uncollectible", value: "uncollectible" },
-      ],
-    },
-    enableColumnFilter: true,
-  },
-  {
     id: "payoutStatus",
     accessorFn: (row) => payoutStatusFromRow(row),
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Payout Status" />
+      <DataTableColumnHeader column={column} label="Status" />
     ),
     cell: ({ row }) => (
       <StatusBadge status={payoutStatusFromRow(row.original)} />
     ),
+    sortingFn: (a, b) => {
+      const ap = PAYOUT_STATUS_PRIORITY[payoutStatusFromRow(a.original)] ?? 99;
+      const bp = PAYOUT_STATUS_PRIORITY[payoutStatusFromRow(b.original)] ?? 99;
+      return ap - bp;
+    },
     filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     meta: {
-      label: "Payout Status",
+      label: "Status",
       variant: "multiSelect",
       options: [
         { label: "Released", value: "released" },
@@ -286,14 +224,19 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
           disabled={!gate.eligible}
         />
       );
-      if (gate.eligible) return button;
       return (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span>{button}</span>
-          </TooltipTrigger>
-          <TooltipContent>{gate.reason}</TooltipContent>
-        </Tooltip>
+        <div className="flex justify-end">
+          {gate.eligible ? (
+            button
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>{button}</span>
+              </TooltipTrigger>
+              <TooltipContent>{gate.reason}</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       );
     },
     enableSorting: false,

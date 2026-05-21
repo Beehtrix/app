@@ -23,7 +23,10 @@ export function InvoiceTable({ data }: InvoiceTableProps) {
     columns,
     pageCount: Math.ceil(data.length / 10),
     initialState: {
-      sorting: [{ id: "createdAt", desc: true }],
+      sorting: [
+        { id: "status", desc: false },
+        { id: "createdAt", desc: true },
+      ],
       pagination: { pageSize: 10, pageIndex: 0 },
     },
     getRowId: (row) => row.id,

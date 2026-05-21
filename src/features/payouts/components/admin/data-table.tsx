@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { adminBulkReleasePayoutsAction } from "@/features/payouts/actions";
 import { useDataTable } from "@/hooks/use-data-table";
+import type { ExtendedColumnSort } from "@/types/data-table";
 import { type AdminPayoutRow, columns } from "./columns";
 
 interface PayoutsDataTableProps {
@@ -38,7 +39,10 @@ export function PayoutsDataTable({ data }: PayoutsDataTableProps) {
     columns,
     pageCount: Math.ceil(data.length / 10),
     initialState: {
-      sorting: [],
+      sorting: [
+        { id: "payoutStatus", desc: false },
+        { id: "releasedAt", desc: true },
+      ] as unknown as ExtendedColumnSort<AdminPayoutRow>[],
       pagination: { pageSize: 10, pageIndex: 0 },
     },
     getRowId: (row) => row.id,
