@@ -152,6 +152,19 @@ export async function countPendingPayouts() {
   });
 }
 
+export async function getPendingPayoutsSummary() {
+  const pending = await db.payout.findMany({
+    where: { stripeTransferId: null },
+    select: {
+      currency: true,
+      lineItem: { select: { amount: true } },
+    },
+  });
+  const total = pending.reduce((sum, p) => sum + (p.lineItem?.amount ?? 0), 0);
+  const currency = pending[0]?.currency ?? "EUR";
+  return { count: pending.length, total, currency };
+}
+
 export async function getPendingPayoutsByCampaignId(campaignId: string) {
   return await db.payout.findMany({
     where: {

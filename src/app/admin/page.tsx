@@ -1,34 +1,35 @@
+import { Heading } from "@/components/shared/navigation/heading";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { getRecentCampaigns } from "@/features/campaigns/db";
 import { getAllInvoices, toEnrichedInvoices } from "@/features/invoices/db";
 import { NotificationsList } from "@/features/notifications/components/notifications-list";
 import { getAdminNotificationsForUser } from "@/features/notifications/db";
-import { countPendingPayouts } from "@/features/payouts/db";
+import { getPendingPayoutsSummary } from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ArrowRight, Banknote, FileText, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 
 type QueueRow = {
+  key: string;
   title: string;
   meta: string;
-  href: string;
+  href: string | null;
   icon: LucideIcon;
   tone: "warning" | "info" | "muted";
-  trailing: ReactNode;
 };
 
 async function AdminPage() {
   const [auth, locale] = await Promise.all([requireAdmin(), getLocale()]);
 
-  const [invoices, pendingPayouts, recentCampaigns, notifications] =
+  const [invoices, pendingSummary, recentCampaigns, notifications] =
     await Promise.all([
       getAllInvoices().then(toEnrichedInvoices),
-      countPendingPayouts(),
+      getPendingPayoutsSummary(),
       getRecentCampaigns(5, ["draft", "active"]),
       getAdminNotificationsForUser(auth.user.id),
     ]);
@@ -41,13 +42,15 @@ async function AdminPage() {
     (sum, inv) => sum + inv.amountDue,
     0,
   );
-  const currency = invoices[0]?.currency ?? "eur";
+  const invoiceCurrency = invoices[0]?.currency ?? "eur";
 
   const queue = buildQueue({
     unpaidCount: unpaidInvoices.length,
     unpaidTotal,
-    pendingPayouts,
-    currency,
+    invoiceCurrency,
+    pendingPayoutCount: pendingSummary.count,
+    pendingPayoutTotal: pendingSummary.total,
+    payoutCurrency: pendingSummary.currency,
   });
 
   const firstName = auth.user.name?.split(" ")[0] || "there";
@@ -55,35 +58,36 @@ async function AdminPage() {
   const greeting = getGreeting(now);
   const dateLabel = new Intl.DateTimeFormat(locale, {
     weekday: "long",
+    year: "numeric",
     month: "long",
     day: "numeric",
   }).format(now);
 
   return (
-    <div className="container mx-auto space-y-10">
-      <header className="flex items-end justify-between gap-4 pb-1">
-        <div>
-          <p className="text-[13px] text-muted-foreground">{dateLabel}</p>
-          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">
-            {greeting}, {firstName}
-          </h1>
-        </div>
-      </header>
+    <div className="container mx-auto space-y-6">
+      <Heading
+        title={`${greeting}, ${firstName}`}
+        description={dateLabel}
+      />
 
       <Section title="Your queue">
         <ul className="divide-y rounded-lg border">
-          {queue.map((row) => (
-            <li key={row.href}>
-              <Link
-                href={row.href}
-                className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-muted/40"
+          {queue.map((row) => {
+            const isInteractive = row.href !== null;
+            const inner = (
+              <div
+                className={cn(
+                  "flex items-center gap-4 px-4 py-3 transition-colors",
+                  isInteractive && "group hover:bg-muted/40",
+                )}
               >
                 <ToneIcon icon={row.icon} tone={row.tone} />
                 <div className="min-w-0 flex-1">
                   <p
-                    className={`text-sm font-medium leading-tight ${
-                      row.tone === "muted" ? "text-muted-foreground" : ""
-                    }`}
+                    className={cn(
+                      "text-sm font-medium leading-tight",
+                      row.tone === "muted" && "text-muted-foreground",
+                    )}
                   >
                     {row.title}
                   </p>
@@ -91,13 +95,21 @@ async function AdminPage() {
                     {row.meta}
                   </p>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  {row.trailing}
-                  <ArrowRight className="size-4 text-muted-foreground/60 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
-                </div>
-              </Link>
-            </li>
-          ))}
+                {isInteractive ? (
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground/60 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
+                ) : null}
+              </div>
+            );
+            return (
+              <li key={row.key}>
+                {isInteractive && row.href ? (
+                  <Link href={row.href}>{inner}</Link>
+                ) : (
+                  inner
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Section>
 
@@ -222,26 +234,6 @@ function ToneIcon({
   );
 }
 
-function CountPill({
-  value,
-  tone,
-}: {
-  value: number;
-  tone: "warning" | "info" | "muted";
-}) {
-  const styles =
-    tone === "warning"
-      ? "text-warning"
-      : tone === "info"
-        ? "text-info"
-        : "text-muted-foreground";
-  return (
-    <span className={`text-sm font-semibold tabular-nums ${styles}`}>
-      {value}
-    </span>
-  );
-}
-
 function getGreeting(date: Date): string {
   const hour = date.getHours();
   if (hour < 12) return "Good morning";
@@ -252,46 +244,53 @@ function getGreeting(date: Date): string {
 function buildQueue({
   unpaidCount,
   unpaidTotal,
-  pendingPayouts,
-  currency,
+  invoiceCurrency,
+  pendingPayoutCount,
+  pendingPayoutTotal,
+  payoutCurrency,
 }: {
   unpaidCount: number;
   unpaidTotal: number;
-  pendingPayouts: number;
-  currency: string;
+  invoiceCurrency: string;
+  pendingPayoutCount: number;
+  pendingPayoutTotal: number;
+  payoutCurrency: string;
 }): QueueRow[] {
-  const invoiceTone = unpaidCount > 0 ? "warning" : "muted";
-  const payoutTone = pendingPayouts > 0 ? "info" : "muted";
-
   return [
-    {
-      title:
-        unpaidCount === 0
-          ? "No unpaid invoices"
-          : `${unpaidCount} unpaid invoice${unpaidCount === 1 ? "" : "s"}`,
-      meta:
-        unpaidCount === 0
-          ? "All invoices are settled."
-          : `${formatCurrency(unpaidTotal, currency)} outstanding across brands`,
-      href: "/admin/invoices?status=draft,open",
-      icon: FileText,
-      tone: invoiceTone,
-      trailing: <CountPill value={unpaidCount} tone={invoiceTone} />,
-    },
-    {
-      title:
-        pendingPayouts === 0
-          ? "No payouts pending release"
-          : `${pendingPayouts} pending payout${pendingPayouts === 1 ? "" : "s"}`,
-      meta:
-        pendingPayouts === 0
-          ? "Creators are up to date."
-          : "Invoices paid. Ready to release to creators.",
-      href: "/admin/payouts?payoutStatus=pending",
-      icon: Banknote,
-      tone: payoutTone,
-      trailing: <CountPill value={pendingPayouts} tone={payoutTone} />,
-    },
+    unpaidCount === 0
+      ? {
+          key: "invoices",
+          title: "No unpaid invoices",
+          meta: "All invoices are settled.",
+          href: null,
+          icon: FileText,
+          tone: "muted" as const,
+        }
+      : {
+          key: "invoices",
+          title: `${formatCurrency(unpaidTotal, invoiceCurrency)} outstanding`,
+          meta: `Across ${unpaidCount} unpaid invoice${unpaidCount === 1 ? "" : "s"}`,
+          href: "/admin/invoices?status=draft,open",
+          icon: FileText,
+          tone: "warning" as const,
+        },
+    pendingPayoutCount === 0
+      ? {
+          key: "payouts",
+          title: "No payouts pending release",
+          meta: "Creators are up to date.",
+          href: null,
+          icon: Banknote,
+          tone: "muted" as const,
+        }
+      : {
+          key: "payouts",
+          title: `${formatCurrency(pendingPayoutTotal, payoutCurrency)} ready to release`,
+          meta: `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"}`,
+          href: "/admin/payouts?payoutStatus=pending",
+          icon: Banknote,
+          tone: "info" as const,
+        },
   ];
 }
 
