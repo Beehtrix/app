@@ -59,7 +59,7 @@ export async function activateCampaign(
     stripeCustomerId: campaign.brand.stripeCustomerId!,
     amountCents: preconditions.totalAmountCents,
     currency: campaign.currency,
-    description: `Invoice for campaign: ${campaign.name}`,
+    description: campaign.name,
     dueDate: opts.dueDate,
     draftOnly: !opts.autoFinalize,
     ...(campaign.referenceId

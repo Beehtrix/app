@@ -14,7 +14,7 @@ export function formatSelfBilledLineDescription(
   campaign: CampaignForLineDescription,
   lineItem: LineItemForLineDescription,
 ): string {
-  const reference = (campaign.referenceId ?? campaign.id).trim();
+  const reference = (campaign.name ?? campaign.id).trim();
   const description = lineItem.description.trim();
   return `[${reference}] ${description}`;
 }

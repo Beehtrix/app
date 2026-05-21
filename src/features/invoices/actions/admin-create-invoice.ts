@@ -29,8 +29,7 @@ export const adminCreateInvoiceAction = adminActionClient
     }
 
     const amountCents = Math.round(amount * 100);
-    const invoiceDescription =
-      description || `Invoice for campaign: ${campaign.name}`;
+    const invoiceDescription = description || campaign.name;
 
     const stripeInvoice = await createStripeInvoice({
       stripeCustomerId: campaign.brand.stripeCustomerId,
