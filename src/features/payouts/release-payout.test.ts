@@ -9,12 +9,8 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/features/self-billed-invoices/issue", () => ({
-  issueSelfBilledInvoice: vi.fn(),
-}));
-
-vi.mock("@/features/creators/buyer-customer", () => ({
-  ensurePlatformBuyerCustomer: vi.fn(),
+vi.mock("@/features/self-billed-invoices/issue-for-payout", () => ({
+  issueForPayout: vi.fn(),
 }));
 
 vi.mock("@/features/creators/stripe-account", () => ({
@@ -57,8 +53,6 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
-import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
@@ -73,6 +67,7 @@ import {
 } from "@/features/payouts/settlement";
 import { createStripeTransfer } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
+import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
 import { db } from "@/lib/prisma";
 
 function buildPayout(overrides: Record<string, unknown> = {}) {
@@ -141,11 +136,10 @@ function happyPathSetup() {
     taxIdType: "vat",
     address: null,
   } as never);
-  vi.mocked(ensurePlatformBuyerCustomer).mockResolvedValue("cus_buyer_1");
-  vi.mocked(issueSelfBilledInvoice).mockResolvedValue({
-    selfBilledInvoiceId: "ci_1",
+  vi.mocked(issueForPayout).mockResolvedValue({
     stripeInvoiceId: "in_creator_1",
-  } as never);
+    transferId: "tr_test_1",
+  });
 }
 
 describe("releasePayout", () => {
@@ -247,8 +241,7 @@ describe("releasePayout", () => {
       }),
     );
     expect(updatePayoutTransfer).toHaveBeenCalledOnce();
-    expect(issueSelfBilledInvoice).toHaveBeenCalledOnce();
-    expect(setPayoutSelfBillingStatus).toHaveBeenCalledWith("po_1", "issued");
+    expect(issueForPayout).toHaveBeenCalledWith({ payoutId: "po_1" });
     expect(sendPayoutReleasedEmail).toHaveBeenCalledOnce();
   });
 
@@ -267,7 +260,7 @@ describe("releasePayout", () => {
 
     expect(result).toMatchObject({ kind: "released", transferId: "tr_prev" });
     expect(createStripeTransfer).not.toHaveBeenCalled();
-    expect(issueSelfBilledInvoice).toHaveBeenCalledOnce();
+    expect(issueForPayout).toHaveBeenCalledOnce();
   });
 
   it("returns transfer_failed when Stripe Transfer creation throws a StripeError", async () => {
@@ -287,7 +280,7 @@ describe("releasePayout", () => {
       expect(result.reason).toContain("req_xyz");
     }
     expect(updatePayoutTransfer).not.toHaveBeenCalled();
-    expect(issueSelfBilledInvoice).not.toHaveBeenCalled();
+    expect(issueForPayout).not.toHaveBeenCalled();
     expect(sendPayoutReleasedEmail).not.toHaveBeenCalled();
     expect(emitAdminEvent).not.toHaveBeenCalled();
   });
@@ -301,15 +294,13 @@ describe("releasePayout", () => {
       "ECONNRESET",
     );
     expect(updatePayoutTransfer).not.toHaveBeenCalled();
-    expect(issueSelfBilledInvoice).not.toHaveBeenCalled();
+    expect(issueForPayout).not.toHaveBeenCalled();
   });
 
   it("returns issuance_failed and emits an admin event when self-billed invoice issuance throws", async () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
     happyPathSetup();
-    vi.mocked(issueSelfBilledInvoice).mockRejectedValue(
-      new Error("Stripe API down"),
-    );
+    vi.mocked(issueForPayout).mockRejectedValue(new Error("Stripe API down"));
 
     const result = await releasePayout({ payoutId: "po_1" });
 

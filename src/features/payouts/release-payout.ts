@@ -1,12 +1,10 @@
-import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
-import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
-import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
   setPayoutSelfBillingStatus,
   updatePayoutTransfer,
 } from "@/features/payouts/db";
+import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
 import { sendPayoutReleasedEmail } from "@/features/payouts/email";
 import {
   readCreatorSettlement,
@@ -15,9 +13,8 @@ import {
 import {
   createStripeTransfer,
   extractStripeTransferFields,
-  tagTransferWithSelfBilledInvoice,
 } from "@/features/payouts/stripe";
-import { getPlatform } from "@/features/platform/db";
+import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
 import { describeStripeFailure, stripeRequestRef } from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
@@ -342,88 +339,10 @@ async function executeTransfer(
 async function issueInvoice(
   transferred: Transferred,
 ): Promise<{ kind: "continue" } | ReleasePayoutResult> {
-  const { payout, transferId, creatorAmountCents, creatorCurrency } =
-    transferred;
-
-  if (payout.selfBilledInvoice) {
-    await setPayoutSelfBillingStatus(payout.id, "issued");
-    return { kind: "continue" };
-  }
-
-  // Self-billed invoice is denominated in the creator's settlement currency.
-  if (creatorAmountCents == null || !creatorCurrency) {
-    return markIssuanceFailed(
-      payout,
-      transferId,
-      "Creator-side settlement amount/currency unknown",
-      "Creator-side settlement amount/currency unknown. Cannot denominate the self-billed invoice",
-    );
-  }
-
-  const platform = await getPlatform();
-  if (!platform) {
-    return markIssuanceFailed(
-      payout,
-      transferId,
-      "Platform settings missing",
-      "Platform settings missing. Cannot issue self-billed invoice",
-    );
-  }
-
-  const creator = payout.lineItem!.creator!;
-  const lineItem = payout.lineItem!;
+  const { payout, transferId } = transferred;
 
   try {
-    const buyerCustomerId = await ensurePlatformBuyerCustomer({
-      creator: {
-        id: creator.id,
-        stripeAccountId: creator.stripeAccountId,
-        stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
-      },
-      platform: {
-        legalName: platform.legalName,
-        contactEmail: platform.contactEmail,
-        taxId: platform.taxId,
-        taxIdType: platform.taxIdType,
-        address: platform.address ?? null,
-      },
-    });
-    const { stripeInvoiceId } = await issueSelfBilledInvoice({
-      payout: {
-        id: payout.id,
-      },
-      campaign: {
-        id: payout.campaign.id,
-        referenceId: payout.campaign.referenceId,
-        name: payout.campaign.name,
-      },
-      creator: {
-        id: creator.id,
-        stripeAccountId: creator.stripeAccountId!,
-        taxId: creator.taxId,
-        taxCountry: creator.taxCountry,
-      },
-      lineItem: {
-        description: lineItem.description,
-        amountCents: creatorAmountCents,
-        currency: creatorCurrency,
-      },
-      buyerCustomerId,
-    });
-    await setPayoutSelfBillingStatus(payout.id, "issued");
-    // Tagging is for accounting only; failure must not roll back the issued invoice.
-    try {
-      await tagTransferWithSelfBilledInvoice({
-        transferId,
-        stripeInvoiceId,
-        stripeAccountId: creator.stripeAccountId!,
-      });
-    } catch (error) {
-      logger.error(
-        { error, payoutId: payout.id, transferId, stripeInvoiceId },
-        "Failed to tag Stripe Transfer with self-billed invoice metadata",
-      );
-    }
+    await issueForPayout({ payoutId: payout.id });
     return { kind: "continue" };
   } catch (error) {
     logger.error(

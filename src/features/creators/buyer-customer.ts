@@ -1,10 +1,10 @@
+import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 import { setCreatorStripeBuyerCustomerId } from "./db";
 import {
   type BuyerCustomerProfile,
   createBuyerCustomer,
   updateBuyerCustomerEmail,
 } from "./stripe";
-import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 type Creator = {
   id: string;

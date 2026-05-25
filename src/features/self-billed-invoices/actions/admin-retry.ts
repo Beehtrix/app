@@ -1,11 +1,7 @@
 "use server";
 
-import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
-import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
-import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
-import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
+import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
 import { retrySelfBilledInvoiceSchema } from "@/features/self-billed-invoices/schemas";
-import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
@@ -13,8 +9,10 @@ import { ActionError, adminActionClient } from "@/lib/safe-action";
 // See docs/features/self-billed-invoices.md § Failure recovery
 
 /**
- * Retry self-billed invoice issuance for a payout whose Transfer succeeded but invoice step failed.
- * Requires `selfBillingStatus === "failed"` and `stripeTransferId` set.
+ * Retry self-billed invoice issuance for a payout whose Transfer succeeded but
+ * invoice step failed. Pre-checks the retry-specific gate (`selfBillingStatus
+ * === "failed"`) for a clear admin-facing message, then delegates the actual
+ * load + issuance + status flip + transfer tag to `issueForPayout`.
  */
 export const adminRetrySelfBilledInvoiceAction = adminActionClient
   .inputSchema(retrySelfBilledInvoiceSchema)
@@ -23,13 +21,7 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
 
     const payout = await db.payout.findUnique({
       where: { id: payoutId },
-      include: {
-        lineItem: {
-          include: { creator: { include: { organization: true } } },
-        },
-        campaign: true,
-        selfBilledInvoice: true,
-      },
+      select: { selfBillingStatus: true, stripeTransferId: true },
     });
 
     if (!payout) {
@@ -46,100 +38,16 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
       );
     }
 
-    const creator = payout.lineItem?.creator;
-    if (!creator?.stripeAccountId) {
-      throw new ActionError("Creator does not have a Stripe account connected");
-    }
-    const lineItem = payout.lineItem;
-    if (!lineItem) {
-      throw new ActionError("Payout has no associated line item");
-    }
-    if (payout.creatorCurrencyAmount == null || !payout.creatorCurrency) {
-      throw new ActionError(
-        "Creator-side settlement amount/currency is missing on this payout. Cannot denominate the self-billed invoice. Backfill from the Stripe Transfer's destination_payment and retry.",
-      );
-    }
-
-    // Defensive: if a previous attempt persisted the invoice but failed to flip the status, reconcile and exit.
-    if (payout.selfBilledInvoice) {
-      await setPayoutSelfBillingStatus(payout.id, "issued");
+    try {
+      await issueForPayout({ payoutId });
       logger.info(
         { payoutId },
-        "Retry: SelfBilledInvoice already existed; reconciled status to issued",
-      );
-      return { payoutId, status: "issued" as const };
-    }
-
-    const platform = await getPlatform();
-    if (!platform) {
-      throw new ActionError(
-        "Platform settings missing. Cannot issue self-billed invoice",
-      );
-    }
-
-    try {
-      const buyerCustomerId = await ensurePlatformBuyerCustomer({
-        creator: {
-          id: creator.id,
-          stripeAccountId: creator.stripeAccountId,
-          stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
-        },
-        platform: {
-          legalName: platform.legalName,
-          contactEmail: platform.contactEmail,
-          taxId: platform.taxId,
-          taxIdType: platform.taxIdType,
-          address: platform.address ?? null,
-        },
-      });
-      const { stripeInvoiceId } = await issueSelfBilledInvoice({
-        payout: {
-          id: payout.id,
-        },
-        campaign: {
-          id: payout.campaign.id,
-          referenceId: payout.campaign.referenceId,
-          name: payout.campaign.name,
-        },
-        creator: {
-          id: creator.id,
-          stripeAccountId: creator.stripeAccountId,
-          taxId: creator.taxId,
-          taxCountry: creator.taxCountry,
-        },
-        lineItem: {
-          description: lineItem.description,
-          amountCents: payout.creatorCurrencyAmount,
-          currency: payout.creatorCurrency,
-        },
-        buyerCustomerId,
-      });
-      await setPayoutSelfBillingStatus(payout.id, "issued");
-      try {
-        await tagTransferWithSelfBilledInvoice({
-          transferId: payout.stripeTransferId,
-          stripeInvoiceId,
-          stripeAccountId: creator.stripeAccountId,
-        });
-      } catch (error) {
-        logger.error(
-          {
-            error,
-            payoutId,
-            transferId: payout.stripeTransferId,
-            stripeInvoiceId,
-          },
-          "Retry: failed to tag Stripe Transfer with self-billed invoice metadata",
-        );
-      }
-      logger.info(
-        { payoutId, transferId: payout.stripeTransferId },
         "Retry: self-billed invoice issued successfully",
       );
       return { payoutId, status: "issued" as const };
     } catch (error) {
       logger.error(
-        { error, payoutId, transferId: payout.stripeTransferId },
+        { error, payoutId },
         "Retry: self-billed invoice issuance failed again",
       );
       // Leave status as "failed" so the row remains retryable.
