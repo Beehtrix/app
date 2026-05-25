@@ -13,6 +13,10 @@ vi.mock("@/features/self-billed-invoices/issue", () => ({
   issueSelfBilledInvoice: vi.fn(),
 }));
 
+vi.mock("@/features/creators/buyer-customer", () => ({
+  ensurePlatformBuyerCustomer: vi.fn(),
+}));
+
 vi.mock("@/features/creators/stripe-account", () => ({
   getCreatorStripeAccount: vi.fn(),
 }));
@@ -54,6 +58,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
+import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
@@ -136,6 +141,7 @@ function happyPathSetup() {
     taxIdType: "vat",
     address: null,
   } as never);
+  vi.mocked(ensurePlatformBuyerCustomer).mockResolvedValue("cus_buyer_1");
   vi.mocked(issueSelfBilledInvoice).mockResolvedValue({
     selfBilledInvoiceId: "ci_1",
     stripeInvoiceId: "in_creator_1",

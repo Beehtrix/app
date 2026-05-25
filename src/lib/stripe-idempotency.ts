@@ -1,20 +1,18 @@
 /**
  * Single convention for Stripe idempotency keys across the codebase.
  *
- * Format: `<scope>-<id>[-a<attempt>][-<step>]`
+ * Format: `<scope>-<id>[-<step>]`
  *
- * Use `attempt` only for operations that need to escape Stripe's 24h
- * idempotency cache on retry (e.g. self-billed-invoice issuance, where bumping
- * the counter on the Payout row produces a fresh key for the retry). Use
- * `step` to disambiguate multi-call sequences sharing a scope+id.
+ * Use `step` to disambiguate multi-call sequences sharing a scope+id —
+ * e.g. the self-billed-invoice flow keys each Stripe call as
+ * `payout-<id>-buyer-customer`, `payout-<id>-invoice-item`, etc.
  */
 export function stripeIdempotencyKey(
   scope: string,
   id: string,
-  opts: { attempt?: number; step?: string } = {},
+  opts: { step?: string } = {},
 ): string {
   const parts = [scope, id];
-  if (opts.attempt !== undefined) parts.push(`a${opts.attempt}`);
   if (opts.step) parts.push(opts.step);
   return parts.join("-");
 }

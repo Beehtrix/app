@@ -1,4 +1,5 @@
 import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
+import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
 import { emitAdminEvent } from "@/features/notifications/admin";
@@ -373,6 +374,20 @@ async function issueInvoice(
   const lineItem = payout.lineItem!;
 
   try {
+    const buyerCustomerId = await ensurePlatformBuyerCustomer({
+      creator: {
+        id: creator.id,
+        stripeAccountId: creator.stripeAccountId,
+        stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
+      },
+      platform: {
+        legalName: platform.legalName,
+        contactEmail: platform.contactEmail,
+        taxId: platform.taxId,
+        taxIdType: platform.taxIdType,
+        address: platform.address ?? null,
+      },
+    });
     const { stripeInvoiceId } = await issueSelfBilledInvoice({
       payout: {
         id: payout.id,
@@ -385,7 +400,6 @@ async function issueInvoice(
       creator: {
         id: creator.id,
         stripeAccountId: creator.stripeAccountId!,
-        stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
         taxId: creator.taxId,
         taxCountry: creator.taxCountry,
       },
@@ -394,13 +408,7 @@ async function issueInvoice(
         amountCents: creatorAmountCents,
         currency: creatorCurrency,
       },
-      platform: {
-        legalName: platform.legalName,
-        contactEmail: platform.contactEmail,
-        taxId: platform.taxId,
-        taxIdType: platform.taxIdType,
-        address: platform.address ?? null,
-      },
+      buyerCustomerId,
     });
     await setPayoutSelfBillingStatus(payout.id, "issued");
     // Tagging is for accounting only; failure must not roll back the issued invoice.

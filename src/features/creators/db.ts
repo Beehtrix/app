@@ -18,6 +18,16 @@ export async function getCreatorByStripeAccountId(stripeAccountId: string) {
   });
 }
 
+export async function setCreatorStripeBuyerCustomerId(
+  creatorId: string,
+  stripeBuyerCustomerId: string,
+): Promise<void> {
+  await db.creator.update({
+    where: { id: creatorId },
+    data: { stripeBuyerCustomerId },
+  });
+}
+
 export const getAllCreators = async () => {
   const rows = await db.creator.findMany({
     select: { id: true, organization: { select: { name: true } } },

@@ -1,5 +1,6 @@
 "use server";
 
+import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
 import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
 import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
 import { issueSelfBilledInvoice } from "@/features/self-billed-invoices/issue";
@@ -77,6 +78,20 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
     }
 
     try {
+      const buyerCustomerId = await ensurePlatformBuyerCustomer({
+        creator: {
+          id: creator.id,
+          stripeAccountId: creator.stripeAccountId,
+          stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
+        },
+        platform: {
+          legalName: platform.legalName,
+          contactEmail: platform.contactEmail,
+          taxId: platform.taxId,
+          taxIdType: platform.taxIdType,
+          address: platform.address ?? null,
+        },
+      });
       const { stripeInvoiceId } = await issueSelfBilledInvoice({
         payout: {
           id: payout.id,
@@ -89,7 +104,6 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
         creator: {
           id: creator.id,
           stripeAccountId: creator.stripeAccountId,
-          stripeBuyerCustomerId: creator.stripeBuyerCustomerId,
           taxId: creator.taxId,
           taxCountry: creator.taxCountry,
         },
@@ -98,13 +112,7 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
           amountCents: payout.creatorCurrencyAmount,
           currency: payout.creatorCurrency,
         },
-        platform: {
-          legalName: platform.legalName,
-          contactEmail: platform.contactEmail,
-          taxId: platform.taxId,
-          taxIdType: platform.taxIdType,
-          address: platform.address ?? null,
-        },
+        buyerCustomerId,
       });
       await setPayoutSelfBillingStatus(payout.id, "issued");
       try {
