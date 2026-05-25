@@ -66,10 +66,7 @@ async function AdminPage() {
 
   return (
     <div className="container mx-auto space-y-6">
-      <Heading
-        title={`${greeting}, ${firstName}`}
-        description={dateLabel}
-      />
+      <Heading title={`${greeting}, ${firstName}`} description={dateLabel} />
 
       <Section title="Your queue">
         <ul className="divide-y rounded-lg border">

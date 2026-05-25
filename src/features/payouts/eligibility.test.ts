@@ -27,14 +27,15 @@ describe("releasablePayoutGate", () => {
     ).toEqual({ eligible: false, reason: "Payout already released" });
   });
 
-  it.each(["draft", "active", "cancelled"])(
-    "blocks when campaign is %s (not completed)",
-    (status) => {
-      const out = releasablePayoutGate({ ...happy, campaign: { status } });
-      expect(out.eligible).toBe(false);
-      if (!out.eligible) expect(out.reason).toMatch(/completed/i);
-    },
-  );
+  it.each([
+    "draft",
+    "active",
+    "cancelled",
+  ])("blocks when campaign is %s (not completed)", (status) => {
+    const out = releasablePayoutGate({ ...happy, campaign: { status } });
+    expect(out.eligible).toBe(false);
+    if (!out.eligible) expect(out.reason).toMatch(/completed/i);
+  });
 
   it("blocks when invoice is missing", () => {
     expect(releasablePayoutGate({ ...happy, invoice: null })).toEqual({
@@ -43,17 +44,19 @@ describe("releasablePayoutGate", () => {
     });
   });
 
-  it.each(["draft", "open", "uncollectible", "void"])(
-    "blocks when invoice status is %s (not paid)",
-    (status) => {
-      const out = releasablePayoutGate({
-        ...happy,
-        invoice: { stripeInvoiceStatus: status },
-      });
-      expect(out.eligible).toBe(false);
-      if (!out.eligible) expect(out.reason).toMatch(/paid/i);
-    },
-  );
+  it.each([
+    "draft",
+    "open",
+    "uncollectible",
+    "void",
+  ])("blocks when invoice status is %s (not paid)", (status) => {
+    const out = releasablePayoutGate({
+      ...happy,
+      invoice: { stripeInvoiceStatus: status },
+    });
+    expect(out.eligible).toBe(false);
+    if (!out.eligible) expect(out.reason).toMatch(/paid/i);
+  });
 
   it("blocks when amount is zero or negative", () => {
     expect(

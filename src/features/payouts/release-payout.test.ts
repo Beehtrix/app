@@ -80,7 +80,6 @@ function buildPayout(overrides: Record<string, unknown> = {}) {
     creatorCurrency: null,
     creatorCurrencyAmount: null,
     selfBilledInvoice: null,
-    selfBillingAttempt: 0,
     campaign: {
       id: "cmp_1",
       referenceId: "REF-1",
@@ -177,7 +176,9 @@ describe("releasePayout", () => {
 
   it("defers when the campaign is not yet completed", async () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(
-      buildPayout({ campaign: { ...buildPayout().campaign, status: "active" } }) as never,
+      buildPayout({
+        campaign: { ...buildPayout().campaign, status: "active" },
+      }) as never,
     );
     const result = await releasePayout({ payoutId: "po_1" });
     expect(result.kind).toBe("deferred");
@@ -288,9 +289,7 @@ describe("releasePayout", () => {
   it("re-throws non-Stripe errors from Transfer creation", async () => {
     vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
     happyPathSetup();
-    vi.mocked(createStripeTransfer).mockRejectedValue(
-      new Error("ECONNRESET"),
-    );
+    vi.mocked(createStripeTransfer).mockRejectedValue(new Error("ECONNRESET"));
 
     await expect(releasePayout({ payoutId: "po_1" })).rejects.toThrow(
       "ECONNRESET",

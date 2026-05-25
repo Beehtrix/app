@@ -216,9 +216,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     cell: ({ row }) => {
       const sbi = row.original.selfBilledInvoice;
       if (!sbi) {
-        return (
-          <div className="flex justify-end text-muted-foreground">—</div>
-        );
+        return <div className="flex justify-end text-muted-foreground">—</div>;
       }
       const href = sbi.hostedUrl ?? sbi.pdfUrl;
       const label = sbi.number ?? "View";

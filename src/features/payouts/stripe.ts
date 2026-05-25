@@ -76,4 +76,3 @@ export function extractStripeTransferFields(transfer: Stripe.Transfer) {
     stripeTransferCreatedAt: new Date(transfer.created * 1000),
   };
 }
-

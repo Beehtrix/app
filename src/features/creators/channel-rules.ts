@@ -1,7 +1,7 @@
 /** A creator must keep at least one channel. */
-export function canDeleteChannel(channelCount: number):
-  | { allowed: true }
-  | { allowed: false; reason: string } {
+export function canDeleteChannel(
+  channelCount: number,
+): { allowed: true } | { allowed: false; reason: string } {
   if (channelCount <= 1) {
     return {
       allowed: false,

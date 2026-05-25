@@ -17,10 +17,7 @@ import {
   tagTransferWithSelfBilledInvoice,
 } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
-import {
-  describeStripeFailure,
-  stripeRequestRef,
-} from "@/lib/action-errors";
+import { describeStripeFailure, stripeRequestRef } from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
@@ -155,9 +152,7 @@ function loadPayoutRow(payoutId: string) {
   });
 }
 
-async function load(
-  payoutId: string,
-): Promise<Eligible | ReleasePayoutResult> {
+async function load(payoutId: string): Promise<Eligible | ReleasePayoutResult> {
   const payout = await loadPayoutRow(payoutId);
   if (!payout) {
     return { kind: "ineligible", payoutId, reason: "Payout not found" };
@@ -172,9 +167,7 @@ async function load(
   return { kind: "continue", payout };
 }
 
-function checkPreconditions(
-  loaded: Eligible,
-): Eligible | ReleasePayoutResult {
+function checkPreconditions(loaded: Eligible): Eligible | ReleasePayoutResult {
   const { payout } = loaded;
   if (payout.campaign.status !== "completed") {
     return {
@@ -246,8 +239,7 @@ async function prepareTransfer(
   eligible: Eligible,
 ): Promise<Prepared | ReleasePayoutResult> {
   const { payout } = eligible;
-  const brandCurrency =
-    payout.currency || payout.campaign.currency || "EUR";
+  const brandCurrency = payout.currency || payout.campaign.currency || "EUR";
 
   const settlement = await resolveBrandSideSettlement({
     payoutId: payout.id,
@@ -274,7 +266,9 @@ async function prepareTransfer(
 
 async function executeTransfer(
   prepared: Prepared,
-): Promise<Transferred | Extract<ReleasePayoutResult, { kind: "transfer_failed" }>> {
+): Promise<
+  Transferred | Extract<ReleasePayoutResult, { kind: "transfer_failed" }>
+> {
   const { payout, eurAmountCents, brandToEurFxRate, sourceTransactionId } =
     prepared;
   const creator = payout.lineItem!.creator!;
@@ -382,7 +376,6 @@ async function issueInvoice(
     const { stripeInvoiceId } = await issueSelfBilledInvoice({
       payout: {
         id: payout.id,
-        selfBillingAttempt: payout.selfBillingAttempt,
       },
       campaign: {
         id: payout.campaign.id,
@@ -461,8 +454,13 @@ async function markIssuanceFailed(
 }
 
 async function notify(transferred: Transferred): Promise<void> {
-  const { payout, transferId, eurAmountCents, creatorAmountCents, creatorCurrency } =
-    transferred;
+  const {
+    payout,
+    transferId,
+    eurAmountCents,
+    creatorAmountCents,
+    creatorCurrency,
+  } = transferred;
   const creator = payout.lineItem!.creator!;
   const lineItemAmount = payout.lineItem!.amount;
   const brandCurrency = (

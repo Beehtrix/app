@@ -9,7 +9,9 @@ const takenSet =
 
 describe("resolveUniqueSlug", () => {
   it("returns the slugified root when not taken", async () => {
-    expect(await resolveUniqueSlug("Cool Brand", neverTaken)).toBe("cool-brand");
+    expect(await resolveUniqueSlug("Cool Brand", neverTaken)).toBe(
+      "cool-brand",
+    );
   });
 
   it("numbers conflicts starting from -2", async () => {
@@ -23,9 +25,9 @@ describe("resolveUniqueSlug", () => {
   });
 
   it("lowercases, replaces non-alphanumerics with '-', collapses repeats, and trims edges", async () => {
-    expect(
-      await resolveUniqueSlug("  Hello, WORLD!! ", neverTaken),
-    ).toBe("hello-world");
+    expect(await resolveUniqueSlug("  Hello, WORLD!! ", neverTaken)).toBe(
+      "hello-world",
+    );
   });
 
   it("strips diacritics via NFKD normalisation", async () => {

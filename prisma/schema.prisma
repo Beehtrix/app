@@ -392,7 +392,6 @@ model Payout {
   creatorCurrency       String?
 
   selfBillingStatus  SelfBillingStatus  @default(pending)
-  selfBillingAttempt Int                @default(0)
   selfBilledInvoice  SelfBilledInvoice?
 
   @@index([campaignId])

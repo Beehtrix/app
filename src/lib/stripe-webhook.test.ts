@@ -21,7 +21,10 @@ const ENV_VAR = "STRIPE_TEST_WEBHOOK_SECRET";
 function makeRequest({
   body = "{}",
   signature,
-}: { body?: string; signature?: string | null } = {}): Request {
+}: {
+  body?: string;
+  signature?: string | null;
+} = {}): Request {
   const headers = new Headers();
   if (signature !== null && signature !== undefined) {
     headers.set("stripe-signature", signature);

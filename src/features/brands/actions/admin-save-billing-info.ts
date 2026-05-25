@@ -26,10 +26,7 @@ const adminBillingInfoSchema = z
     autoFinalizeInvoices: z.boolean(),
   })
   .superRefine((val, ctx) => {
-    if (
-      isEuTaxCountry(val.billingAddress.country) &&
-      !val.taxId.trim()
-    ) {
+    if (isEuTaxCountry(val.billingAddress.country) && !val.taxId.trim()) {
       ctx.addIssue({
         code: "custom",
         path: ["taxId"],

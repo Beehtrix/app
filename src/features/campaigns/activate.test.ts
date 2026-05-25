@@ -137,7 +137,9 @@ describe("activateCampaign", () => {
   });
 
   it("fails when a creator is not Stripe-verified", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(buildCampaign() as never);
+    vi.mocked(db.campaign.findUnique).mockResolvedValue(
+      buildCampaign() as never,
+    );
     vi.mocked(getCreatorStripeAccount).mockResolvedValue({
       isVerified: false,
       isMerchantActive: false,
@@ -177,7 +179,9 @@ describe("activateCampaign", () => {
   });
 
   it("fails when the atomic flip loses the race (another request activated first)", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(buildCampaign() as never);
+    vi.mocked(db.campaign.findUnique).mockResolvedValue(
+      buildCampaign() as never,
+    );
     happyPath();
     vi.mocked(db.campaign.updateMany).mockResolvedValue({ count: 0 } as never);
 
@@ -189,7 +193,9 @@ describe("activateCampaign", () => {
   });
 
   it("throws when the Stripe invoice succeeded but the DB record persist fails", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(buildCampaign() as never);
+    vi.mocked(db.campaign.findUnique).mockResolvedValue(
+      buildCampaign() as never,
+    );
     happyPath();
     vi.mocked(createInvoiceRecord).mockRejectedValue(new Error("DB down"));
 

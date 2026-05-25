@@ -27,4 +27,3 @@ export const bulkReleasePayoutIdsSchema = z.object({
 export type BulkReleasePayoutIdsInput = z.infer<
   typeof bulkReleasePayoutIdsSchema
 >;
-

@@ -9,11 +9,7 @@ interface EntityHeaderProps {
   createdAt: Date | string;
 }
 
-export function EntityHeader({
-  name,
-  type,
-  createdAt,
-}: EntityHeaderProps) {
+export function EntityHeader({ name, type, createdAt }: EntityHeaderProps) {
   return (
     <div className="flex items-center gap-4">
       <div

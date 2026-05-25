@@ -59,7 +59,7 @@ When the Stripe Transfer succeeds but the self-billed invoice step fails, the re
 
 ### Idempotency
 
-Stripe caches request *results* (including 4xx errors) for ~24 hours per idempotency key. A retry that reuses a key gets the cached error back without re-executing — see the `idempotent-replayed: true` response header. To escape this, every issuance attempt bumps `Payout.selfBillingAttempt` and includes it in the key suffix: `payout_<id>_a<n>_invoice`, `payout_<id>_a<n>_invoice_pay`, etc. The first issuance uses `a0`; each retry through `adminRetrySelfBilledInvoiceAction` increments to `a1`, `a2`, … so Stripe always sees a fresh key. Persistence-layer idempotency on `SelfBilledInvoice.payoutId` ensures we never double-record.
+Each Stripe call uses a stable key shaped `payout_<id>_<step>` (`buyer-customer`, `invoice-item`, `invoice`, `invoice-finalize`, `invoice-pay`). Retrying the whole flow with the same `payoutId` replays cached successes per step (`idempotent-replayed: true`) and resumes execution at the first step that didn't reach Stripe. Stripe does not cache transient failures (5xx, network errors), so those re-execute naturally. The only hostile case is a cached 4xx after the underlying data was fixed — but the validations that can 4xx (missing platform email, missing creator tax/currency data) are either patched defensively inside `ensureBuyerCustomer` or rejected by the caller before `issueSelfBilledInvoice` runs. Persistence-layer idempotency on `SelfBilledInvoice.payoutId` ensures we never double-record.
 
 ### What you'll see on the connected account in Stripe after a successful issuance
 

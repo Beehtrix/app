@@ -87,7 +87,9 @@ export function CreatorCreatePage() {
     onSuccess: ({ data }) => {
       hasSubmittedRef.current = true;
       toast.success("Creator created");
-      router.push(data?.orgId ? `/admin/creators/${data.orgId}` : "/admin/creators");
+      router.push(
+        data?.orgId ? `/admin/creators/${data.orgId}` : "/admin/creators",
+      );
     },
     onError: ({ error }) => {
       toast.error(error.serverError ?? "Failed to create creator");
@@ -122,9 +124,7 @@ export function CreatorCreatePage() {
           <h1 className="font-[family-name:var(--font-brand),var(--font-sans),system-ui] text-3xl font-semibold leading-[1.1] tracking-[-0.03em]">
             New creator
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Draft until created
-          </p>
+          <p className="text-xs text-muted-foreground">Draft until created</p>
         </header>
 
         <SectionShell
@@ -231,7 +231,8 @@ export function CreatorCreatePage() {
                       <FieldError>{fieldState.error.message}</FieldError>
                     ) : (
                       <FieldDescription>
-                        Can&apos;t be changed after the Stripe account is created.
+                        Can&apos;t be changed after the Stripe account is
+                        created.
                       </FieldDescription>
                     )}
                   </Field>
@@ -333,7 +334,9 @@ export function CreatorCreatePage() {
               Discard
             </Button>
             <Button type="submit" disabled={!isValid || isPending}>
-              {isPending ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
+              {isPending ? (
+                <Loader2 className="mr-1.5 size-4 animate-spin" />
+              ) : null}
               Create creator
             </Button>
           </div>

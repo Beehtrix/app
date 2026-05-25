@@ -76,19 +76,10 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
       );
     }
 
-    // Bump the attempt counter BEFORE calling Stripe so new idempotency keys escape
-    // Stripe's 24h cache. Persisted so keys remain stable across crashes within an attempt.
-    const bumped = await db.payout.update({
-      where: { id: payout.id },
-      data: { selfBillingAttempt: { increment: 1 } },
-      select: { selfBillingAttempt: true },
-    });
-
     try {
       const { stripeInvoiceId } = await issueSelfBilledInvoice({
         payout: {
           id: payout.id,
-          selfBillingAttempt: bumped.selfBillingAttempt,
         },
         campaign: {
           id: payout.campaign.id,

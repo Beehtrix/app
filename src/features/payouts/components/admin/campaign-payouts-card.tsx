@@ -119,7 +119,10 @@ export function CampaignPayoutsCard({
                           <ReleaseSinglePayoutButton
                             payoutId={payout.id}
                             creatorName={payout.creator.name}
-                            amountFormatted={formatCurrency(amount, campaignCurrency)}
+                            amountFormatted={formatCurrency(
+                              amount,
+                              campaignCurrency,
+                            )}
                             disabled
                           />
                         </span>

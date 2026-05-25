@@ -19,21 +19,21 @@ describe("selfBilledInvoiceFooter", () => {
   });
 
   it("returns out-of-scope text when the creator is in the EU but has no taxId (not a registered business)", () => {
-    expect(
-      selfBilledInvoiceFooter({ taxId: null, taxCountry: "DE" }),
-    ).toBe(OUT_OF_SCOPE);
+    expect(selfBilledInvoiceFooter({ taxId: null, taxCountry: "DE" })).toBe(
+      OUT_OF_SCOPE,
+    );
   });
 
   it("returns out-of-scope text when both fields are nullish", () => {
-    expect(
-      selfBilledInvoiceFooter({ taxId: null, taxCountry: null }),
-    ).toBe(OUT_OF_SCOPE);
+    expect(selfBilledInvoiceFooter({ taxId: null, taxCountry: null })).toBe(
+      OUT_OF_SCOPE,
+    );
     expect(selfBilledInvoiceFooter({})).toBe(OUT_OF_SCOPE);
   });
 
   it("treats an empty-string taxId as no taxId", () => {
-    expect(
-      selfBilledInvoiceFooter({ taxId: "", taxCountry: "DE" }),
-    ).toBe(OUT_OF_SCOPE);
+    expect(selfBilledInvoiceFooter({ taxId: "", taxCountry: "DE" })).toBe(
+      OUT_OF_SCOPE,
+    );
   });
 });

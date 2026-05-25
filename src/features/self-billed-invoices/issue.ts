@@ -4,17 +4,15 @@ import { db } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 import type Stripe from "stripe";
-import {
-  createSelfBilledInvoice,
-  findSelfBilledInvoiceByPayoutId,
-} from "./db";
+import { createSelfBilledInvoice, findSelfBilledInvoiceByPayoutId } from "./db";
 import { selfBilledInvoiceFooter } from "./footer";
 import { formatSelfBilledLineDescription } from "./line-description";
 
 /**
  * Issues a self-billed invoice on a creator's connected Stripe account for a single payout.
  * Invoice is denominated in the creator's settlement currency, NOT the campaign currency.
- * Idempotency keys combine payoutId and selfBillingAttempt so retries escape Stripe's 24h cache.
+ * Idempotency: each Stripe call uses a key of `payout_<id>_<step>`. Retrying the whole
+ * flow replays cached successes per step and resumes at the first step that didn't reach Stripe.
  */
 export type IssueSelfBilledInvoiceResult = {
   selfBilledInvoiceId: string;
@@ -60,8 +58,6 @@ type LineItem = {
 
 type Payout = {
   id: string;
-  /** Bumped before each retry; suffixed onto Stripe idempotency keys to escape the 24h cache. */
-  selfBillingAttempt: number;
 };
 
 export type IssueSelfBilledInvoiceInput = {
@@ -135,7 +131,6 @@ async function ensureBuyerCustomer({
     {
       stripeAccount: creator.stripeAccountId,
       idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
-        attempt: payout.selfBillingAttempt,
         step: "buyer-customer",
       }),
     },
@@ -196,7 +191,6 @@ export async function issueSelfBilledInvoice(
     {
       stripeAccount: stripeAccountId,
       idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
-        attempt: payout.selfBillingAttempt,
         step: "invoice-item",
       }),
     },
@@ -229,7 +223,6 @@ export async function issueSelfBilledInvoice(
     {
       stripeAccount: stripeAccountId,
       idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
-        attempt: payout.selfBillingAttempt,
         step: "invoice",
       }),
     },
@@ -246,7 +239,6 @@ export async function issueSelfBilledInvoice(
     {
       stripeAccount: stripeAccountId,
       idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
-        attempt: payout.selfBillingAttempt,
         step: "invoice-finalize",
       }),
     },
@@ -264,7 +256,6 @@ export async function issueSelfBilledInvoice(
           {
             stripeAccount: stripeAccountId,
             idempotencyKey: stripeIdempotencyKey("payout", payout.id, {
-              attempt: payout.selfBillingAttempt,
               step: "invoice-pay",
             }),
           },
