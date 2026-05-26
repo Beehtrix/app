@@ -17,7 +17,6 @@ import { getAdminNotificationsForUser } from "@/features/notifications/db";
 import { getPendingPayoutsSummary } from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency } from "@/lib/format";
-import { convertCents } from "@/lib/fx";
 import { getLocale } from "@/lib/locale";
 import { logger } from "@/lib/logger";
 import { stripeDashboardUrl } from "@/config/stripe";
@@ -44,8 +43,6 @@ async function AdminPage() {
       getAdminNotificationsForUser(auth.user.id),
       getUsdResidualCents(),
     ]);
-  const usdInEurCents =
-    usdBalance > 0 ? await convertCents(usdBalance, "USD", "EUR") : 0;
   const recentNotifications = notifications.items.slice(0, 5);
 
   const unpaidInvoices = invoices.filter(
@@ -66,7 +63,6 @@ async function AdminPage() {
     payoutCurrency: pendingSummary.currency,
     payoutOtherCurrencies: pendingSummary.otherCurrencies,
     usdResidualCents: usdBalance,
-    usdResidualEurCents: usdInEurCents,
   });
 
   const firstName = auth.user.name?.split(" ")[0] || "there";
@@ -265,7 +261,7 @@ function getGreeting(date: Date): string {
   return "Good evening";
 }
 
-const USD_CONVERT_THRESHOLD_EUR_CENTS = 200_000;
+const USD_CONVERT_THRESHOLD_USD_CENTS = 200_000;
 const STRIPE_BALANCE_DASHBOARD_URL = stripeDashboardUrl(
   "/balance/overview?currency=usd&action=currency-conversion",
 );
@@ -290,7 +286,6 @@ function buildQueue({
   payoutCurrency,
   payoutOtherCurrencies,
   usdResidualCents,
-  usdResidualEurCents,
 }: {
   unpaidCount: number;
   unpaidTotal: number;
@@ -300,7 +295,6 @@ function buildQueue({
   payoutCurrency: string;
   payoutOtherCurrencies: number;
   usdResidualCents: number;
-  usdResidualEurCents: number | null;
 }): QueueRow[] {
   return [
     unpaidCount === 0
@@ -340,14 +334,11 @@ function buildQueue({
           icon: Banknote,
           tone: "info" as const,
         },
-    buildUsdResidualRow(usdResidualCents, usdResidualEurCents),
+    buildUsdResidualRow(usdResidualCents),
   ];
 }
 
-function buildUsdResidualRow(
-  usdCents: number,
-  eurEquivalentCents: number | null,
-): QueueRow {
+function buildUsdResidualRow(usdCents: number): QueueRow {
   if (usdCents === 0) {
     return {
       key: "usd-residual",
@@ -359,9 +350,7 @@ function buildUsdResidualRow(
     };
   }
   const amountLabel = formatCurrency(usdCents, "USD");
-  const aboveThreshold =
-    eurEquivalentCents !== null &&
-    eurEquivalentCents >= USD_CONVERT_THRESHOLD_EUR_CENTS;
+  const aboveThreshold = usdCents >= USD_CONVERT_THRESHOLD_USD_CENTS;
   return {
     key: "usd-residual",
     title: `USD balance: ${amountLabel}`,
