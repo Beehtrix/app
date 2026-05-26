@@ -65,10 +65,6 @@ The admin payouts list page (`/admin/payouts`) has a "Release" button per row fo
 
 The admin payouts page supports selecting multiple paid invoices and releasing them at once via `adminBulkReleasePayoutsAction`.
 
-## Email notification
-
-When a payout is successfully released (manual or automatic), the creator receives an email with the campaign name and payout amount (EUR). Sent via `sendPayoutReleasedEmail()` in `features/payouts/email.ts`. Email failure is logged but does not block the payout release. (No "view in dashboard" link — there is no creator portal.)
-
 ## Payout mode
 
 Each creator has a `payoutMode` field (default: `"manual"`). Admins toggle it on the creator detail page (Settings tab).
@@ -134,14 +130,14 @@ Configure in the Stripe dashboard as a **Connect** endpoint subscribed to: `acco
 
 ## Key files
 
-| File                                      | Purpose                                                                      |
-| ----------------------------------------- | ---------------------------------------------------------------------------- |
-| `features/payouts/stripe.ts`              | Stripe Transfer helpers                                                      |
-| `features/payouts/release-payout.ts`      | Shared release core (manual + auto) + auto-sweep                             |
-| `features/payouts/db.ts`                  | Payout DB queries + enrichment + summary                                     |
-| `features/payouts/email.ts`               | Payout-released email notification                                           |
-| `features/payouts/transfer-math.ts`       | Platform-fee distribution across payouts (unit-tested)                       |
+| File                                      | Purpose                                                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `features/payouts/stripe.ts`              | Stripe Transfer helpers                                                                                                |
+| `features/payouts/release-payout.ts`      | Shared release core (manual + auto) + auto-sweep                                                                       |
+| `features/payouts/db.ts`                  | Payout DB queries + enrichment + summary                                                                               |
+| `features/payouts/email.ts`               | Payout-released email notification                                                                                     |
+| `features/payouts/transfer-math.ts`       | Platform-fee distribution across payouts (unit-tested)                                                                 |
 | `features/payouts/settlement.ts`          | Brand-side settlement (`resolveBrandSideSettlement`), proportional EUR split, and creator-side `readCreatorSettlement` |
-| `features/payouts/actions/`               | Server actions: release, bulk release, CSV export, retry self-billed invoice |
-| `app/api/stripe/webhook/route.ts`         | Platform webhook: invoice.paid, transfer.\*                                  |
-| `app/api/stripe/webhook/connect/route.ts` | Connect webhook: account.updated (+ capability.updated, person.updated)      |
+| `features/payouts/actions/`               | Server actions: release, bulk release, CSV export, retry self-billed invoice                                           |
+| `app/api/stripe/webhook/route.ts`         | Platform webhook: invoice.paid, transfer.\*                                                                            |
+| `app/api/stripe/webhook/connect/route.ts` | Connect webhook: account.updated (+ capability.updated, person.updated)                                                |

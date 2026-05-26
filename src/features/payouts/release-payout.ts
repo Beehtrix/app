@@ -5,7 +5,6 @@ import {
   updatePayoutTransfer,
 } from "@/features/payouts/db";
 import { creatorPayoutEligibility } from "@/features/payouts/eligibility";
-import { sendPayoutReleasedEmail } from "@/features/payouts/email";
 import {
   readCreatorSettlement,
   resolveBrandSideSettlement,
@@ -126,8 +125,6 @@ export async function releasePayout({
 
   const issued = await issueInvoice(transferred);
   if (issued.kind !== "continue") return issued;
-
-  await notify(transferred);
 
   return {
     kind: "released",
@@ -378,48 +375,6 @@ async function markIssuanceFailed(
     transferId,
     reason: resultReason,
   };
-}
-
-async function notify(transferred: Transferred): Promise<void> {
-  const {
-    payout,
-    transferId,
-    eurAmountCents,
-    creatorAmountCents,
-    creatorCurrency,
-  } = transferred;
-  const creator = payout.lineItem!.creator!;
-  const lineItemAmount = payout.lineItem!.amount;
-  const brandCurrency = (
-    payout.currency ||
-    payout.campaign.currency ||
-    "EUR"
-  ).toUpperCase();
-
-  logger.info(
-    {
-      payoutId: payout.id,
-      transferId,
-      campaignId: payout.campaignId,
-      creatorId: creator.id,
-      amountCents: lineItemAmount,
-      brandCurrency,
-      eurAmountCents,
-      creatorCurrency,
-      creatorAmountCents,
-    },
-    "Payout released to creator",
-  );
-
-  await sendPayoutReleasedEmail({
-    creatorId: creator.id,
-    campaignName: payout.campaign.name,
-    payoutId: payout.id,
-    creatorAmountCents,
-    creatorCurrency,
-    fallbackEurAmountCents:
-      eurAmountCents ?? payout.stripeTransferAmount ?? lineItemAmount,
-  });
 }
 
 /**
