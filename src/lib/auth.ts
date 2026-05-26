@@ -4,6 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { admin, magicLink, organization } from "better-auth/plugins";
 import { ObjectId } from "bson";
+import { AUTH_COOKIE_PREFIX } from "@/config/auth";
 import { InvitationEmail } from "@/emails/invitation-email";
 import { ResetPasswordEmail } from "@/emails/reset-password-email";
 import { email } from "@/lib/email";
@@ -16,7 +17,7 @@ const authSetup = () =>
       provider: "mongodb",
     }),
     advanced: {
-      cookiePrefix: "egflm",
+      cookiePrefix: AUTH_COOKIE_PREFIX,
       useSecureCookies: process.env.NODE_ENV === "production",
       database: {
         generateId: () => new ObjectId().toString(),

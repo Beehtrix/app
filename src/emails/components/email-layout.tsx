@@ -11,14 +11,14 @@ import {
   Tailwind,
   Text,
 } from "@react-email/components";
+import { appUrl } from "@/config/app";
 
 interface EmailLayoutProps {
   previewText: string;
   children: React.ReactNode;
 }
 
-const baseURL =
-  process.env.NODE_ENV === "production" ? "https://app.eggflame.com" : "";
+const baseURL = appUrl;
 
 export const EmailLayout = ({ previewText, children }: EmailLayoutProps) => {
   return (
