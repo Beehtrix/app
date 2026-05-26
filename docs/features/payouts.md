@@ -55,7 +55,7 @@ Uses `adminReleaseSinglePayoutAction`, which takes a `payoutId`, gates on `Campa
 4. **Persist** — `Payout.brandToEurFxRate` is populated from the brand-invoice BalanceTransaction; `Payout.creatorCurrency` and `Payout.creatorCurrencyAmount` are populated from the creator-side settlement.
 5. **Self-billed invoice** — issued via the primitive in `features/self-billed-invoices/issue.ts`. On success, `Payout.selfBillingStatus` flips to `issued`. If the Transfer succeeded but invoice issuance failed, the status flips to `failed` (retryable — re-running the action is safe at every step thanks to `payoutId`-derived idempotency keys at every Stripe call). See [`self-billed-invoices.md`](./self-billed-invoices.md).
 
-The release flow itself lives in `features/payouts/release-payout.ts` as `releasePayoutCore({ payoutId })`. Both manual and auto callers go through this single function — same eligibility gates, same FX/Transfer/self-billed-invoice sequence, same idempotency keys, same admin-notification surface on Transfer-success / issuance-failure. The manual server action is a thin wrapper that maps the structured outcome (`released` / `already_released` / `deferred` / `ineligible` / `issuance_failed`) to either a return value or an `ActionError`.
+The release flow itself lives in `features/payouts/release-payout.ts` as `releasePayout({ payoutId })`. Both manual and auto callers go through this single function — same eligibility gates, same FX/Transfer/self-billed-invoice sequence, same idempotency keys, same admin-notification surface on Transfer-success / issuance-failure. The manual server action is a thin wrapper that maps the structured outcome (`released` / `already_released` / `deferred` / `ineligible` / `issuance_failed`) to either a return value or an `ActionError`.
 
 ### Per-invoice release
 
@@ -74,7 +74,7 @@ When a payout is successfully released (manual or automatic), the creator receiv
 Each creator has a `payoutMode` field (default: `"manual"`). Admins toggle it on the creator detail page (Settings tab).
 
 - **Manual** — payouts are only released via admin actions (per-payout, per-invoice, or bulk).
-- **Auto** — auto-mode payouts share the same `releasePayoutCore` as manual mode — same gates, same FX/Transfer/self-billed-invoice sequence, same idempotency, same failure surface. Two triggers:
+- **Auto** — auto-mode payouts share the same `releasePayout` as manual mode — same gates, same FX/Transfer/self-billed-invoice sequence, same idempotency, same failure surface. Two triggers:
   1. `invoice.paid` webhook (`features/invoices/webhooks.ts`) calls `releaseAutoPayoutsForCampaign`. Payouts whose campaign is not yet `completed` are logged as **deferred** (not errors) and retried by the next trigger.
   2. The campaign-status transition to `completed` (`adminTransitionCampaignStatusAction`) calls the same sweep when the brand-side invoice is already paid. Without this, an `invoice.paid` event arriving before the campaign is completed would leave auto payouts deferred forever.
 
