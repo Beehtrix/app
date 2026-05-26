@@ -1,3 +1,5 @@
+export const APP_NAME = "Eggflame";
+
 export const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 
 export function requireAppUrl(): string {

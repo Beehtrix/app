@@ -4,6 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { admin, magicLink, organization } from "better-auth/plugins";
 import { ObjectId } from "bson";
+import { APP_NAME } from "@/config/app";
 import { AUTH_COOKIE_PREFIX } from "@/config/auth";
 import { InvitationEmail } from "@/emails/invitation-email";
 import { ResetPasswordEmail } from "@/emails/reset-password-email";
@@ -23,7 +24,7 @@ const authSetup = () =>
         generateId: () => new ObjectId().toString(),
       },
     },
-    appName: "Eggflame",
+    appName: APP_NAME,
     trustedOrigins: [process.env.NEXT_PUBLIC_APP_URL].filter(
       (url): url is string => Boolean(url),
     ),

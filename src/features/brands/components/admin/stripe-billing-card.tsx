@@ -42,6 +42,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { adminSaveBillingInfoAction } from "@/features/brands/actions";
 import { isEuTaxCountry } from "@/features/brands/eu-tax";
@@ -129,7 +130,7 @@ export function StripeBillingCard({
     taxId: taxId ?? "",
     taxIdType: taxIdType ?? "",
     currency,
-    paymentTerms: paymentTerms ?? 30,
+    paymentTerms: paymentTerms ?? DEFAULT_PAYMENT_TERMS_DAYS,
     autoFinalizeInvoices,
   };
 

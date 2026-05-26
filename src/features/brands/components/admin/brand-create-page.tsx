@@ -35,7 +35,7 @@ import {
   StickyFooterStatus,
 } from "@/components/ui/sticky-footer";
 import { TaxIdTypeCombobox } from "@/components/ui/tax-id-type-combobox";
-import { DEFAULT_CURRENCY } from "@/config/money";
+import { DEFAULT_CURRENCY, DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
 import { adminCreateBrandAction } from "@/features/brands/actions";
 import {
   type CreateBrandInput,
@@ -52,7 +52,7 @@ function emptyDefaults(): FormValues {
     ownerName: "",
     billingEmail: "",
     currency: DEFAULT_CURRENCY,
-    paymentTerms: 30,
+    paymentTerms: DEFAULT_PAYMENT_TERMS_DAYS,
     taxId: "",
     taxIdType: "",
     billingAddress: {
