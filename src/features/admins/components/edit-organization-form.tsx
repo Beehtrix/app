@@ -116,9 +116,6 @@ export function EditOrganizationForm({
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Name</FieldLabel>
                   <Input {...field} placeholder={`${typeName} name`} />
-                  <FieldDescription>
-                    Visible to members and on shared documents.
-                  </FieldDescription>
                   <FieldError errors={[fieldState.error]} />
                 </Field>
               )}
