@@ -1,5 +1,22 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Loader2,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
+import { parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import {
   PLATFORM_LABELS,
@@ -43,29 +60,12 @@ import {
 } from "@/components/ui/sticky-footer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { getCurrencySymbol } from "@/config/currencies";
 import { adminCreateCampaignAction } from "@/features/campaigns/actions";
 import { createCampaignSchema } from "@/features/campaigns/schema";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { getCurrencySymbol } from "@/config/currencies";
 import { cn } from "@/lib/utils";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Loader2,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
-import { useAction } from "next-safe-action/hooks";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { parseAsString, useQueryState } from "nuqs";
-import * as React from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 
 type Address = {
   line1: string;

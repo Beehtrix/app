@@ -8,7 +8,6 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
-import { stripeDashboardUrl } from "@/config/stripe";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field";
 import {
@@ -18,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { stripeDashboardUrl } from "@/config/stripe";
 import {
   adminCreateOnboardingLinkAction,
   adminUpdateCreatorSettingsAction,

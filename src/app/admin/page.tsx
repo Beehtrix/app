@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Heading } from "@/components/shared/navigation/heading";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { stripeDashboardUrl } from "@/config/stripe";
 import { getRecentCampaigns } from "@/features/campaigns/db";
 import { getAllInvoices, toEnrichedInvoices } from "@/features/invoices/db";
 import { NotificationsList } from "@/features/notifications/components/notifications-list";
@@ -19,7 +20,6 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
 import { logger } from "@/lib/logger";
-import { stripeDashboardUrl } from "@/config/stripe";
 import { stripe } from "@/lib/stripe";
 import { cn } from "@/lib/utils";
 
