@@ -70,25 +70,37 @@ export type ReleasePayoutResult =
     };
 
 type LoadedPayout = Awaited<ReturnType<typeof loadPayoutRow>>;
-type Eligible = { kind: "continue"; payout: NonNullable<LoadedPayout> };
+type RawPayout = NonNullable<LoadedPayout>;
+type RawLineItem = NonNullable<RawPayout["lineItem"]>;
+type RawCreator = NonNullable<RawLineItem["creator"]>;
+type ValidatedPayout = Omit<RawPayout, "lineItem"> & {
+  lineItem: Omit<RawLineItem, "creator"> & {
+    creator: Omit<RawCreator, "stripeAccountId"> & { stripeAccountId: string };
+  };
+};
+type Loaded = { kind: "continue"; payout: RawPayout };
+type Eligible = { kind: "continue"; payout: ValidatedPayout };
 type Prepared = {
   kind: "continue";
-  payout: NonNullable<LoadedPayout>;
-  eurAmountCents: number;
-  brandToEurFxRate: number;
+  payout: ValidatedPayout;
+  amountCents: number;
+  /** Currency the Transfer should be created in. */
+  currency: string;
   sourceTransactionId: string | null;
 };
 type Transferred = {
-  payout: NonNullable<LoadedPayout>;
+  payout: ValidatedPayout;
   transferId: string;
-  eurAmountCents: number | null;
+  amountCents: number | null;
   creatorAmountCents: number | null;
   creatorCurrency: string | null;
 };
 
 /**
  * Shared payout-release flow used by manual and auto-mode paths.
- * Per-line EUR is computed as `round(eurReceived * lineItemBrandAmount / brandInvoiceTotal)`.
+ * The Transfer is created in the same currency Stripe holds the brand-invoice
+ * funds in (brand currency for held settlement currencies, EUR fallback for the
+ * unmatched path). Per-line amount is `round(received * lineItemBrandAmount / brandInvoiceTotal)`.
  * `source_transaction` is only set for card-paid brand invoices; ACH/SEPA defer until settlement.
  * Idempotency: every Stripe call uses a `payoutId`-derived key.
  */
@@ -111,7 +123,7 @@ export async function releasePayout({
     transferred = {
       payout: eligible.payout,
       transferId: eligible.payout.stripeTransferId,
-      eurAmountCents: null,
+      amountCents: null,
       creatorAmountCents: eligible.payout.creatorCurrencyAmount,
       creatorCurrency: eligible.payout.creatorCurrency,
     };
@@ -130,7 +142,7 @@ export async function releasePayout({
     kind: "released",
     payoutId: transferred.payout.id,
     transferId: transferred.transferId,
-    amountCents: transferred.payout.lineItem!.amount,
+    amountCents: transferred.payout.lineItem.amount,
   };
 }
 
@@ -147,7 +159,7 @@ function loadPayoutRow(payoutId: string) {
   });
 }
 
-async function load(payoutId: string): Promise<Eligible | ReleasePayoutResult> {
+async function load(payoutId: string): Promise<Loaded | ReleasePayoutResult> {
   const payout = await loadPayoutRow(payoutId);
   if (!payout) {
     return { kind: "ineligible", payoutId, reason: "Payout not found" };
@@ -162,7 +174,7 @@ async function load(payoutId: string): Promise<Eligible | ReleasePayoutResult> {
   return { kind: "continue", payout };
 }
 
-function checkPreconditions(loaded: Eligible): Eligible | ReleasePayoutResult {
+function checkPreconditions(loaded: Loaded): Eligible | ReleasePayoutResult {
   const { payout } = loaded;
   if (payout.campaign.status !== "completed") {
     return {
@@ -193,15 +205,15 @@ function checkPreconditions(loaded: Eligible): Eligible | ReleasePayoutResult {
       reason: "Payout amount must be greater than zero",
     };
   }
-  return loaded;
+  return { kind: "continue", payout: payout as ValidatedPayout };
 }
 
 async function checkEligibility(
   checked: Eligible,
 ): Promise<Eligible | ReleasePayoutResult> {
   const { payout } = checked;
-  const creator = payout.lineItem!.creator!;
-  const stripeAccountId = creator.stripeAccountId!;
+  const creator = payout.lineItem.creator;
+  const stripeAccountId = creator.stripeAccountId;
 
   let stripeAccount: Awaited<ReturnType<typeof getCreatorStripeAccount>>;
   try {
@@ -240,7 +252,7 @@ async function prepareTransfer(
     payoutId: payout.id,
     campaignId: payout.campaignId,
     brandCurrency,
-    lineItemBrandAmountCents: payout.lineItem!.amount,
+    lineItemBrandAmountCents: payout.lineItem.amount,
   });
   if (settlement.kind !== "resolved") {
     return {
@@ -253,8 +265,8 @@ async function prepareTransfer(
   return {
     kind: "continue",
     payout,
-    eurAmountCents: settlement.eurAmountCents,
-    brandToEurFxRate: settlement.brandToEurFxRate,
+    amountCents: settlement.amountCents,
+    currency: settlement.currency,
     sourceTransactionId: settlement.sourceTransactionId,
   };
 }
@@ -264,15 +276,15 @@ async function executeTransfer(
 ): Promise<
   Transferred | Extract<ReleasePayoutResult, { kind: "transfer_failed" }>
 > {
-  const { payout, eurAmountCents, brandToEurFxRate, sourceTransactionId } =
-    prepared;
-  const creator = payout.lineItem!.creator!;
-  const stripeAccountId = creator.stripeAccountId!;
+  const { payout, amountCents, currency, sourceTransactionId } = prepared;
+  const creator = payout.lineItem.creator;
+  const stripeAccountId = creator.stripeAccountId;
 
   let transfer: Awaited<ReturnType<typeof createStripeTransfer>>;
   try {
     transfer = await createStripeTransfer({
-      eurAmountCents,
+      amountCents,
+      currency,
       stripeAccountId,
       campaignId: payout.campaignId,
       payoutId: payout.id,
@@ -284,7 +296,14 @@ async function executeTransfer(
     const ref = stripeRequestRef(error);
     const mapped = describeStripeFailure(error);
     logger.error(
-      { error, ref, payoutId: payout.id, eurAmountCents, stripeAccountId },
+      {
+        error,
+        ref,
+        payoutId: payout.id,
+        amountCents,
+        currency,
+        stripeAccountId,
+      },
       "Stripe Transfer creation failed",
     );
     return {
@@ -318,7 +337,6 @@ async function executeTransfer(
     transfer.id,
     extractStripeTransferFields(transfer),
     {
-      brandToEurFxRate,
       creatorCurrency,
       creatorCurrencyAmount: creatorAmountCents,
     },
@@ -327,7 +345,7 @@ async function executeTransfer(
   return {
     payout,
     transferId: transfer.id,
-    eurAmountCents,
+    amountCents,
     creatorAmountCents,
     creatorCurrency,
   };
