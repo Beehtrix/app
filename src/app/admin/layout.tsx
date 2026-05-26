@@ -8,7 +8,7 @@ import { ModeToggle } from "@/components/shared/navigation/mode-toggle";
 import { NavUserProvider } from "@/components/shared/navigation/nav-user-provider";
 import { PageTransition } from "@/components/shared/page-transition";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { AdminNotificationBellLoader } from "@/features/notifications/components/admin-notification-bell-loader";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { requireAdmin } from "@/lib/auth-helpers";
 
 type Props = {
@@ -36,7 +36,7 @@ async function Layout(props: Props) {
                 <div className="hidden md:block">
                   <CommandSearch />
                 </div>
-                <AdminNotificationBellLoader userId={user.id} />
+                <NotificationBell userId={user.id} />
                 <ModeToggle />
               </div>
             </header>
