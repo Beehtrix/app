@@ -1,5 +1,6 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { updateAccountSchema } from "@/features/auth/schema";
 import { auth } from "@/lib/auth";
@@ -26,10 +27,9 @@ export const updateAccountAction = sessionActionClient
         });
       }
     } catch (error) {
-      logger.error({ error }, "Failed to update account");
-      throw new ActionError(
-        error instanceof Error ? error.message : "Failed to update account",
-      );
+      logger.error({ err: error }, "Failed to update account");
+      if (isAPIError(error)) throw new ActionError(error.message);
+      throw new ActionError("Failed to update account");
     }
 
     logger.info("Account updated successfully");

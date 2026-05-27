@@ -1,5 +1,6 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { setPasswordSchema } from "@/features/auth/schema";
 import { auth } from "@/lib/auth";
@@ -19,11 +20,9 @@ export const setPasswordAction = sessionActionClient
         headers: await headers(),
       });
     } catch (error: unknown) {
-      throw new ActionError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while setting password",
-      );
+      logger.error({ err: error }, "Failed to set password");
+      if (isAPIError(error)) throw new ActionError(error.message);
+      throw new ActionError("Something went wrong while setting password");
     }
 
     logger.info("Password set successfully");

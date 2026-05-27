@@ -1,5 +1,6 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { getOrganizationBySlug } from "@/features/admins/db";
 import { createBrandSchema } from "@/features/brands/schema";
@@ -42,14 +43,17 @@ export const adminCreateBrandAction = adminActionClient
           headers: await headers(),
         });
       } catch (error: unknown) {
-        const msg =
-          error instanceof Error ? error.message : "Failed to create user";
-        if (msg.includes("already exists") || msg.includes("duplicate")) {
-          throw new ActionError(
-            `A user with email "${ownerEmail}" already exists`,
-          );
+        logger.error({ err: error, ownerEmail }, "Failed to create user");
+        if (isAPIError(error)) {
+          const msg = error.message;
+          if (msg.includes("already exists") || msg.includes("duplicate")) {
+            throw new ActionError(
+              `A user with email "${ownerEmail}" already exists`,
+            );
+          }
+          throw new ActionError(msg);
         }
-        throw new ActionError(msg);
+        throw new ActionError("Failed to create user");
       }
 
       if (!result.user) {

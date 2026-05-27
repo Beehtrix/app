@@ -1,5 +1,6 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { changePasswordSchema } from "@/features/auth/schema";
 import { auth } from "@/lib/auth";
@@ -21,10 +22,9 @@ export const changePasswordAction = sessionActionClient
         headers: await headers(),
       });
     } catch (error) {
-      logger.error({ error }, "Failed to change password");
-      throw new ActionError(
-        error instanceof Error ? error.message : "Failed to change password",
-      );
+      logger.error({ err: error }, "Failed to change password");
+      if (isAPIError(error)) throw new ActionError(error.message);
+      throw new ActionError("Failed to change password");
     }
 
     logger.info("Password changed successfully");

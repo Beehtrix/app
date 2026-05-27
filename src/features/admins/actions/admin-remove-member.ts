@@ -1,8 +1,10 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { logger } from "@/lib/logger";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const removeMemberSchema = z.object({
@@ -22,9 +24,9 @@ export const adminRemoveMemberAction = adminActionClient
         headers: await headers(),
       });
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Failed to remove member";
-      throw new ActionError(message);
+      logger.error({ err: error }, "Failed to remove member");
+      if (isAPIError(error)) throw new ActionError(error.message);
+      throw new ActionError("Failed to remove member");
     }
 
     return { success: true };
