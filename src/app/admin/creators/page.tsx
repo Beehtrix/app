@@ -30,9 +30,9 @@ export default async function OrganizationsPage() {
   });
 
   const rows = creators.map((creator) => {
-    const platforms = [
-      ...new Set(creator.channels.map((c) => c.platform)),
-    ].sort((a, b) => (PLATFORM_ORDER[a] ?? 99) - (PLATFORM_ORDER[b] ?? 99));
+    const platforms = Array.from(
+      new Set(creator.channels.map((c) => c.platform)),
+    ).toSorted((a, b) => (PLATFORM_ORDER[a] ?? 99) - (PLATFORM_ORDER[b] ?? 99));
     const campaigns = new Set(
       creator.campaignLineItems.map((li) => li.campaignId),
     );

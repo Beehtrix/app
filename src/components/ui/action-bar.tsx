@@ -76,7 +76,7 @@ const ActionBarContext = React.createContext<ActionBarContextValue | null>(
 );
 
 function useActionBarContext(consumerName: string) {
-  const context = React.useContext(ActionBarContext);
+  const context = React.use(ActionBarContext);
   if (!context) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``);
   }
@@ -97,7 +97,7 @@ interface FocusContextValue {
 const FocusContext = React.createContext<FocusContextValue | null>(null);
 
 function useFocusContext(consumerName: string) {
-  const context = React.useContext(FocusContext);
+  const context = React.use(FocusContext);
   if (!context) {
     throw new Error(
       `\`${consumerName}\` must be used within \`FocusProvider\``,

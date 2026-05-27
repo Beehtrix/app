@@ -67,7 +67,7 @@ export function NotificationBellPopover({ items, unreadCount }: Props) {
               : "Notifications"
           }
         >
-          <Bell className="h-[1.2rem] w-[1.2rem]" />
+          <Bell className="size-[1.2rem]" />
           {unreadCount > 0 && (
             <Badge
               variant="destructive"

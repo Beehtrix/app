@@ -63,7 +63,7 @@ export function ForgotPasswordForm() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4">
-            <div className="bg-muted/50 flex items-center gap-3 rounded-md px-3 py-3">
+            <div className="bg-muted/50 flex items-center gap-3 rounded-md p-3">
               <div className="bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full">
                 <Check className="size-3" />
               </div>
