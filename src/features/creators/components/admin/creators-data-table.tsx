@@ -1,0 +1,210 @@
+"use client";
+
+import type { Column, ColumnDef } from "@tanstack/react-table";
+import { Plus, Text } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { DataTable } from "@/components/data-table/data-table";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { PlatformIcon } from "@/components/shared/platform-icon";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
+import { AdminDeleteOrgCell } from "@/features/admins/components/admin-delete-org-cell";
+import type { ChannelPlatform } from "@/generated/prisma/enums";
+import { useDataTable } from "@/hooks/use-data-table";
+import { formatDate } from "@/lib/format";
+
+export type CreatorRow = {
+  id: string;
+  name: string;
+  createdAt: Date | string;
+  currency: string;
+  taxCountry: string | null;
+  totalCampaigns: number;
+  channels: string[];
+  stripeVerified: boolean;
+};
+
+const centerHeader = (label: string) =>
+  function CenteredHeader<T>({ column }: { column: Column<T, unknown> }) {
+    return (
+      <div className="flex justify-center">
+        <DataTableColumnHeader column={column} label={label} />
+      </div>
+    );
+  };
+
+function currencySymbol(currency: string) {
+  try {
+    const parts = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency.toUpperCase(),
+    }).formatToParts(0);
+    return parts.find((p) => p.type === "currency")?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
+function countryFlag(iso: string) {
+  if (iso.length !== 2) return "";
+  const codePoints = iso
+    .toUpperCase()
+    .split("")
+    .map((c) => 127397 + c.charCodeAt(0));
+  return String.fromCodePoint(...codePoints);
+}
+
+const creatorColumns: ColumnDef<CreatorRow>[] = [
+  {
+    id: "name",
+    accessorKey: "name",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Name" />
+    ),
+    cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
+    meta: {
+      label: "Name",
+      placeholder: "Search creators...",
+      variant: "text",
+      icon: Text,
+    },
+    enableColumnFilter: true,
+  },
+  {
+    id: "channels",
+    accessorFn: (row) => row.channels.join(","),
+    header: centerHeader("Channels"),
+    cell: ({ row }) => {
+      const channels = row.original.channels;
+      if (channels.length === 0) {
+        return <div className="text-center text-muted-foreground">-</div>;
+      }
+      return (
+        <div className="flex justify-center items-center gap-1.5">
+          {channels.map((p) => (
+            <PlatformIcon key={p} platform={p as ChannelPlatform} size={16} />
+          ))}
+        </div>
+      );
+    },
+    enableSorting: false,
+    meta: { label: "Channels" },
+  },
+  {
+    id: "country",
+    accessorKey: "taxCountry",
+    header: centerHeader("Country"),
+    cell: ({ row }) => {
+      const country = row.original.taxCountry;
+      if (!country) {
+        return (
+          <div className="text-center text-muted-foreground tabular-nums">
+            -
+          </div>
+        );
+      }
+      return (
+        <div className="text-center tabular-nums">
+          <span aria-hidden>{countryFlag(country)}</span>{" "}
+          <span>{country.toUpperCase()}</span>
+        </div>
+      );
+    },
+    meta: { label: "Country" },
+  },
+  {
+    id: "currency",
+    accessorKey: "currency",
+    header: centerHeader("Currency"),
+    cell: ({ row }) => (
+      <div className="text-center tabular-nums">
+        <span className="text-muted-foreground">
+          {currencySymbol(row.original.currency)}
+        </span>{" "}
+        <span>{row.original.currency}</span>
+      </div>
+    ),
+    meta: { label: "Currency" },
+  },
+  {
+    id: "stripeVerified",
+    accessorKey: "stripeVerified",
+    header: centerHeader("Stripe Account"),
+    cell: ({ row }) => (
+      <div className="flex justify-center">
+        <StatusBadge
+          status={row.original.stripeVerified ? "verified" : "unverified"}
+        />
+      </div>
+    ),
+    meta: { label: "Stripe Account" },
+  },
+  {
+    id: "createdAt",
+    accessorKey: "createdAt",
+    header: centerHeader("Joined"),
+    cell: ({ row }) => (
+      <div className="text-center text-muted-foreground">
+        {formatDate(row.original.createdAt)}
+      </div>
+    ),
+    meta: { label: "Joined" },
+  },
+  {
+    id: "campaigns",
+    accessorKey: "totalCampaigns",
+    header: centerHeader("Campaigns"),
+    cell: ({ row }) => (
+      <div
+        className={
+          row.original.totalCampaigns === 0
+            ? "text-center text-muted-foreground tabular-nums"
+            : "text-center tabular-nums"
+        }
+      >
+        {row.original.totalCampaigns}
+      </div>
+    ),
+    meta: { label: "Campaigns" },
+  },
+  {
+    id: "actions",
+    cell: ({ row }) => (
+      <AdminDeleteOrgCell id={row.original.id} name={row.original.name} />
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  },
+];
+
+export function CreatorsDataTable({ data }: { data: CreatorRow[] }) {
+  const router = useRouter();
+  const { table } = useDataTable({
+    data,
+    columns: creatorColumns,
+    pageCount: Math.ceil(data.length / 10),
+    initialState: {
+      sorting: [{ id: "createdAt", desc: true }],
+      pagination: { pageSize: 10, pageIndex: 0 },
+    },
+    getRowId: (row) => row.id,
+  });
+
+  return (
+    <DataTable
+      table={table}
+      onRowClick={(row) => router.push(`/admin/creators/${row.original.id}`)}
+    >
+      <DataTableToolbar table={table}>
+        <Button size="sm" asChild>
+          <Link href="/admin/creators/new">
+            <Plus data-icon="inline-start" />
+            Add creator
+          </Link>
+        </Button>
+      </DataTableToolbar>
+    </DataTable>
+  );
+}
