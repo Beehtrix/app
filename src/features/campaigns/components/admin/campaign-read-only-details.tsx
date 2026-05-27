@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
@@ -124,77 +125,84 @@ function LineItemsList({
 
   const subtotalCents = rows.reduce((sum, r) => sum + r.amountCents, 0);
   const totalCents = subtotalCents + platformFeeAmountCents;
+  const showPlatformFee = platformFeeAmountCents > 0;
 
   return (
     <div className="space-y-4">
       <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         Line items
       </div>
-      <ul className="divide-y rounded-lg border">
-        {rows.map((row) => {
-          const sameCurrency = row.creator.currency === campaignCurrency;
-          const payout = payoutByLineItemId.get(row.id);
-          return (
-            <li key={row.id} className="px-5 py-4">
-              <div className="flex items-start gap-4">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="truncate text-sm font-medium">
-                    {row.creator.name}
-                  </div>
-                  {row.description && (
-                    <div className="text-sm text-muted-foreground">
-                      {row.description}
+      <div className="overflow-hidden rounded-lg border">
+        <ul className="divide-y">
+          {rows.map((row) => {
+            const sameCurrency = row.creator.currency === campaignCurrency;
+            const payout = payoutByLineItemId.get(row.id);
+            return (
+              <li key={row.id} className="px-5 py-4">
+                <div className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="truncate text-sm font-medium">
+                      {row.creator.name}
                     </div>
-                  )}
-                </div>
-                <div className="text-right">
-                  <div className="font-mono text-sm tabular-nums">
-                    {formatCurrency(row.amountCents, campaignCurrency)}
+                    {row.description && (
+                      <div className="text-sm text-muted-foreground">
+                        {row.description}
+                      </div>
+                    )}
+                    {payout && (
+                      <PayoutBadges
+                        payout={payout}
+                        amountCents={row.amountCents}
+                        campaignCurrency={campaignCurrency}
+                        campaignStatus={campaignStatus}
+                        invoiceStatus={invoiceStatus}
+                      />
+                    )}
                   </div>
-                  {!sameCurrency && row.estimatedAmountCents !== null && (
-                    <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
-                      ≈{" "}
-                      {formatCurrency(
-                        row.estimatedAmountCents,
-                        row.creator.currency,
-                      )}
+                  <div className="flex flex-col items-end">
+                    <div className="font-mono text-sm tabular-nums">
+                      {formatCurrency(row.amountCents, campaignCurrency)}
                     </div>
-                  )}
+                    {!sameCurrency && row.estimatedAmountCents !== null && (
+                      <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                        ≈{" "}
+                        {formatCurrency(
+                          row.estimatedAmountCents,
+                          row.creator.currency,
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-              {payout && (
-                <PayoutStrip
-                  payout={payout}
-                  amountCents={row.amountCents}
-                  campaignCurrency={campaignCurrency}
-                  campaignStatus={campaignStatus}
-                  invoiceStatus={invoiceStatus}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <dl className="space-y-1.5 px-1 text-sm">
-        <SummaryRow
-          label="Subtotal"
-          value={formatCurrency(subtotalCents, campaignCurrency)}
-        />
-        <SummaryRow
-          label="Platform fee"
-          value={formatCurrency(platformFeeAmountCents, campaignCurrency)}
-        />
-        <SummaryRow
-          label="Total"
-          value={formatCurrency(totalCents, campaignCurrency)}
-          emphasis
-        />
-      </dl>
+              </li>
+            );
+          })}
+        </ul>
+        <dl className="border-t bg-muted/30 px-5 py-4 text-sm">
+          <SummaryRow
+            label="Subtotal"
+            value={formatCurrency(subtotalCents, campaignCurrency)}
+          />
+          {showPlatformFee && (
+            <SummaryRow
+              label="Platform fee"
+              value={formatCurrency(platformFeeAmountCents, campaignCurrency)}
+            />
+          )}
+          <div className="mt-3 border-t pt-3">
+            <SummaryRow
+              label="Total"
+              value={formatCurrency(totalCents, campaignCurrency)}
+              emphasis
+            />
+          </div>
+        </dl>
+      </div>
     </div>
   );
 }
 
-function PayoutStrip({
+function PayoutBadges({
   payout,
   amountCents,
   campaignCurrency,
@@ -217,12 +225,13 @@ function PayoutStrip({
     lineItem: { amount: amountCents },
   });
 
-  const payoutNode = payout.transfer ? (
-    <SubtleLink
+  const payoutBadge = payout.transfer ? (
+    <PayoutLinkBadge
+      variant="success"
       href={`https://dashboard.stripe.com/transfers/${payout.transfer.id}`}
     >
       Payout released
-    </SubtleLink>
+    </PayoutLinkBadge>
   ) : isCompleted ? (
     gate.eligible ? (
       <ReleaseSinglePayoutButton
@@ -248,52 +257,51 @@ function PayoutStrip({
       </Tooltip>
     )
   ) : (
-    <span>Payout pending</span>
+    <Badge variant="secondary">Payout pending</Badge>
   );
 
-  const selfBilledNode =
+  const selfBilledBadge =
     payout.selfBillingStatus === "issued" &&
     payout.selfBilledInvoice?.hostedUrl ? (
-      <SubtleLink href={payout.selfBilledInvoice.hostedUrl}>
+      <PayoutLinkBadge
+        variant="success"
+        href={payout.selfBilledInvoice.hostedUrl}
+      >
         Self-billed invoice
-      </SubtleLink>
+      </PayoutLinkBadge>
     ) : payout.selfBillingStatus === "failed" ? (
-      <span className="inline-flex items-center gap-2 text-destructive">
-        Self-billed failed
+      <span className="inline-flex items-center gap-2">
+        <Badge variant="destructive-filled">Self-billed failed</Badge>
         <RetrySelfBilledInvoiceButton payoutId={payout.id} />
       </span>
     ) : (
-      <span>Self-billed pending</span>
+      <Badge variant="secondary">Self-billed pending</Badge>
     );
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-      {payoutNode}
-      <span aria-hidden className="text-muted-foreground/40">
-        ·
-      </span>
-      {selfBilledNode}
+    <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+      {payoutBadge}
+      {selfBilledBadge}
     </div>
   );
 }
 
-function SubtleLink({
+function PayoutLinkBadge({
+  variant,
   href,
   children,
 }: {
+  variant: "success";
   href: string;
   children: React.ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="group/link inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-    >
-      {children}
-      <ArrowUpRight className="size-3 opacity-0 transition-opacity group-hover/link:opacity-100" />
-    </Link>
+    <Badge variant={variant} asChild>
+      <Link href={href} target="_blank" rel="noreferrer">
+        {children}
+        <ArrowUpRight className="opacity-60" />
+      </Link>
+    </Badge>
   );
 }
 
@@ -309,8 +317,8 @@ function SummaryRow({
   return (
     <div
       className={`flex items-baseline justify-between ${
-        emphasis ? "font-semibold" : "text-muted-foreground"
-      }`}
+        emphasis ? "text-base font-semibold" : "text-muted-foreground"
+      } ${emphasis ? "" : "py-0.5"}`}
     >
       <dt>{label}</dt>
       <dd className="font-mono tabular-nums">{value}</dd>
