@@ -1,19 +1,44 @@
 import { Heading } from "@/components/shared/navigation/heading";
 import { OrganizationsDataTable as DataTable } from "@/features/admins/components/data-table";
-import { getBrandsWithMembers } from "@/features/brands/db";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { db } from "@/lib/prisma";
+
+const UNPAID_STATUSES = ["open", "uncollectible"];
 
 export default async function OrganizationsPage() {
   await requireAdmin();
 
-  const organizations = await getBrandsWithMembers();
+  const brands = await db.brand.findMany({
+    select: {
+      currency: true,
+      organization: {
+        select: { id: true, name: true, createdAt: true },
+      },
+      campaigns: { select: { id: true } },
+      invoices: {
+        where: { stripeInvoiceStatus: { in: UNPAID_STATUSES } },
+        select: {
+          stripeInvoiceAmountDue: true,
+          stripeInvoiceAmountPaid: true,
+        },
+      },
+    },
+  });
 
-  const rows = organizations.map((org) => ({
-    id: org.id,
-    name: org.name,
+  const rows = brands.map((brand) => ({
+    id: brand.organization.id,
+    name: brand.organization.name,
     type: "brand" as const,
-    createdAt: org.createdAt,
-    ownerEmail: org.members[0]?.user.email,
+    createdAt: brand.organization.createdAt,
+    currency: brand.currency,
+    totalCampaigns: brand.campaigns.length,
+    unpaidCents: brand.invoices.reduce(
+      (sum, inv) =>
+        sum +
+        ((inv.stripeInvoiceAmountDue ?? 0) -
+          (inv.stripeInvoiceAmountPaid ?? 0)),
+      0,
+    ),
   }));
 
   return (

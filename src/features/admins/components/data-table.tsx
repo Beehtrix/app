@@ -3,52 +3,82 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
-import type { z } from "zod";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { Button } from "@/components/ui/button";
 import { useDataTable } from "@/hooks/use-data-table";
-import { columns, type schema } from "./columns";
+import {
+  type BrandRow,
+  brandColumns,
+  type CreatorRow,
+  creatorColumns,
+} from "./columns";
 
-interface DataTableProps {
-  data: z.infer<typeof schema>[];
+type BrandsProps = {
+  data: BrandRow[];
   basePath: string;
-  organizationType: "brand" | "creator";
+  organizationType: "brand";
+};
+
+type CreatorsProps = {
+  data: CreatorRow[];
+  basePath: string;
+  organizationType: "creator";
+};
+
+type DataTableProps = BrandsProps | CreatorsProps;
+
+export function OrganizationsDataTable(props: DataTableProps) {
+  if (props.organizationType === "brand") {
+    return (
+      <OrganizationsTable
+        data={props.data}
+        columns={brandColumns}
+        basePath={props.basePath}
+        organizationType="brand"
+      />
+    );
+  }
+  return (
+    <OrganizationsTable
+      data={props.data}
+      columns={creatorColumns}
+      basePath={props.basePath}
+      organizationType="creator"
+    />
+  );
 }
 
-export function OrganizationsDataTable({
+function OrganizationsTable<TRow extends { id: string }>({
   data,
+  columns,
   basePath,
   organizationType,
-}: DataTableProps) {
+}: {
+  data: TRow[];
+  // biome-ignore lint/suspicious/noExplicitAny: column generics
+  columns: any;
+  basePath: string;
+  organizationType: "brand" | "creator";
+}) {
   const router = useRouter();
-  const filteredColumns = useMemo(
-    () =>
-      columns.filter((col) => {
-        if (col.id === "type") return false;
-        if (organizationType === "brand" && col.id === "stripeVerified")
-          return false;
-        return true;
-      }),
-    [organizationType],
-  );
-
   const { table } = useDataTable({
     data,
-    columns: filteredColumns,
+    columns,
     pageCount: Math.ceil(data.length / 10),
     initialState: {
       sorting: [{ id: "createdAt", desc: true }],
       pagination: { pageSize: 10, pageIndex: 0 },
     },
-    getRowId: (row) => row.id,
+    getRowId: (row: TRow) => row.id,
   });
 
   return (
     <DataTable
       table={table}
-      onRowClick={(row) => router.push(`${basePath}/${row.original.id}`)}
+      onRowClick={(row) =>
+        router.push(`${basePath}/${(row.original as TRow).id}`)
+      }
     >
       <DataTableToolbar table={table}>
         <Button size="sm" asChild>
