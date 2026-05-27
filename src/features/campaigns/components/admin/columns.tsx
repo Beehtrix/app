@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
-import { RowLink } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -47,9 +46,7 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Name" />
     ),
-    cell: ({ row }) => (
-      <RowLink className="font-medium">{row.original.name}</RowLink>
-    ),
+    cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
     meta: {
       label: "Name",
       placeholder: "Search campaigns...",
@@ -64,11 +61,7 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Status" />
     ),
-    cell: ({ row }) => (
-      <RowLink>
-        <StatusBadge status={row.original.status} />
-      </RowLink>
-    ),
+    cell: ({ row }) => <StatusBadge status={row.original.status} />,
     sortingFn: (a, b) => {
       const ap = CAMPAIGN_STATUS_PRIORITY[a.original.status] ?? 99;
       const bp = CAMPAIGN_STATUS_PRIORITY[b.original.status] ?? 99;
@@ -93,9 +86,9 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Brand" />
     ),
     cell: ({ row }) => (
-      <RowLink className="text-muted-foreground">
+      <div className="text-muted-foreground">
         {row.original.brand?.organization.name}
-      </RowLink>
+      </div>
     ),
     meta: {
       label: "Brand",
@@ -108,9 +101,9 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Created" />
     ),
     cell: ({ row }) => (
-      <RowLink className="text-muted-foreground">
+      <div className="text-muted-foreground">
         {formatDate(row.original.createdAt)}
-      </RowLink>
+      </div>
     ),
     meta: {
       label: "Created",

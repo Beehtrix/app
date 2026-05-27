@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/data-table/data-table";
 import type { EnrichedInvoice } from "@/features/invoices/db";
 import { useDataTable } from "@/hooks/use-data-table";
@@ -10,6 +11,7 @@ interface InvoiceTableProps {
 }
 
 export function InvoiceTable({ data }: InvoiceTableProps) {
+  const router = useRouter();
   const { table } = useDataTable({
     data,
     columns,
@@ -24,5 +26,10 @@ export function InvoiceTable({ data }: InvoiceTableProps) {
     getRowId: (row) => row.id,
   });
 
-  return <DataTable table={table} />;
+  return (
+    <DataTable
+      table={table}
+      onRowClick={(row) => router.push(`/admin/invoices/${row.original.id}`)}
+    />
+  );
 }

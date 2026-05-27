@@ -7,7 +7,6 @@ import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { RowLink } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -49,9 +48,7 @@ export const columns: ColumnDef<Organization>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Name" />
     ),
-    cell: ({ row }) => (
-      <RowLink className="font-medium">{row.original.name}</RowLink>
-    ),
+    cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
     meta: {
       label: "Name",
       placeholder: "Search organizations...",
@@ -67,11 +64,9 @@ export const columns: ColumnDef<Organization>[] = [
       <DataTableColumnHeader column={column} label="Type" />
     ),
     cell: ({ row }) => (
-      <RowLink>
-        <Badge variant="outline" className="capitalize">
-          {row.original.type}
-        </Badge>
-      </RowLink>
+      <Badge variant="outline" className="capitalize">
+        {row.original.type}
+      </Badge>
     ),
     enableColumnFilter: true,
   },
@@ -82,9 +77,9 @@ export const columns: ColumnDef<Organization>[] = [
       <DataTableColumnHeader column={column} label="Created At" />
     ),
     cell: ({ row }) => (
-      <RowLink className="text-muted-foreground">
+      <div className="text-muted-foreground">
         {formatDate(row.original.createdAt)}
-      </RowLink>
+      </div>
     ),
     meta: {
       label: "Created At",
@@ -101,11 +96,7 @@ export const columns: ColumnDef<Organization>[] = [
     cell: ({ row }) => {
       const verified = row.original.stripeVerified;
       if (verified === undefined) return null;
-      return (
-        <RowLink>
-          <StatusBadge status={verified ? "verified" : "unverified"} />
-        </RowLink>
-      );
+      return <StatusBadge status={verified ? "verified" : "unverified"} />;
     },
     meta: {
       label: "Stripe Account",

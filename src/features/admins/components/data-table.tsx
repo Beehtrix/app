@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import type { z } from "zod";
 import { DataTable } from "@/components/data-table/data-table";
@@ -21,6 +22,7 @@ export function OrganizationsDataTable({
   basePath,
   organizationType,
 }: DataTableProps) {
+  const router = useRouter();
   const filteredColumns = useMemo(
     () =>
       columns.filter((col) => {
@@ -46,7 +48,7 @@ export function OrganizationsDataTable({
   return (
     <DataTable
       table={table}
-      getRowHref={(row) => `${basePath}/${row.original.id}`}
+      onRowClick={(row) => router.push(`${basePath}/${row.original.id}`)}
     >
       <DataTableToolbar table={table}>
         <Button size="sm" asChild>
