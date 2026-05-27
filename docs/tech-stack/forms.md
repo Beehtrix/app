@@ -55,21 +55,21 @@ export const brandSignupSchema = z
 Actions use the client chain from `src/lib/safe-action.ts`. Attach the schema with `.inputSchema()` — next-safe-action re-validates on the server automatically.
 
 ```ts
-import { brandActionClient } from "@/lib/safe-action";
+import { adminActionClient } from "@/lib/safe-action";
 import { billingInfoSchema } from "../schema";
 
-export const saveBillingInfoAction = brandActionClient
+export const saveBillingInfoAction = adminActionClient
   .inputSchema(billingInfoSchema)
   .action(async ({ parsedInput, ctx }) => {
     const { billingAddress, taxId } = parsedInput;
-    await updateOrganization(ctx.organization.id, { billingAddress, taxId });
+    await updateBrandBillingInfo(parsedInput.organizationId, { billingAddress, taxId });
     return { success: true };
   });
 ```
 
 **Action client hierarchy** (see `src/lib/safe-action.ts`):
 
-`actionClient` → `authActionClient` (session + org) → `brandActionClient` / `creatorActionClient` / `adminActionClient`
+`actionClient` → `sessionActionClient` (logged-in user) → `adminActionClient` (admin role + platform ctx)
 
 Use `ActionError` for controlled error messages shown to the client. Unhandled errors are logged and replaced with a generic message.
 

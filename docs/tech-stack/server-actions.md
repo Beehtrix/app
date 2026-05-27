@@ -10,16 +10,13 @@ We use `next-safe-action` to handle server mutations with built-in type safety a
 
 **Base Client:** [`src/lib/safe-action.ts`](../../src/lib/safe-action.ts)
 
-We export six variations of the action client, forming a middleware chain:
+We export three action clients, forming a middleware chain:
 
 | Client               | Purpose                                                    |
 | -------------------- | ---------------------------------------------------------- |
 | `actionClient`       | Public actions (no auth required)                          |
-| `sessionActionClient`| Requires a logged-in user session (no org check)           |
-| `authActionClient`   | Requires session + active organization                     |
-| `brandActionClient`  | Extends `authActionClient` — requires brand org + Stripe customer |
-| `creatorActionClient`| Extends `authActionClient` — requires creator org + Stripe account |
-| `adminActionClient`  | Requires session + `admin` role                            |
+| `sessionActionClient`| Requires a logged-in user session                          |
+| `adminActionClient`  | Requires session + `admin` role; loads `platform` into ctx |
 
 ## Creating Actions
 
@@ -35,14 +32,14 @@ All actions are colocated with their feature. Each action should:
 "use server";
 
 import { z } from "zod";
-import { authActionClient, ActionError } from "@/lib/safe-action";
+import { adminActionClient, ActionError } from "@/lib/safe-action";
 
 const updateProfileSchema = z.object({
   name: z.string().min(2),
   bio: z.string().optional(),
 });
 
-export const updateProfileAction = authActionClient
+export const updateProfileAction = adminActionClient
   .inputSchema(updateProfileSchema)
   .action(async ({ parsedInput, ctx }) => {
     // parsedInput is fully typed based on schema
