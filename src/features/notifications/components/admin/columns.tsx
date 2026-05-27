@@ -53,7 +53,7 @@ export const columns: ColumnDef<AdminNotificationItem>[] = [
         role="img"
         aria-label={row.original.readAt ? "Read" : "Unread"}
         className={cn(
-          "block h-2 w-2 rounded-full",
+          "block size-2 rounded-full",
           row.original.readAt ? "bg-transparent" : "bg-primary",
         )}
       />

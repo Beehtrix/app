@@ -53,7 +53,7 @@ export function NotificationsList({
           <div className="flex w-full gap-3 px-4 py-3 text-left hover:bg-muted/40">
             <span
               className={cn(
-                "mt-2 h-2 w-2 shrink-0 rounded-full",
+                "mt-2 size-2 shrink-0 rounded-full",
                 n.readAt ? "bg-transparent" : "bg-primary",
               )}
               aria-hidden="true"

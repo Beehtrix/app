@@ -139,9 +139,7 @@ export function NotificationsDataTable({ data }: Props) {
               disabled={del.isExecuting}
               onClick={() => del.execute({ ids: selectedIds })}
             >
-              {del.isExecuting && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              )}
+              {del.isExecuting && <Loader2 className="size-3.5 animate-spin" />}
               Delete {selectionCount}
             </AlertDialogAction>
           </AlertDialogFooter>

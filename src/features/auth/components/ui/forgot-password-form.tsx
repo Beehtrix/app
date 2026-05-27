@@ -74,7 +74,7 @@ export function ForgotPasswordForm() {
                 href="/login"
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
               >
-                <ArrowLeft className="h-3 w-3" />
+                <ArrowLeft className="size-3" />
                 Back to login
               </Link>
             </div>
@@ -118,7 +118,7 @@ export function ForgotPasswordForm() {
             <Field>
               <Button type="submit" className="w-full" disabled={isPending}>
                 {isPending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-2 size-4 animate-spin" />
                 ) : null}
                 Send Reset Link
               </Button>
@@ -128,7 +128,7 @@ export function ForgotPasswordForm() {
                 href="/login"
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
               >
-                <ArrowLeft className="h-3 w-3" />
+                <ArrowLeft className="size-3" />
                 Back to login
               </Link>
             </div>

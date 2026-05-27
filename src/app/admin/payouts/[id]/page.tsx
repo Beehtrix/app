@@ -60,7 +60,7 @@ export default async function AdminPayoutDetailPage({
       <BreadcrumbOverride segment={id} label={creatorName} />
 
       <div className="flex items-center gap-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15 dark:bg-primary/15 dark:ring-primary/20">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15 dark:bg-primary/15 dark:ring-primary/20">
           <span className="text-[15px] font-semibold tracking-tight text-primary">
             {creatorName.slice(0, 2).toUpperCase()}
           </span>

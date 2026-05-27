@@ -64,7 +64,7 @@ export function CommandSearch() {
         className="h-8 w-56 justify-start gap-2 text-muted-foreground text-sm font-normal"
         onClick={() => setOpen(true)}
       >
-        <Search className="h-3.5 w-3.5" />
+        <Search className="size-3.5" />
         <span>Search...</span>
         <kbd className="ml-auto pointer-events-none select-none rounded border border-border/60 bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
           ⌘K
@@ -77,7 +77,7 @@ export function CommandSearch() {
           <CommandGroup heading="Navigation">
             {NAV_ITEMS.map((item) => (
               <CommandItem key={item.href} onSelect={() => navigate(item.href)}>
-                <item.icon className="mr-2 h-4 w-4 text-muted-foreground" />
+                <item.icon className="mr-2 size-4 text-muted-foreground" />
                 {item.label}
               </CommandItem>
             ))}
@@ -85,15 +85,15 @@ export function CommandSearch() {
           <CommandSeparator />
           <CommandGroup heading="Quick Actions">
             <CommandItem onSelect={() => navigate("/admin/brands/new")}>
-              <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
+              <Plus className="mr-2 size-4 text-muted-foreground" />
               New Brand
             </CommandItem>
             <CommandItem onSelect={() => navigate("/admin/creators/new")}>
-              <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
+              <Plus className="mr-2 size-4 text-muted-foreground" />
               New Creator
             </CommandItem>
             <CommandItem onSelect={() => navigate("/admin/campaigns/new")}>
-              <Plus className="mr-2 h-4 w-4 text-muted-foreground" />
+              <Plus className="mr-2 size-4 text-muted-foreground" />
               New Campaign
             </CommandItem>
           </CommandGroup>

@@ -111,7 +111,7 @@ export function ReleaseSinglePayoutButton({
             onClick={() => executeAsync({ payoutId })}
             disabled={isPending}
           >
-            {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {isPending && <Loader2 className="size-3.5 animate-spin" />}
             Release {amountFormatted}
           </AlertDialogAction>
         </AlertDialogFooter>

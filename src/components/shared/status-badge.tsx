@@ -70,7 +70,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       variant={config.variant}
       className={cn("capitalize gap-1.5", className)}
     >
-      <span className={cn("h-1.5 w-1.5 rounded-full", config.dot)} />
+      <span className={cn("size-1.5 rounded-full", config.dot)} />
       {status.replace(/_/g, " ")}
     </Badge>
   );

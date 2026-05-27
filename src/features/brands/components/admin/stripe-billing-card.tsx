@@ -214,7 +214,7 @@ export function StripeBillingCard({
               className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               {stripeCustomerId}
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="size-3" />
             </a>
           ) : null}
         </div>
@@ -432,7 +432,7 @@ export function StripeBillingCard({
                         </span>
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                            <Info className="size-3.5 text-muted-foreground" />
                           </TooltipTrigger>
                           <TooltipContent side="right" className="max-w-64">
                             When enabled, invoices are automatically finalized

@@ -223,7 +223,7 @@ function StripeConnectSection({
               className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               {stripeAccountId}
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="size-3" />
             </a>
           ) : null}
         </div>

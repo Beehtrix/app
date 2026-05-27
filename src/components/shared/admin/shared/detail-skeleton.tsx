@@ -12,7 +12,7 @@ export function DetailPageSkeleton({
   return (
     <div className="container mx-auto space-y-6">
       <div className="flex items-center gap-4">
-        <Skeleton className="h-11 w-11 rounded-xl" />
+        <Skeleton className="size-11 rounded-xl" />
         <div className="min-w-0 flex-1 space-y-2">
           <Skeleton className="h-5 w-56" />
           <Skeleton className="h-3.5 w-72" />

@@ -14,7 +14,7 @@ export function EntityHeader({ name, type, createdAt }: EntityHeaderProps) {
     <div className="flex items-center gap-4">
       <div
         className={cn(
-          "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+          "relative flex size-11 shrink-0 items-center justify-center rounded-xl",
           "bg-primary/10 text-primary ring-1 ring-primary/15",
           "dark:bg-primary/15 dark:ring-primary/20",
         )}

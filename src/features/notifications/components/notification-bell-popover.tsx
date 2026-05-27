@@ -87,7 +87,7 @@ export function NotificationBellPopover({ items, unreadCount }: Props) {
             disabled={unreadCount === 0 || markAll.isExecuting}
             onClick={handleMarkAll}
           >
-            <Check className="mr-1 h-3.5 w-3.5" />
+            <Check className="mr-1 size-3.5" />
             Mark all read
           </Button>
         </div>
@@ -104,7 +104,7 @@ export function NotificationBellPopover({ items, unreadCount }: Props) {
                   <div className="flex w-full gap-2 px-3 py-2 text-left hover:bg-accent">
                     <span
                       className={cn(
-                        "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                        "mt-1.5 size-2 shrink-0 rounded-full",
                         n.readAt ? "bg-transparent" : "bg-primary",
                       )}
                       aria-hidden="true"
@@ -164,7 +164,7 @@ export function NotificationBellPopover({ items, unreadCount }: Props) {
             className="flex items-center justify-center gap-1 px-3 py-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             See all notifications
-            <ArrowRight className="h-3 w-3" />
+            <ArrowRight className="size-3" />
           </Link>
         </div>
       </PopoverContent>

@@ -130,7 +130,7 @@ export function PayoutsDataTable({ data }: PayoutsDataTableProps) {
                 })
               }
             >
-              {isExecuting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {isExecuting && <Loader2 className="size-3.5 animate-spin" />}
               Release {selectionCount}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -141,7 +141,7 @@ export function LoginForm({ className }: React.ComponentProps<"div">) {
               <Field>
                 <Button type="submit" className="w-full" disabled={isPending}>
                   {isPending ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="mr-2 size-4 animate-spin" />
                   ) : null}
                   Login
                 </Button>

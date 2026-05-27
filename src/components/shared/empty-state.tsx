@@ -15,8 +15,8 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-12">
-      <div className="bg-muted/50 flex h-12 w-12 items-center justify-center rounded-full border border-border/50">
-        <Icon className="text-muted-foreground h-5 w-5" />
+      <div className="bg-muted/50 flex size-12 items-center justify-center rounded-full border border-border/50">
+        <Icon className="text-muted-foreground size-5" />
       </div>
       <div className="text-center space-y-1">
         <p className="text-muted-foreground text-sm font-medium">{message}</p>

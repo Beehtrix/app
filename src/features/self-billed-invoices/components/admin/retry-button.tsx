@@ -33,7 +33,7 @@ export function RetrySelfBilledInvoiceButton({
       onClick={() => execute({ payoutId })}
       disabled={isPending}
     >
-      {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      {isPending && <Loader2 className="size-3.5 animate-spin" />}
       Retry self-billed invoice
     </Button>
   );
