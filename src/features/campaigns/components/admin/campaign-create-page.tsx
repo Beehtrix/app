@@ -404,9 +404,7 @@ export function CampaignCreatePage({
                     placeholder="e.g. PO-123"
                     className="font-mono"
                   />
-                  <FieldDescription>
-                    Your internal reference. Appears on the invoice.
-                  </FieldDescription>
+                  <FieldDescription>Appears on the invoice.</FieldDescription>
                 </Field>
               )}
             />

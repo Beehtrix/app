@@ -377,7 +377,9 @@ export function LineItemsCard({
 
   return (
     <SectionShell
-      title="Line items"
+      title={
+        lineItems.length > 0 ? `Line items (${lineItems.length})` : "Line items"
+      }
       description={
         isDraft
           ? "Add, edit, and remove creator line items. Platform fee is editable below."

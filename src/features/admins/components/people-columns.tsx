@@ -264,26 +264,6 @@ export function createPeopleColumns(
       ),
     },
     {
-      id: "status",
-      accessorKey: "status",
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Status" />
-      ),
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
-      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
-      meta: {
-        label: "Status",
-        variant: "multiSelect",
-        options: [
-          { label: "Active", value: "active" },
-          { label: "Invited", value: "invited" },
-          { label: "Expired", value: "expired" },
-          { label: "Canceled", value: "canceled" },
-        ],
-      },
-      enableColumnFilter: true,
-    },
-    {
       id: "date",
       accessorKey: "date",
       header: ({ column }) => (

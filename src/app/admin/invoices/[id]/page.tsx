@@ -186,7 +186,7 @@ function hasInvoiceActions(
 }
 
 function invoiceFooterStatus(status: string): string {
-  if (status === "draft") return "Draft — not yet sent to the brand.";
+  if (status === "draft") return "Draft, not yet sent to the brand.";
   if (status === "open") return "Awaiting brand payment.";
   if (status === "uncollectible") return "Marked uncollectible.";
   if (status === "paid") return "Paid in full.";

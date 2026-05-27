@@ -15,6 +15,10 @@ export type EnrichedPayout = {
     currency: string;
     created: Date;
   } | null;
+  selfBilledInvoice: {
+    hostedUrl: string | null;
+    number: string | null;
+  } | null;
 };
 
 export type PayoutSummary = {
@@ -52,6 +56,12 @@ const payoutInclude = {
           organization: { select: { name: true, slug: true } },
         },
       },
+    },
+  },
+  selfBilledInvoice: {
+    select: {
+      stripeInvoiceHostedUrl: true,
+      stripeInvoiceNumber: true,
     },
   },
 } as const;
@@ -400,6 +410,12 @@ export function toEnrichedPayout(
             created: payout.stripeTransferCreatedAt ?? payout.createdAt,
           }
         : null,
+    selfBilledInvoice: payout.selfBilledInvoice
+      ? {
+          hostedUrl: payout.selfBilledInvoice.stripeInvoiceHostedUrl,
+          number: payout.selfBilledInvoice.stripeInvoiceNumber,
+        }
+      : null,
   };
 }
 

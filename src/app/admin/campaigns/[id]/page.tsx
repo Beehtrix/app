@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { TabCount } from "@/components/shared/admin/shared/tab-count";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -8,6 +7,10 @@ import {
 } from "@/components/ui/animated-tabs";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAllBrands } from "@/features/brands/db";
+import {
+  CampaignLifecycle,
+  CancelCampaignButton,
+} from "@/features/campaigns/components/admin/campaign-lifecycle";
 import { EditCampaignForm } from "@/features/campaigns/components/admin/edit-campaign-form";
 import { LineItemsCard } from "@/features/campaigns/components/admin/line-items-card";
 import { getAdminCampaignWithRelations } from "@/features/campaigns/db";
@@ -15,7 +18,6 @@ import {
   getCreatorsWithStripeAccounts,
   verifiedCreatorsOnly,
 } from "@/features/creators/db";
-import { CampaignPayoutsCard } from "@/features/payouts/components/admin/campaign-payouts-card";
 import {
   getPayoutsByCampaignId,
   toEnrichedPayouts,
@@ -60,10 +62,17 @@ export default async function CampaignDetailPage({
 
   const invoice = await db.invoice.findFirst({
     where: { campaignId: id },
-    select: { stripeInvoiceStatus: true },
+    select: {
+      stripeInvoiceStatus: true,
+      stripeInvoicePaidAt: true,
+      stripeInvoiceDueDate: true,
+      stripeInvoiceAmountDue: true,
+      stripeInvoiceHostedUrl: true,
+      currency: true,
+      createdAt: true,
+    },
   });
-  const invoiceStatus = invoice?.stripeInvoiceStatus ?? null;
-  const invoicePaid = invoiceStatus === "paid";
+  const invoicePaid = invoice?.stripeInvoiceStatus === "paid";
 
   return (
     <div className="container mx-auto space-y-6">
@@ -88,92 +97,69 @@ export default async function CampaignDetailPage({
             <span>Created {formatDate(campaign.createdAt, { locale })}</span>
           </div>
         </div>
+        <CancelCampaignButton campaign={campaign} />
       </div>
 
       <AnimatedTabs
         defaultValue="overview"
         urlParam="tab"
-        tabs={["overview", "line-items", "payouts"]}
+        tabs={["overview", "details"]}
         className="w-full space-y-6"
       >
         <div className="border-b border-border/60">
           <TabsList className="justify-start -mb-px" variant="line">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="line-items">
-              Line items
-              <TabCount>{campaign.lineItems.length}</TabCount>
-            </TabsTrigger>
-            <TabsTrigger value="payouts">
-              Payouts
-              <TabCount>{payouts.length}</TabCount>
-            </TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
           </TabsList>
         </div>
 
         <AnimatedTabsContent value="overview">
-          <EditCampaignForm
-            initialData={campaign}
-            brands={brands}
-            platformFeeAmount={campaign.platformFeeAmount}
-            invoicePaid={invoicePaid}
-            lineItems={campaign.lineItems.map((li) => ({
-              id: li.id,
-              description: li.description,
-              amount: li.amount,
-              creatorId: li.creatorId,
-              creator: {
-                id: li.creator.id,
-                organization: { name: li.creator.organization.name },
-              },
-            }))}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="line-items">
-          <LineItemsCard
-            campaignId={campaign.id}
-            campaignCurrency={campaign.currency}
-            platformFeeAmount={campaign.platformFeeAmount}
-            lineItems={
-              await Promise.all(
-                campaign.lineItems.map(async (li) => {
-                  const targetCurrency = li.creator.currency;
-                  const estimatedAmount =
-                    targetCurrency === campaign.currency
-                      ? null
-                      : await convertCents(
-                          li.amount,
-                          campaign.currency,
-                          targetCurrency,
-                        );
-                  return {
-                    id: li.id,
-                    description: li.description,
-                    amount: li.amount,
-                    creatorId: li.creatorId,
-                    creator: {
-                      id: li.creator.id,
-                      name: li.creator.organization.name,
-                      currency: targetCurrency,
-                    },
-                    estimatedAmount,
-                  };
-                }),
-              )
-            }
-            verifiedCreators={verifiedCreators}
-            isDraft={isDraft}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="payouts">
-          <CampaignPayoutsCard
+          <CampaignLifecycle
+            campaign={campaign}
+            invoice={invoice}
             payouts={payouts}
             invoicePaid={invoicePaid}
-            invoiceStatus={invoiceStatus}
-            campaignStatus={campaign.status}
-            campaignCurrency={campaign.currency}
+            platformFeeAmount={campaign.platformFeeAmount}
           />
+        </AnimatedTabsContent>
+
+        <AnimatedTabsContent value="details">
+          <EditCampaignForm initialData={campaign} brands={brands}>
+            <LineItemsCard
+              campaignId={campaign.id}
+              campaignCurrency={campaign.currency}
+              platformFeeAmount={campaign.platformFeeAmount}
+              lineItems={
+                await Promise.all(
+                  campaign.lineItems.map(async (li) => {
+                    const targetCurrency = li.creator.currency;
+                    const estimatedAmount =
+                      targetCurrency === campaign.currency
+                        ? null
+                        : await convertCents(
+                            li.amount,
+                            campaign.currency,
+                            targetCurrency,
+                          );
+                    return {
+                      id: li.id,
+                      description: li.description,
+                      amount: li.amount,
+                      creatorId: li.creatorId,
+                      creator: {
+                        id: li.creator.id,
+                        name: li.creator.organization.name,
+                        currency: targetCurrency,
+                      },
+                      estimatedAmount,
+                    };
+                  }),
+                )
+              }
+              verifiedCreators={verifiedCreators}
+              isDraft={isDraft}
+            />
+          </EditCampaignForm>
         </AnimatedTabsContent>
       </AnimatedTabs>
     </div>
