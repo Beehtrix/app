@@ -49,7 +49,9 @@ export function OrganizationsDataTable(props: DataTableProps) {
   );
 }
 
-function OrganizationsTable<TRow extends { id: string }>({
+function OrganizationsTable<
+  TRow extends { id: string; createdAt: Date | string },
+>({
   data,
   columns,
   basePath,
@@ -67,7 +69,7 @@ function OrganizationsTable<TRow extends { id: string }>({
     columns,
     pageCount: Math.ceil(data.length / 10),
     initialState: {
-      sorting: [{ id: "createdAt", desc: true }],
+      sorting: [{ id: "createdAt" as Extract<keyof TRow, string>, desc: true }],
       pagination: { pageSize: 10, pageIndex: 0 },
     },
     getRowId: (row: TRow) => row.id,
