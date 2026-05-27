@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, use } from "react";
 import type { Auth } from "@/lib/auth";
 
 type NavUser = Auth["$Infer"]["Session"]["user"];
@@ -20,7 +20,7 @@ export function NavUserProvider({
 }
 
 export function useNavUser() {
-  const user = useContext(NavUserContext);
+  const user = use(NavUserContext);
   if (!user) {
     throw new Error("useNavUser must be used within a NavUserProvider");
   }

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/input-group";
 import { getCurrencySymbol } from "@/config/currencies";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
+import { formatMoney } from "@/lib/format";
 
 export interface CampaignTableCreator {
   id: string;
@@ -50,11 +51,6 @@ export interface LineItemFormValue {
   creatorId: string;
 }
 
-interface CampaignLineItemsFormShape {
-  lineItems: LineItemFormValue[];
-  platformFeeAmount: number;
-}
-
 interface EditableProps {
   // The shared table is reused by create + edit forms that extend different
   // schemas. Callers cast their typed `form.control` to `Control<FieldValues>`
@@ -70,18 +66,6 @@ interface EditableProps {
   campaignCurrency: string;
   /** Map of target currency -> rate, with base = campaignCurrency. */
   fxRates: Record<string, number> | null;
-}
-
-function formatMoney(amount: number, currencyCode: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${getCurrencySymbol(currencyCode)} ${amount.toFixed(2)}`;
-  }
 }
 
 function estimatePayoutMajor(
@@ -164,7 +148,9 @@ const TABLE_HEAD = (
       <th className="px-3 py-2 text-left font-semibold">PRIMARY CHANNEL</th>
       <th className="px-3 py-2 text-right font-semibold">PAYOUT</th>
       <th className="px-3 py-2 text-right font-semibold">EST. PAYOUT</th>
-      <th />
+      <th>
+        <span className="sr-only">Actions</span>
+      </th>
     </tr>
   </thead>
 );
@@ -357,17 +343,18 @@ export function CampaignLineItemsTableEditable({
             <td colSpan={3} className="px-3 py-2.5 text-muted-foreground">
               Subtotal
             </td>
-            <td className="py-2.5 pr-3 text-right font-medium tabular-nums">
+            <td
+              colSpan={3}
+              className="py-2.5 pr-3 text-right font-medium tabular-nums"
+            >
               {formatMoney(subtotal, campaignCurrency)}
             </td>
-            <td />
-            <td />
           </tr>
           <tr className="border-b">
             <td colSpan={3} className="px-3 py-2.5">
               Platform fee
             </td>
-            <td className="py-2 pr-3 align-middle">
+            <td colSpan={3} className="py-2 pr-3 align-middle">
               <div className="flex justify-end">
                 <Controller
                   control={control}
@@ -394,18 +381,17 @@ export function CampaignLineItemsTableEditable({
                 />
               </div>
             </td>
-            <td />
-            <td />
           </tr>
           <tr>
             <td colSpan={3} className="px-3 py-2.5 font-medium">
               Total
             </td>
-            <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">
+            <td
+              colSpan={3}
+              className="py-2.5 pr-3 text-right font-semibold tabular-nums"
+            >
               {formatMoney(total, campaignCurrency)}
             </td>
-            <td />
-            <td />
           </tr>
         </tfoot>
       </table>

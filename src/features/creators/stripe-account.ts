@@ -29,9 +29,9 @@ export function deriveCreatorStripeAccount(
     deadlineStatus === null || deadlineStatus === "eventually_due";
 
   const currentlyDue =
-    account.requirements?.entries
-      ?.filter((e) => e.awaiting_action_from === "user")
-      .map((e) => e.description) || [];
+    account.requirements?.entries?.flatMap((e) =>
+      e.awaiting_action_from === "user" ? [e.description] : [],
+    ) || [];
 
   // Capability `status === "active"` is the only verified signal; configuration
   // attachment (`applied_configurations`) is not enough — capability stays

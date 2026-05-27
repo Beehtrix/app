@@ -51,9 +51,9 @@ export function createColumns(
         if (relatedLabel === "Brand") return row.brand?.name;
         const names = [
           ...new Set(
-            row.lineItems
-              ?.map((li) => li.creator?.name)
-              .filter(Boolean) as string[],
+            row.lineItems?.flatMap((li) =>
+              li.creator?.name ? [li.creator.name] : [],
+            ) ?? [],
           ),
         ];
         return names.join(", ");
@@ -74,9 +74,9 @@ export function createColumns(
         }
         const names = [
           ...new Set(
-            row.original.lineItems
-              ?.map((li) => li.creator?.name)
-              .filter(Boolean) as string[],
+            row.original.lineItems?.flatMap((li) =>
+              li.creator?.name ? [li.creator.name] : [],
+            ) ?? [],
           ),
         ];
         if (names.length === 0)

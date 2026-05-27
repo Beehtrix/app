@@ -313,10 +313,7 @@ function Timeline({ steps }: { steps: Step[] }) {
               {step.children && <div className="mt-3">{step.children}</div>}
             </div>
             <div className="flex shrink-0 items-center gap-2 pt-0.5">
-              <StateChip
-                state={step.state}
-                hasAction={!!step.action || !!step.linkHref}
-              />
+              <StateChip state={step.state} />
             </div>
           </li>
         );
@@ -384,13 +381,7 @@ function StepMarker({ state, index }: { state: StepState; index: number }) {
   );
 }
 
-function StateChip({
-  state,
-  hasAction = false,
-}: {
-  state: StepState;
-  hasAction?: boolean;
-}) {
+function StateChip({ state }: { state: StepState }) {
   if (state === "blocked") {
     return (
       <span className="self-start rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-warning">

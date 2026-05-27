@@ -33,10 +33,10 @@ export const updateOrganization = async (
 export const canDeleteOrganization = async (
   id: string,
 ): Promise<{ success: boolean; message: string }> => {
-  const brand = await db.brand.findUnique({ where: { organizationId: id } });
-  const creator = await db.creator.findUnique({
-    where: { organizationId: id },
-  });
+  const [brand, creator] = await Promise.all([
+    db.brand.findUnique({ where: { organizationId: id } }),
+    db.creator.findUnique({ where: { organizationId: id } }),
+  ]);
 
   if (brand) {
     const activeCampaigns = await db.campaign.count({

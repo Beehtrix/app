@@ -51,7 +51,6 @@ import {
 } from "@/components/ui/sticky-footer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { getCurrencySymbol } from "@/config/currencies";
 import {
   adminCreateCampaignAction,
   getCampaignFxRatesAction,
@@ -63,6 +62,7 @@ import {
 import { createCampaignSchema } from "@/features/campaigns/schema";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Address = {
@@ -123,18 +123,6 @@ function emptyDefaults(): FormValues {
     platformFeeAmount: 0,
     lineItems: [],
   };
-}
-
-function formatMoney(amount: number, currencyCode: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${getCurrencySymbol(currencyCode)} ${amount.toFixed(2)}`;
-  }
 }
 
 interface CampaignCreatePageProps {
@@ -225,9 +213,9 @@ export function CampaignCreatePage({
     executeFxFetch({ base: currency });
   }, [selectedBrand, currency, executeFxFetch]);
 
-  const subtotal = React.useMemo(
-    () => lineItemsValue.reduce((sum, li) => sum + (Number(li.amount) || 0), 0),
-    [lineItemsValue],
+  const subtotal = lineItemsValue.reduce(
+    (sum, li) => sum + (Number(li.amount) || 0),
+    0,
   );
   const total = subtotal + (Number(platformFeeValue) || 0);
 
@@ -266,7 +254,7 @@ export function CampaignCreatePage({
   const activateReady = draftReady && allLineItemsValid;
   const ready = status === "active" ? activateReady : draftReady;
 
-  const readinessMessage = React.useMemo(() => {
+  const readinessMessage = (() => {
     if (status !== "active") {
       return draftReady
         ? "Saved as a draft. No invoice issued, no creator payouts."
@@ -285,16 +273,7 @@ export function CampaignCreatePage({
       total,
       currency,
     )}.`;
-  }, [
-    status,
-    draftReady,
-    brandId,
-    lineItemsValue,
-    allLineItemsValid,
-    selectedBrand,
-    total,
-    currency,
-  ]);
+  })();
 
   function onSubmit(values: FormValues) {
     execute({

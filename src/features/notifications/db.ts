@@ -38,9 +38,9 @@ export async function getAdminNotificationsForUser(
     db.notification.count({ where: { userId, ...UNREAD_FILTER } }),
   ]);
 
-  const payoutIds = rows
-    .filter((r) => r.entity === "payout" && r.entityId)
-    .map((r) => r.entityId as string);
+  const payoutIds = rows.flatMap((r) =>
+    r.entity === "payout" && r.entityId ? [r.entityId] : [],
+  );
 
   const payouts = payoutIds.length
     ? await db.payout.findMany({

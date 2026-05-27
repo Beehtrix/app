@@ -87,15 +87,17 @@ export async function activateCampaign(
     throw error;
   }
 
-  for (const lineItem of campaign.lineItems) {
-    await db.payout.create({
-      data: {
-        campaignId: campaign.id,
-        lineItemId: lineItem.id,
-        currency: snapshotPayoutCurrency(campaign),
-      },
-    });
-  }
+  await Promise.all(
+    campaign.lineItems.map((lineItem) =>
+      db.payout.create({
+        data: {
+          campaignId: campaign.id,
+          lineItemId: lineItem.id,
+          currency: snapshotPayoutCurrency(campaign),
+        },
+      }),
+    ),
+  );
 
   const flipped = await db.campaign.updateMany({
     where: { id: campaign.id, status: "draft" },

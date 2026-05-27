@@ -1,3 +1,5 @@
+import { getCurrencySymbol } from "@/config/currencies";
+
 interface FormatDateOptions extends Intl.DateTimeFormatOptions {
   locale?: string;
 }
@@ -53,4 +55,27 @@ export function formatCurrency(
     style: "currency",
     currency: currency.toUpperCase(),
   }).format(amountCents / 100);
+}
+
+const moneyFormatterCache = new Map<string, Intl.NumberFormat>();
+
+/**
+ * Formats a major-unit amount (e.g. 12.5) as currency. Falls back to
+ * `<symbol> 12.50` if the currency code is unknown to Intl.
+ */
+export function formatMoney(amount: number, currencyCode: string): string {
+  try {
+    let formatter = moneyFormatterCache.get(currencyCode);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: currencyCode,
+        maximumFractionDigits: 2,
+      });
+      moneyFormatterCache.set(currencyCode, formatter);
+    }
+    return formatter.format(amount);
+  } catch {
+    return `${getCurrencySymbol(currencyCode)} ${amount.toFixed(2)}`;
+  }
 }

@@ -35,12 +35,20 @@ const centerHeader = (label: string) =>
     );
   };
 
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>();
+
 function currencySymbol(currency: string) {
+  const upper = currency.toUpperCase();
   try {
-    const parts = new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currency.toUpperCase(),
-    }).formatToParts(0);
+    let formatter = currencyFormatterCache.get(upper);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: upper,
+      });
+      currencyFormatterCache.set(upper, formatter);
+    }
+    const parts = formatter.formatToParts(0);
     return parts.find((p) => p.type === "currency")?.value ?? currency;
   } catch {
     return currency;

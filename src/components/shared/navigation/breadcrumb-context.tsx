@@ -3,8 +3,8 @@
 import {
   createContext,
   type ReactNode,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -50,7 +50,7 @@ export function BreadcrumbProvider({ children }: { children: ReactNode }) {
 }
 
 export function useBreadcrumbOverrides() {
-  return useContext(BreadcrumbContext);
+  return use(BreadcrumbContext);
 }
 
 /** Overrides a breadcrumb segment label; cleans up on unmount. */

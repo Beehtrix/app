@@ -24,12 +24,10 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
       throw new ActionError("Creator not found");
     }
 
-    const submittedIds = new Set(
-      channels.filter((c) => c.id).map((c) => c.id as string),
+    const submittedIds = new Set(channels.flatMap((c) => (c.id ? [c.id] : [])));
+    const toDelete = creator.channels.flatMap((c) =>
+      submittedIds.has(c.id) ? [] : [c.id],
     );
-    const toDelete = creator.channels
-      .map((c) => c.id)
-      .filter((id) => !submittedIds.has(id));
 
     const toCreate = channels.filter((c) => !c.id);
     const toUpdate = channels.filter((c): c is typeof c & { id: string } =>
@@ -45,18 +43,20 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
     const resolveUrl = (c: z.infer<typeof channelEntrySchema>) =>
       buildChannelUrl(c.platform, c.handle) ?? (c.url ? c.url : null);
 
-    for (const c of toUpdate) {
-      await db.channel.update({
-        where: { id: c.id },
-        data: {
-          platform: c.platform,
-          handle: c.handle,
-          url: resolveUrl(c),
-          followerCount:
-            typeof c.followerCount === "number" ? c.followerCount : null,
-        },
-      });
-    }
+    await Promise.all(
+      toUpdate.map((c) =>
+        db.channel.update({
+          where: { id: c.id },
+          data: {
+            platform: c.platform,
+            handle: c.handle,
+            url: resolveUrl(c),
+            followerCount:
+              typeof c.followerCount === "number" ? c.followerCount : null,
+          },
+        }),
+      ),
+    );
     if (toCreate.length) {
       await db.channel.createMany({
         data: toCreate.map((c) => ({

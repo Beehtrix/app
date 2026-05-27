@@ -65,7 +65,7 @@ export function CommandSearch() {
         onClick={() => setOpen(true)}
       >
         <Search className="size-3.5" />
-        <span>Search...</span>
+        <span>Search…</span>
         <kbd className="ml-auto pointer-events-none select-none rounded border border-border/60 bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
           ⌘K
         </kbd>

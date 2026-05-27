@@ -22,12 +22,10 @@ export const adminDeleteOrganizationAction = adminActionClient
       throw new ActionError(`Cannot delete organization: ${message}`);
     }
 
-    const brand = await db.brand.findUnique({
-      where: { organizationId: parsedInput.id },
-    });
-    const creator = await db.creator.findUnique({
-      where: { organizationId: parsedInput.id },
-    });
+    const [brand, creator] = await Promise.all([
+      db.brand.findUnique({ where: { organizationId: parsedInput.id } }),
+      db.creator.findUnique({ where: { organizationId: parsedInput.id } }),
+    ]);
 
     await db.$transaction(async (tx) => {
       if (brand) {
