@@ -1,5 +1,3 @@
-"use server";
-
 /**
  * Migrates the admin organization from a `Brand` subtype to a `Platform` subtype.
  * Only the subtype row is swapped; users, members, and sessions keep the same `organizationId`.

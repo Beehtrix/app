@@ -13,7 +13,7 @@ import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 const schema = z.object({ invoiceId: z.string().min(1) });
 
-const VOIDABLE = new Set(["open", "uncollectible"]);
+const VOIDABLE_STATUSES = ["open", "uncollectible"] as const;
 
 export const adminVoidInvoiceAction = adminActionClient
   .inputSchema(schema)
@@ -22,7 +22,9 @@ export const adminVoidInvoiceAction = adminActionClient
     if (!invoice) throw new ActionError("Invoice not found");
     if (
       !invoice.stripeInvoiceStatus ||
-      !VOIDABLE.has(invoice.stripeInvoiceStatus)
+      !(VOIDABLE_STATUSES as readonly string[]).includes(
+        invoice.stripeInvoiceStatus,
+      )
     ) {
       throw new ActionError(
         "Only open or uncollectible invoices can be voided",

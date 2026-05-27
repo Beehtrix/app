@@ -70,7 +70,6 @@
     "@types/node": "^25.5.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19",
-    "babel-plugin-react-compiler": "1.0.0",
     "prisma": "~6.19.2",
     "react-email": "5.2.10",
     "tailwindcss": "^4.2.2",

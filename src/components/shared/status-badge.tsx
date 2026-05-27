@@ -75,7 +75,3 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     </Badge>
   );
 }
-
-export function getStatusVariant(status: string): BadgeVariant {
-  return STATUS_CONFIG[status.toLowerCase()]?.variant ?? "outline";
-}

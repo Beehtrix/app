@@ -1,0 +1,35 @@
+import { cva } from "class-variance-authority";
+
+export const badgeVariants = cva(
+  "h-4 gap-1 rounded-4xl border border-transparent px-1.5 py-0.5 text-xs font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-3! inline-flex items-center justify-center w-fit whitespace-nowrap shrink-0 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive overflow-hidden group/badge",
+  {
+    variants: {
+      variant: {
+        filled: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        secondary:
+          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+
+        outline:
+          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
+        ghost:
+          "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
+        link: "text-primary underline-offset-4 hover:underline",
+        destructive:
+          "border-destructive text-destructive [a]:hover:bg-destructive [a]:hover:text-destructive-foreground",
+        "destructive-filled":
+          "bg-destructive/10 [a]:hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 text-destructive dark:bg-destructive/20",
+        info: "bg-info/15 text-info [a]:hover:bg-info/25",
+        "info-filled": "bg-info text-info-foreground [a]:hover:bg-info/80",
+        success: "bg-success/15 text-success [a]:hover:bg-success/25",
+        "success-filled":
+          "bg-success text-success-foreground [a]:hover:bg-success/80",
+        warning: "bg-warning/15 text-warning [a]:hover:bg-warning/25",
+        "warning-filled":
+          "bg-warning text-warning-foreground [a]:hover:bg-warning/80",
+      },
+    },
+    defaultVariants: {
+      variant: "outline",
+    },
+  },
+);
