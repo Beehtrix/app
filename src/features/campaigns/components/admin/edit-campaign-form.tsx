@@ -5,7 +5,14 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
-import { Controller, type Resolver, useForm } from "react-hook-form";
+import {
+  type Control,
+  Controller,
+  type FieldValues,
+  type Resolver,
+  useFieldArray,
+  useForm,
+} from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
@@ -22,7 +29,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -42,6 +48,10 @@ import {
 } from "@/components/ui/sticky-footer";
 import { Textarea } from "@/components/ui/textarea";
 import { adminUpdateCampaignAction } from "@/features/campaigns/actions";
+import {
+  CampaignLineItemsTableEditable,
+  type CampaignTableCreator,
+} from "@/features/campaigns/components/admin/campaign-line-items-table";
 import { updateCampaignSchema } from "@/features/campaigns/schema";
 import type { Campaign } from "@/generated/prisma/client";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
@@ -61,7 +71,14 @@ type FormValues = z.infer<typeof schema>;
 interface EditCampaignFormProps {
   initialData: Campaign & { brand: BrandWithOrg | null };
   brands: { id: string; name: string }[];
-  children?: React.ReactNode;
+  creators: CampaignTableCreator[];
+  lineItems: {
+    id: string;
+    description: string;
+    amount: number;
+    creatorId: string;
+  }[];
+  fxRates: Record<string, number> | null;
 }
 
 const FORM_ID = "edit-campaign-form";
@@ -69,23 +86,40 @@ const FORM_ID = "edit-campaign-form";
 export function EditCampaignForm({
   initialData,
   brands,
-  children,
+  creators,
+  lineItems,
+  fxRates,
 }: EditCampaignFormProps) {
   const router = useRouter();
   const [discardOpen, setDiscardOpen] = React.useState(false);
 
-  const defaultValues: FormValues = {
-    id: initialData.id,
-    brandId: initialData.brandId,
-    name: initialData.name,
-    brief: initialData.brief || "",
-    referenceId: initialData.referenceId || "",
-  };
+  const defaultValues: FormValues = React.useMemo(
+    () => ({
+      id: initialData.id,
+      brandId: initialData.brandId,
+      name: initialData.name,
+      brief: initialData.brief || "",
+      referenceId: initialData.referenceId || "",
+      platformFeeAmount: initialData.platformFeeAmount / 100,
+      lineItems: lineItems.map((li) => ({
+        id: li.id,
+        description: li.description,
+        amount: li.amount / 100,
+        creatorId: li.creatorId,
+      })),
+    }),
+    [initialData, lineItems],
+  );
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema) as Resolver<FormValues>,
     defaultValues,
     mode: "onBlur",
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "lineItems",
   });
 
   const { execute, status } = useAction(adminUpdateCampaignAction, {
@@ -101,7 +135,6 @@ export function EditCampaignForm({
 
   function onSubmit(values: FormValues) {
     const { id, brandId, ...data } = values;
-
     execute({
       id,
       organizationId: brandId,
@@ -112,7 +145,6 @@ export function EditCampaignForm({
   const isDirty = form.formState.isDirty;
   const isValid = form.formState.isValid;
   const isSubmitting = status === "executing";
-  const isDraft = initialData.status === "draft";
 
   useDirtyGuard(isDirty);
 
@@ -194,14 +226,8 @@ export function EditCampaignForm({
                     <Input
                       {...field}
                       value={field.value || ""}
-                      placeholder="e.g. pO-2024-001"
-                      disabled={!isDraft}
+                      placeholder="e.g. PO-2024-001"
                     />
-                    {!isDraft && (
-                      <FieldDescription>
-                        Reference ID is locked after the campaign leaves draft.
-                      </FieldDescription>
-                    )}
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
@@ -209,9 +235,22 @@ export function EditCampaignForm({
             </FieldGroup>
           </FieldSet>
         </SectionShell>
-      </form>
 
-      {children}
+        <SectionShell
+          title="Line items"
+          description="One row per creator engagement. Platform fee is editable below."
+        >
+          <CampaignLineItemsTableEditable
+            control={form.control as unknown as Control<FieldValues>}
+            fields={fields}
+            append={append}
+            remove={remove}
+            creators={creators}
+            campaignCurrency={initialData.currency}
+            fxRates={fxRates}
+          />
+        </SectionShell>
+      </form>
 
       <StickyFooter>
         <StickyFooterStatus

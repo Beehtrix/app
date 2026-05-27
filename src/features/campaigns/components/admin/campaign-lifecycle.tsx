@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { toast } from "sonner";
-import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { StatusBadge } from "@/components/shared/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,29 +18,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { adminTransitionCampaignStatusAction } from "@/features/campaigns/actions";
 import {
   type CampaignStatus,
   getNextStatuses,
 } from "@/features/campaigns/status";
-import { ReleaseSinglePayoutButton } from "@/features/payouts/components/admin/release-single-payout-button";
 import type { EnrichedPayout } from "@/features/payouts/db";
-import { releasablePayoutGate } from "@/features/payouts/eligibility";
-import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
 import type { Campaign } from "@/generated/prisma/client";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-function getPayoutStatus(payout: EnrichedPayout, invoicePaid: boolean) {
-  if (payout.transfer) return "released";
-  if (invoicePaid) return "pending";
-  return "awaiting_payment";
-}
 
 type BrandRel = {
   paymentTerms: number | null;
@@ -82,6 +66,7 @@ interface Step {
   label: string;
   state: StepState;
   meta?: React.ReactNode;
+  linkHref?: string;
   action?: React.ReactNode;
   children?: React.ReactNode;
 }
@@ -96,14 +81,7 @@ export function CampaignLifecycle({
   const status = campaign.status as CampaignStatus;
 
   if (status === "cancelled") {
-    return (
-      <SectionShell
-        title="Lifecycle"
-        description="This campaign has been cancelled."
-      >
-        <CancelledPanel campaign={campaign} />
-      </SectionShell>
-    );
+    return <CancelledPanel campaign={campaign} />;
   }
 
   const steps = buildSteps({
@@ -114,14 +92,7 @@ export function CampaignLifecycle({
     platformFeeAmount,
   });
 
-  return (
-    <SectionShell
-      title="Lifecycle"
-      description="Track this campaign from draft through creator payouts."
-    >
-      <Timeline steps={steps} />
-    </SectionShell>
-  );
+  return <Timeline steps={steps} />;
 }
 
 function buildSteps({
@@ -183,14 +154,10 @@ function buildSteps({
           )}
           {invoice.stripeInvoiceDueDate && (
             <>
-              <span className="mx-1.5 text-border">·</span>
+              <span className="mx-1.5 text-muted-foreground">·</span>
               Due {formatDate(invoice.stripeInvoiceDueDate)}
             </>
           )}
-          <span className="mx-1.5 text-border">·</span>
-          <span className="capitalize">
-            Stripe: {invoice.stripeInvoiceStatus?.replace(/_/g, " ") ?? "draft"}
-          </span>
         </span>
       ) : isActivated ? (
         <span className="text-warning">
@@ -199,12 +166,10 @@ function buildSteps({
       ) : (
         <span>Created with the campaign as a Stripe draft</span>
       ),
-      action:
-        invoice?.stripeInvoiceHostedUrl && !invoicePaid ? (
-          <StepLink href={invoice.stripeInvoiceHostedUrl} external>
-            View in Stripe
-          </StepLink>
-        ) : null,
+      linkHref:
+        invoice?.stripeInvoiceHostedUrl && !invoicePaid
+          ? invoice.stripeInvoiceHostedUrl
+          : undefined,
     },
     {
       id: "activated",
@@ -250,12 +215,10 @@ function buildSteps({
           Status: {invoice.stripeInvoiceStatus?.replace(/_/g, " ") ?? "unknown"}
         </span>
       ) : null,
-      action:
-        invoice?.stripeInvoiceHostedUrl && invoicePaid ? (
-          <StepLink href={invoice.stripeInvoiceHostedUrl} external>
-            View receipt
-          </StepLink>
-        ) : null,
+      linkHref:
+        invoice?.stripeInvoiceHostedUrl && invoicePaid
+          ? invoice.stripeInvoiceHostedUrl
+          : undefined,
     },
     {
       id: "approved",
@@ -291,16 +254,6 @@ function buildSteps({
         ) : (
           <span>No payouts yet</span>
         ),
-      children:
-        totalPayouts > 0 ? (
-          <PayoutsRows
-            payouts={payouts}
-            invoice={invoice}
-            invoicePaid={invoicePaid}
-            campaignStatus={status}
-            campaignCurrency={campaign.currency}
-          />
-        ) : null,
     },
     {
       id: "self-billed",
@@ -326,7 +279,6 @@ function buildSteps({
             )}
           </span>
         ) : null,
-      children: totalPayouts > 0 ? <SelfBilledRows payouts={payouts} /> : null,
     },
   ];
 }
@@ -356,32 +308,58 @@ function Timeline({ steps }: { steps: Step[] }) {
             )}
             <StepMarker state={step.state} index={idx + 1} />
             <div className="min-w-0 flex-1 pt-0.5">
-              <p
-                className={cn(
-                  "text-sm font-medium leading-tight",
-                  step.state === "current" && "text-foreground",
-                  step.state === "done" && "text-foreground",
-                  step.state === "pending" && "text-muted-foreground",
-                  step.state === "blocked" && "text-foreground",
-                )}
-              >
-                {step.label}
-              </p>
-              {step.meta && (
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {step.meta}
-                </div>
-              )}
+              <StepHeader step={step} />
+              {step.action && <div className="mt-2">{step.action}</div>}
               {step.children && <div className="mt-3">{step.children}</div>}
             </div>
             <div className="flex shrink-0 items-center gap-2 pt-0.5">
-              {step.action}
-              <StateChip state={step.state} hasAction={!!step.action} />
+              <StateChip
+                state={step.state}
+                hasAction={!!step.action || !!step.linkHref}
+              />
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function StepHeader({ step }: { step: Step }) {
+  const labelClass = cn(
+    "text-sm font-medium leading-tight",
+    step.state === "current" && "text-foreground",
+    step.state === "done" && "text-foreground",
+    step.state === "pending" && "text-muted-foreground",
+    step.state === "blocked" && "text-foreground",
+  );
+
+  if (step.linkHref) {
+    return (
+      <Link
+        href={step.linkHref}
+        target="_blank"
+        rel="noreferrer"
+        className="group/step -m-2 block rounded-md px-2 py-1 transition-colors hover:bg-muted/50 w-fit"
+      >
+        <div className="flex items-center gap-1.5">
+          <p className={labelClass}>{step.label}</p>
+          <ArrowUpRight className="size-3 opacity-0 transition-opacity group-hover/step:opacity-100" />
+        </div>
+        {step.meta && (
+          <div className="mt-1 text-xs text-muted-foreground">{step.meta}</div>
+        )}
+      </Link>
+    );
+  }
+
+  return (
+    <>
+      <p className={labelClass}>{step.label}</p>
+      {step.meta && (
+        <div className="mt-1 text-xs text-muted-foreground">{step.meta}</div>
+      )}
+    </>
   );
 }
 
@@ -413,13 +391,6 @@ function StateChip({
   state: StepState;
   hasAction?: boolean;
 }) {
-  if (state === "current" && !hasAction) {
-    return (
-      <span className="self-start rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary">
-        Now
-      </span>
-    );
-  }
   if (state === "blocked") {
     return (
       <span className="self-start rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-warning">
@@ -503,7 +474,7 @@ function ApproveButton({
   );
 }
 
-function ActivateDialog({
+export function ActivateDialog({
   campaign,
   platformFeeAmount,
 }: {
@@ -581,135 +552,6 @@ function ActivateDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-function StepLink({
-  href,
-  external = false,
-  children,
-}: {
-  href: string;
-  external?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noreferrer" : undefined}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-    >
-      {children}
-      <ArrowUpRight className="size-3" />
-    </Link>
-  );
-}
-
-function PayoutsRows({
-  payouts,
-  invoice,
-  invoicePaid,
-  campaignStatus,
-  campaignCurrency,
-}: {
-  payouts: EnrichedPayout[];
-  invoice: InvoiceSummary;
-  invoicePaid: boolean;
-  campaignStatus: string;
-  campaignCurrency: string;
-}) {
-  return (
-    <ul className="divide-y rounded-lg border">
-      {payouts.map((payout) => {
-        const status = getPayoutStatus(payout, invoicePaid);
-        const amount = payout.lineItem?.amount ?? 0;
-        const amountFormatted = formatCurrency(amount, campaignCurrency);
-        const gate = releasablePayoutGate({
-          payout: { stripeTransferId: payout.stripeTransferId },
-          invoice: invoice
-            ? { stripeInvoiceStatus: invoice.stripeInvoiceStatus }
-            : null,
-          campaign: { status: campaignStatus },
-          lineItem: payout.lineItem ? { amount } : null,
-        });
-
-        return (
-          <li
-            key={payout.id}
-            id={`payout-${payout.id}`}
-            className="flex items-center justify-between gap-4 px-3 py-2 text-sm"
-          >
-            <div className="min-w-0">
-              <p className="font-medium truncate">{payout.creator.name}</p>
-              {payout.lineItem && (
-                <p className="text-xs font-mono tabular-nums text-muted-foreground">
-                  {amountFormatted}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <StatusBadge status={status} />
-              {payout.transfer ? (
-                <StepLink
-                  href={`https://dashboard.stripe.com/transfers/${payout.transfer.id}`}
-                  external
-                >
-                  View transfer
-                </StepLink>
-              ) : gate.eligible ? (
-                <ReleaseSinglePayoutButton
-                  payoutId={payout.id}
-                  creatorName={payout.creator.name}
-                  amountFormatted={amountFormatted}
-                />
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>
-                      <ReleaseSinglePayoutButton
-                        payoutId={payout.id}
-                        creatorName={payout.creator.name}
-                        amountFormatted={amountFormatted}
-                        disabled
-                      />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{gate.reason}</TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function SelfBilledRows({ payouts }: { payouts: EnrichedPayout[] }) {
-  return (
-    <ul className="divide-y rounded-lg border">
-      {payouts.map((payout) => (
-        <li
-          key={payout.id}
-          className="flex items-center justify-between gap-4 px-3 py-2 text-sm"
-        >
-          <p className="font-medium truncate">{payout.creator.name}</p>
-          <div className="flex items-center gap-2 shrink-0">
-            <StatusBadge status={payout.selfBillingStatus} />
-            {payout.selfBillingStatus === "issued" &&
-              payout.selfBilledInvoice?.hostedUrl && (
-                <StepLink href={payout.selfBilledInvoice.hostedUrl} external>
-                  View invoice
-                </StepLink>
-              )}
-            {payout.selfBillingStatus === "failed" && (
-              <RetrySelfBilledInvoiceButton payoutId={payout.id} />
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }
 

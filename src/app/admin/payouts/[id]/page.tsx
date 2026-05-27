@@ -79,9 +79,9 @@ export default async function AdminPayoutDetailPage({
             >
               {payout.campaign.name}
             </Link>
-            <span className="text-border">·</span>
+            <span className="text-muted-foreground">·</span>
             <span>{payout.campaign.brand.organization.name}</span>
-            <span className="text-border">·</span>
+            <span className="text-muted-foreground">·</span>
             <span>Created {formatDate(payout.createdAt, { locale })}</span>
           </div>
         </div>

@@ -1,21 +1,18 @@
 import { notFound } from "next/navigation";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { StatusBadge } from "@/components/shared/status-badge";
-import {
-  AnimatedTabs,
-  AnimatedTabsContent,
-} from "@/components/ui/animated-tabs";
-import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAllBrands } from "@/features/brands/db";
 import {
+  ActivateDialog,
   CampaignLifecycle,
   CancelCampaignButton,
 } from "@/features/campaigns/components/admin/campaign-lifecycle";
+import type { LineItemPreviewRow } from "@/features/campaigns/components/admin/campaign-line-items-table";
+import { CampaignReadOnlyDetails } from "@/features/campaigns/components/admin/campaign-read-only-details";
 import { EditCampaignForm } from "@/features/campaigns/components/admin/edit-campaign-form";
-import { LineItemsCard } from "@/features/campaigns/components/admin/line-items-card";
 import { getAdminCampaignWithRelations } from "@/features/campaigns/db";
 import {
-  getCreatorsWithStripeAccounts,
+  getCreatorsForCampaignCreate,
   verifiedCreatorsOnly,
 } from "@/features/creators/db";
 import {
@@ -24,7 +21,7 @@ import {
 } from "@/features/payouts/db";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatDate } from "@/lib/format";
-import { convertCents } from "@/lib/fx";
+import { convertCents, getRatesForBase } from "@/lib/fx";
 import { getLocale } from "@/lib/locale";
 import { db } from "@/lib/prisma";
 
@@ -46,18 +43,49 @@ export default async function CampaignDetailPage({
     notFound();
   }
 
-  const [brands, creatorsWithStripe] = await Promise.all([
-    getAllBrands(),
-    getCreatorsWithStripeAccounts(),
-  ]);
-
-  const verifiedCreators = verifiedCreatorsOnly(creatorsWithStripe).map(
-    ({ id, name }) => ({ id, name }),
-  );
-
   const isDraft = campaign.status === "draft";
 
-  const rawPayouts = await getPayoutsByCampaignId(id);
+  const [brands, allCreators] = await Promise.all([
+    getAllBrands(),
+    getCreatorsForCampaignCreate(),
+  ]);
+
+  const creators = verifiedCreatorsOnly(allCreators);
+
+  // FX rate map for the editable table's estimate column. Loaded server-side
+  // so the table can show rough payouts on first render; non-authoritative.
+  const fxRates = isDraft
+    ? await getRatesForBase(campaign.currency.toUpperCase())
+    : null;
+
+  const previewRows: LineItemPreviewRow[] = isDraft
+    ? []
+    : await Promise.all(
+        campaign.lineItems.map(async (li) => {
+          const targetCurrency = li.creator.currency;
+          const estimatedAmountCents =
+            targetCurrency === campaign.currency
+              ? null
+              : await convertCents(
+                  li.amount,
+                  campaign.currency,
+                  targetCurrency,
+                );
+          return {
+            id: li.id,
+            description: li.description,
+            amountCents: li.amount,
+            creator: {
+              name: li.creator.organization.name,
+              currency: targetCurrency,
+              primaryChannel: null,
+            },
+            estimatedAmountCents,
+          };
+        }),
+      );
+
+  const rawPayouts = isDraft ? [] : await getPayoutsByCampaignId(id);
   const payouts = rawPayouts.length > 0 ? toEnrichedPayouts(rawPayouts) : [];
 
   const invoice = await db.invoice.findFirst({
@@ -93,75 +121,55 @@ export default async function CampaignDetailPage({
           </div>
           <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
             <span>{campaign.brand?.organization.name || "No brand"}</span>
-            <span className="text-border">·</span>
+            <span className="text-muted-foreground">·</span>
             <span>Created {formatDate(campaign.createdAt, { locale })}</span>
           </div>
         </div>
-        <CancelCampaignButton campaign={campaign} />
+        <div className="flex items-center gap-2">
+          <CancelCampaignButton campaign={campaign} />
+          {isDraft && (
+            <ActivateDialog
+              campaign={campaign}
+              platformFeeAmount={campaign.platformFeeAmount}
+            />
+          )}
+        </div>
       </div>
 
-      <AnimatedTabs
-        defaultValue="overview"
-        urlParam="tab"
-        tabs={["overview", "details"]}
-        className="w-full space-y-6"
-      >
-        <div className="border-b border-border/60">
-          <TabsList className="justify-start -mb-px" variant="line">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="details">Details</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <AnimatedTabsContent value="overview">
-          <CampaignLifecycle
-            campaign={campaign}
-            invoice={invoice}
-            payouts={payouts}
-            invoicePaid={invoicePaid}
-            platformFeeAmount={campaign.platformFeeAmount}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="details">
-          <EditCampaignForm initialData={campaign} brands={brands}>
-            <LineItemsCard
-              campaignId={campaign.id}
-              campaignCurrency={campaign.currency}
-              platformFeeAmount={campaign.platformFeeAmount}
-              lineItems={
-                await Promise.all(
-                  campaign.lineItems.map(async (li) => {
-                    const targetCurrency = li.creator.currency;
-                    const estimatedAmount =
-                      targetCurrency === campaign.currency
-                        ? null
-                        : await convertCents(
-                            li.amount,
-                            campaign.currency,
-                            targetCurrency,
-                          );
-                    return {
-                      id: li.id,
-                      description: li.description,
-                      amount: li.amount,
-                      creatorId: li.creatorId,
-                      creator: {
-                        id: li.creator.id,
-                        name: li.creator.organization.name,
-                        currency: targetCurrency,
-                      },
-                      estimatedAmount,
-                    };
-                  }),
-                )
-              }
-              verifiedCreators={verifiedCreators}
-              isDraft={isDraft}
+      {isDraft ? (
+        <EditCampaignForm
+          initialData={campaign}
+          brands={brands}
+          creators={creators}
+          lineItems={campaign.lineItems.map((li) => ({
+            id: li.id,
+            description: li.description,
+            amount: li.amount,
+            creatorId: li.creatorId,
+          }))}
+          fxRates={fxRates}
+        />
+      ) : (
+        <div className="grid gap-x-12 gap-y-8 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <CampaignReadOnlyDetails
+              campaign={campaign}
+              previewRows={previewRows}
+              payouts={payouts}
+              invoiceStatus={invoice?.stripeInvoiceStatus ?? null}
             />
-          </EditCampaignForm>
-        </AnimatedTabsContent>
-      </AnimatedTabs>
+          </div>
+          <div>
+            <CampaignLifecycle
+              campaign={campaign}
+              invoice={invoice}
+              payouts={payouts}
+              invoicePaid={invoicePaid}
+              platformFeeAmount={campaign.platformFeeAmount}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

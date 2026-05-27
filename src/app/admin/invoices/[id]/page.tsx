@@ -75,7 +75,7 @@ export default async function AdminInvoiceDetailPage({
             >
               {enriched.campaign.name}
             </Link>
-            <span className="text-border">·</span>
+            <span className="text-muted-foreground">·</span>
             <span>Created {formatDate(enriched.createdAt, { locale })}</span>
           </div>
         </div>
