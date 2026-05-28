@@ -9,6 +9,7 @@ import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import { BillingAddressFields } from "@/components/shared/billing-address-fields";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +21,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { CountryCombobox } from "@/components/ui/country-combobox";
 import { CurrencyCombobox } from "@/components/ui/currency-combobox";
 import {
   Field,
@@ -265,105 +265,17 @@ export function BrandCreatePage() {
               />
             </div>
 
-            <Controller
+            <BillingAddressFields
               control={form.control}
-              name="billingAddress.line1"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid || undefined}>
-                  <FieldLabel htmlFor="billingAddress.line1">
-                    Address line 1
-                  </FieldLabel>
-                  <Input
-                    id="billingAddress.line1"
-                    {...field}
-                    aria-invalid={fieldState.invalid || undefined}
-                  />
-                  {fieldState.error?.message ? (
-                    <FieldError>{fieldState.error.message}</FieldError>
-                  ) : null}
-                </Field>
-              )}
+              names={{
+                line1: "billingAddress.line1",
+                line2: "billingAddress.line2",
+                city: "billingAddress.city",
+                state: "billingAddress.state",
+                postalCode: "billingAddress.postalCode",
+                country: "billingAddress.country",
+              }}
             />
-
-            <Controller
-              control={form.control}
-              name="billingAddress.line2"
-              render={({ field }) => (
-                <Field>
-                  <OptionalLabel>Address line 2</OptionalLabel>
-                  <Input {...field} value={field.value ?? ""} />
-                </Field>
-              )}
-            />
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Controller
-                control={form.control}
-                name="billingAddress.city"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid || undefined}>
-                    <FieldLabel htmlFor="billingAddress.city">City</FieldLabel>
-                    <Input
-                      id="billingAddress.city"
-                      {...field}
-                      aria-invalid={fieldState.invalid || undefined}
-                    />
-                    {fieldState.error?.message ? (
-                      <FieldError>{fieldState.error.message}</FieldError>
-                    ) : null}
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="billingAddress.postalCode"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid || undefined}>
-                    <FieldLabel htmlFor="billingAddress.postalCode">
-                      Postal code
-                    </FieldLabel>
-                    <Input
-                      id="billingAddress.postalCode"
-                      {...field}
-                      aria-invalid={fieldState.invalid || undefined}
-                    />
-                    {fieldState.error?.message ? (
-                      <FieldError>{fieldState.error.message}</FieldError>
-                    ) : null}
-                  </Field>
-                )}
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Controller
-                control={form.control}
-                name="billingAddress.state"
-                render={({ field }) => (
-                  <Field>
-                    <OptionalLabel>State / region</OptionalLabel>
-                    <Input {...field} value={field.value ?? ""} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="billingAddress.country"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid || undefined}>
-                    <FieldLabel>Country</FieldLabel>
-                    <CountryCombobox
-                      value={field.value}
-                      onChange={field.onChange}
-                      invalid={fieldState.invalid}
-                    />
-                    {fieldState.error?.message ? (
-                      <FieldError>{fieldState.error.message}</FieldError>
-                    ) : null}
-                  </Field>
-                )}
-              />
-            </div>
           </FieldGroup>
         </SectionShell>
 

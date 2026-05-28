@@ -9,6 +9,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import { BillingAddressFields } from "@/components/shared/billing-address-fields";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +21,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { CountryCombobox } from "@/components/ui/country-combobox";
 import { CurrencyCombobox } from "@/components/ui/currency-combobox";
 import {
   Field,
@@ -279,88 +279,17 @@ export function BrandOverviewForm({
                 </Field>
               )}
             />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Controller
-                control={form.control}
-                name="line1"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Address line 1</FieldLabel>
-                    <Input {...field} placeholder="Street address" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="line2"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>
-                      Address line 2
-                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                        · optional
-                      </span>
-                    </FieldLabel>
-                    <Input {...field} placeholder="Apt, suite, etc." />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="city"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>City</FieldLabel>
-                    <Input {...field} placeholder="City" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="state"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>
-                      State / Province
-                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                        · optional
-                      </span>
-                    </FieldLabel>
-                    <Input {...field} placeholder="State" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="postalCode"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Postal code</FieldLabel>
-                    <Input {...field} placeholder="Postal code" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="country"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Country</FieldLabel>
-                    <CountryCombobox
-                      value={field.value}
-                      onChange={field.onChange}
-                      invalid={fieldState.invalid}
-                    />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-            </div>
+            <BillingAddressFields
+              control={form.control}
+              names={{
+                line1: "line1",
+                line2: "line2",
+                city: "city",
+                state: "state",
+                postalCode: "postalCode",
+                country: "country",
+              }}
+            />
           </FieldGroup>
         </FieldSet>
       </SectionShell>

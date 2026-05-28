@@ -7,8 +7,8 @@ import { useAction } from "next-safe-action/hooks";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import { BillingAddressFields } from "@/components/shared/billing-address-fields";
 import { Button } from "@/components/ui/button";
-import { CountryCombobox } from "@/components/ui/country-combobox";
 import {
   Field,
   FieldError,
@@ -132,78 +132,17 @@ export function PlatformSettingsForm({ platform }: PlatformSettingsFormProps) {
       >
         <FieldSet>
           <FieldGroup>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Controller
-                control={form.control}
-                name="address.line1"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Address line 1</FieldLabel>
-                    <Input {...field} placeholder="Street address" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="address.line2"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Address line 2</FieldLabel>
-                    <Input {...field} placeholder="Apt, suite, etc." />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="address.city"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>City</FieldLabel>
-                    <Input {...field} placeholder="City" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="address.state"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>State / Province</FieldLabel>
-                    <Input {...field} placeholder="State" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="address.postalCode"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Postal code</FieldLabel>
-                    <Input {...field} placeholder="Postal code" />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="address.country"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Country</FieldLabel>
-                    <CountryCombobox
-                      value={field.value}
-                      onChange={field.onChange}
-                      invalid={fieldState.invalid}
-                    />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-            </div>
+            <BillingAddressFields
+              control={form.control}
+              names={{
+                line1: "address.line1",
+                line2: "address.line2",
+                city: "address.city",
+                state: "address.state",
+                postalCode: "address.postalCode",
+                country: "address.country",
+              }}
+            />
           </FieldGroup>
         </FieldSet>
       </SectionShell>
