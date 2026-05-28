@@ -1,8 +1,12 @@
 // See docs/features/payouts.md § Settlement math
 import type Stripe from "stripe";
+import {
+  getStripeBalanceTransaction,
+  getStripeChargeWithBalanceTransaction,
+  getStripeInvoiceWithPayments,
+} from "@/features/payouts/stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
-import { stripe } from "@/lib/stripe";
 
 /**
  * Currencies the platform Stripe balance holds. When the brand invoice is in
@@ -181,8 +185,8 @@ export async function readCreatorSettlement({
   ).balance_transaction;
   let exchangeRate = 1;
   if (typeof btRef === "string") {
-    const bt = await stripe.balanceTransactions.retrieve(btRef, undefined, {
-      stripeAccount: stripeAccountId,
+    const bt = await getStripeBalanceTransaction(btRef, {
+      stripeAccountId,
     });
     exchangeRate = bt.exchange_rate ?? 1;
   } else if (btRef) {
@@ -245,14 +249,10 @@ async function readInvoiceCharge(
   // in favour of `invoice.payments` (an InvoicePayment list). The charge id is
   // reached via the InvoicePayment's PaymentIntent.latest_charge, or directly
   // via InvoicePayment.payment.charge for legacy non-PI payments.
-  const invoice = await stripe.invoices.retrieve(stripeInvoiceId, {
-    expand: ["payments.data.payment.payment_intent"],
-  });
+  const invoice = await getStripeInvoiceWithPayments(stripeInvoiceId);
   const chargeId = extractLatestChargeId(invoice.payments);
   if (!chargeId) return null;
-  return await stripe.charges.retrieve(chargeId, {
-    expand: ["balance_transaction", "payment_method_details"],
-  });
+  return await getStripeChargeWithBalanceTransaction(chargeId);
 }
 
 function extractLatestChargeId(
@@ -292,7 +292,7 @@ async function readBrandInvoiceSettlement(
   ).balance_transaction;
   let balanceTransaction: Stripe.BalanceTransaction | null = null;
   if (typeof bt === "string") {
-    balanceTransaction = await stripe.balanceTransactions.retrieve(bt);
+    balanceTransaction = await getStripeBalanceTransaction(bt);
   } else if (bt) {
     balanceTransaction = bt;
   }

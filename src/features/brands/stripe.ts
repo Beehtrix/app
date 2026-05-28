@@ -25,6 +25,41 @@ export async function updateStripeBillingDetails(
   });
 }
 
+export async function createStripeCustomer(params: {
+  email: string;
+  name: string;
+  billingAddress: BillingAddress;
+  /** Recorded in metadata only; Stripe's Customer.currency locks on first finalized invoice. */
+  currency: string;
+}): Promise<Stripe.Customer> {
+  const { email, name, billingAddress, currency } = params;
+  return await stripe.customers.create({
+    email,
+    name,
+    address: {
+      line1: billingAddress.line1,
+      line2: billingAddress.line2 ?? undefined,
+      city: billingAddress.city,
+      state: billingAddress.state ?? undefined,
+      postal_code: billingAddress.postalCode,
+      country: billingAddress.country,
+    },
+    metadata: { currency },
+  });
+}
+
+/** First tax id on a customer, or null. `customer.updated`/`tax_id.*` payloads don't carry tax ids, so we re-fetch. */
+export async function getFirstStripeTaxId(
+  stripeCustomerId: string,
+): Promise<{ value: string; type: string } | null> {
+  const list = await stripe.customers.listTaxIds(stripeCustomerId, {
+    limit: 1,
+  });
+  const first = list.data[0];
+  if (!first) return null;
+  return { value: first.value, type: first.type };
+}
+
 export async function createStripeTaxId(
   stripeCustomerId: string,
   taxId: string,

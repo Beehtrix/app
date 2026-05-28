@@ -1,9 +1,12 @@
 import { updateInvoiceStripeFields } from "@/features/invoices/db";
-import { extractStripeInvoiceFields } from "@/features/invoices/stripe";
+import {
+  deleteStripeInvoice,
+  extractStripeInvoiceFields,
+  voidStripeInvoice,
+} from "@/features/invoices/stripe";
 import type { Invoice } from "@/generated/prisma/client";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
-import { stripe } from "@/lib/stripe";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 export type CancelResult =
@@ -99,7 +102,7 @@ async function unwindInvoice(invoice: Invoice): Promise<void> {
     // Stripe drafts can't be voided — they're deleted. A retry after a partial
     // failure re-hits a missing invoice, which we treat as already gone.
     try {
-      await stripe.invoices.del(invoice.stripeInvoiceId);
+      await deleteStripeInvoice(invoice.stripeInvoiceId);
     } catch (error) {
       logger.warn(
         { error, stripeInvoiceId: invoice.stripeInvoiceId },
@@ -111,14 +114,11 @@ async function unwindInvoice(invoice: Invoice): Promise<void> {
   }
 
   if (status === "open" || status === "uncollectible") {
-    const voided = await stripe.invoices.voidInvoice(
+    const voided = await voidStripeInvoice(
       invoice.stripeInvoiceId,
-      {},
-      {
-        idempotencyKey: stripeIdempotencyKey("invoice", invoice.id, {
-          step: "campaign-cancel-void",
-        }),
-      },
+      stripeIdempotencyKey("invoice", invoice.id, {
+        step: "campaign-cancel-void",
+      }),
     );
     await updateInvoiceStripeFields(
       invoice.id,

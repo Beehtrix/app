@@ -72,6 +72,49 @@ export async function getStripeTransfer(stripeTransferId: string) {
   }
 }
 
+/** Platform USD available balance in cents (0 on failure). */
+export async function getStripeUsdResidualCents(): Promise<number> {
+  try {
+    const balance = await stripe.balance.retrieve();
+    const usd = balance.available.find((b) => b.currency === "usd");
+    return usd?.amount ?? 0;
+  } catch (error) {
+    logger.warn({ error }, "Failed to read Stripe balance for USD residual");
+    return 0;
+  }
+}
+
+export async function getStripeBalanceTransaction(
+  balanceTransactionId: string,
+  options?: { stripeAccountId?: string },
+): Promise<Stripe.BalanceTransaction> {
+  return await stripe.balanceTransactions.retrieve(
+    balanceTransactionId,
+    undefined,
+    options?.stripeAccountId
+      ? { stripeAccount: options.stripeAccountId }
+      : undefined,
+  );
+}
+
+/** Retrieve an invoice with its payments expanded down to the PaymentIntent. */
+export async function getStripeInvoiceWithPayments(
+  stripeInvoiceId: string,
+): Promise<Stripe.Invoice> {
+  return await stripe.invoices.retrieve(stripeInvoiceId, {
+    expand: ["payments.data.payment.payment_intent"],
+  });
+}
+
+/** Retrieve a charge with its balance transaction and payment method details expanded. */
+export async function getStripeChargeWithBalanceTransaction(
+  chargeId: string,
+): Promise<Stripe.Charge> {
+  return await stripe.charges.retrieve(chargeId, {
+    expand: ["balance_transaction", "payment_method_details"],
+  });
+}
+
 export function extractStripeTransferFields(transfer: Stripe.Transfer) {
   return {
     stripeTransferAmount: transfer.amount,

@@ -2,10 +2,10 @@
 
 import { z } from "zod";
 import { getInvoiceById } from "@/features/invoices/db";
+import { deleteStripeInvoice } from "@/features/invoices/stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
-import { stripe } from "@/lib/stripe";
 
 const schema = z.object({ invoiceId: z.string().min(1) });
 
@@ -18,7 +18,7 @@ export const adminDeleteInvoiceAction = adminActionClient
       throw new ActionError("Only draft invoices can be deleted");
     }
 
-    await stripe.invoices.del(invoice.stripeInvoiceId);
+    await deleteStripeInvoice(invoice.stripeInvoiceId);
     await db.invoice.delete({ where: { id: invoiceId } });
 
     logger.info({ invoiceId }, "Invoice deleted by admin");

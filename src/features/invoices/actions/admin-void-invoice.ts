@@ -5,10 +5,12 @@ import {
   getInvoiceById,
   updateInvoiceStripeFields,
 } from "@/features/invoices/db";
-import { extractStripeInvoiceFields } from "@/features/invoices/stripe";
+import {
+  extractStripeInvoiceFields,
+  voidStripeInvoice,
+} from "@/features/invoices/stripe";
 import { logger } from "@/lib/logger";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
-import { stripe } from "@/lib/stripe";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 const schema = z.object({ invoiceId: z.string().min(1) });
@@ -34,11 +36,7 @@ export const adminVoidInvoiceAction = adminActionClient
     const idem = stripeIdempotencyKey("invoice", invoiceId, {
       step: "admin-void",
     });
-    const voided = await stripe.invoices.voidInvoice(
-      invoice.stripeInvoiceId,
-      {},
-      { idempotencyKey: idem },
-    );
+    const voided = await voidStripeInvoice(invoice.stripeInvoiceId, idem);
 
     await updateInvoiceStripeFields(
       invoiceId,

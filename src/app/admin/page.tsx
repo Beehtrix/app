@@ -16,11 +16,10 @@ import { getAllInvoices, toEnrichedInvoices } from "@/features/invoices/db";
 import { NotificationsList } from "@/features/notifications/components/notifications-list";
 import { getAdminNotificationsForUser } from "@/features/notifications/db";
 import { getPendingPayoutsSummary } from "@/features/payouts/db";
+import { getStripeUsdResidualCents } from "@/features/payouts/stripe";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
-import { logger } from "@/lib/logger";
-import { stripe } from "@/lib/stripe";
 import { cn } from "@/lib/utils";
 
 type QueueRow = {
@@ -41,7 +40,7 @@ async function AdminPage() {
       getPendingPayoutsSummary(),
       getRecentCampaigns(5, ["draft", "active"]),
       getAdminNotificationsForUser(auth.user.id),
-      getUsdResidualCents(),
+      getStripeUsdResidualCents(),
     ]);
   const recentNotifications = notifications.items.slice(0, 5);
 
@@ -265,17 +264,6 @@ const USD_CONVERT_THRESHOLD_USD_CENTS = 200_000;
 const STRIPE_BALANCE_DASHBOARD_URL = stripeDashboardUrl(
   "/balance/overview?currency=usd&action=currency-conversion",
 );
-
-async function getUsdResidualCents(): Promise<number> {
-  try {
-    const balance = await stripe.balance.retrieve();
-    const usd = balance.available.find((b) => b.currency === "usd");
-    return usd?.amount ?? 0;
-  } catch (error) {
-    logger.warn({ error }, "Failed to read Stripe balance for USD residual");
-    return 0;
-  }
-}
 
 function buildQueue({
   unpaidCount,

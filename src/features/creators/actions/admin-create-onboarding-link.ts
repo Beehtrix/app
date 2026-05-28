@@ -2,10 +2,10 @@
 
 import { z } from "zod";
 import { requireAppUrl } from "@/config/app";
+import { createStripeAccountOnboardingLink } from "@/features/creators/stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
-import { stripe } from "@/lib/stripe";
 
 const adminCreateOnboardingLinkSchema = z.object({
   creatorId: z.string(),
@@ -32,16 +32,10 @@ export const adminCreateOnboardingLinkAction = adminActionClient
 
     try {
       const baseUrl = requireAppUrl();
-      const accountLink = await stripe.v2.core.accountLinks.create({
-        account: stripeAccountId,
-        use_case: {
-          type: "account_onboarding",
-          account_onboarding: {
-            configurations: ["merchant", "recipient"],
-            return_url: `${baseUrl}/stripe/return`,
-            refresh_url: `${baseUrl}/stripe/refresh`,
-          },
-        },
+      const accountLink = await createStripeAccountOnboardingLink({
+        stripeAccountId,
+        returnUrl: `${baseUrl}/stripe/return`,
+        refreshUrl: `${baseUrl}/stripe/refresh`,
       });
 
       return { url: accountLink.url };

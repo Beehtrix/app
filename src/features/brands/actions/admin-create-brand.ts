@@ -4,12 +4,12 @@ import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { getOrganizationBySlug } from "@/features/admins/db";
 import { createBrandSchema } from "@/features/brands/schema";
+import { createStripeCustomer } from "@/features/brands/stripe";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 import { resolveUniqueSlug } from "@/lib/slug";
-import { stripe } from "@/lib/stripe";
 
 export const adminCreateBrandAction = adminActionClient
   .inputSchema(createBrandSchema)
@@ -75,23 +75,11 @@ export const adminCreateBrandAction = adminActionClient
 
       let stripeCustomerId: string | null = null;
       try {
-        // Stripe's Customer.currency is a read-only field that locks when the
-        // first invoice is finalized. We can't set it directly on customer.create,
-        // but we record the negotiated currency in metadata so it round-trips and
-        // is visible in the Stripe dashboard. The actual lock happens in Stripe
-        // when an invoice in this currency is finalized.
-        const customer = await stripe.customers.create({
+        const customer = await createStripeCustomer({
           email: billingEmail,
           name,
-          address: {
-            line1: billingAddress.line1,
-            line2: billingAddress.line2 ?? undefined,
-            city: billingAddress.city,
-            state: billingAddress.state ?? undefined,
-            postal_code: billingAddress.postalCode,
-            country: billingAddress.country,
-          },
-          metadata: { currency: currency },
+          billingAddress,
+          currency,
         });
         stripeCustomerId = customer.id;
         logger.info(

@@ -114,3 +114,25 @@ export const getStripeAccount = async (stripeAccountId: string) => {
     include: [...ACCOUNT_INCLUDE],
   });
 };
+
+export const createStripeAccountOnboardingLink = async ({
+  stripeAccountId,
+  returnUrl,
+  refreshUrl,
+}: {
+  stripeAccountId: string;
+  returnUrl: string;
+  refreshUrl: string;
+}) => {
+  return stripe.v2.core.accountLinks.create({
+    account: stripeAccountId,
+    use_case: {
+      type: "account_onboarding",
+      account_onboarding: {
+        configurations: ["merchant", "recipient"],
+        return_url: returnUrl,
+        refresh_url: refreshUrl,
+      },
+    },
+  });
+};

@@ -71,6 +71,39 @@ export async function createStripeInvoice({
   return finalized;
 }
 
+export async function finalizeAndSendStripeInvoice(
+  stripeInvoiceId: string,
+  idempotencyKey?: string,
+) {
+  const reqOpts = (suffix: string) =>
+    idempotencyKey
+      ? { idempotencyKey: `${idempotencyKey}-${suffix}` }
+      : undefined;
+
+  const finalized = await stripe.invoices.finalizeInvoice(
+    stripeInvoiceId,
+    {},
+    reqOpts("finalize"),
+  );
+  await stripe.invoices.sendInvoice(finalized.id, {}, reqOpts("send"));
+  return await stripe.invoices.retrieve(finalized.id);
+}
+
+export async function voidStripeInvoice(
+  stripeInvoiceId: string,
+  idempotencyKey?: string,
+) {
+  return await stripe.invoices.voidInvoice(
+    stripeInvoiceId,
+    {},
+    idempotencyKey ? { idempotencyKey } : undefined,
+  );
+}
+
+export async function deleteStripeInvoice(stripeInvoiceId: string) {
+  await stripe.invoices.del(stripeInvoiceId);
+}
+
 export async function getStripeInvoice(stripeInvoiceId: string) {
   try {
     return await stripe.invoices.retrieve(stripeInvoiceId);

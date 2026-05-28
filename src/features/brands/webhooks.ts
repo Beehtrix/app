@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
+import { getFirstStripeTaxId } from "@/features/brands/stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
-import { stripe } from "@/lib/stripe";
 
 /** Sync brand billing fields back from Stripe when an admin edits the Customer in the dashboard. */
 export async function handleBrandCustomerUpdated(customer: Stripe.Customer) {
@@ -37,8 +37,7 @@ export async function handleBrandCustomerUpdated(customer: Stripe.Customer) {
 
   // `customer.updated` payload doesn't carry tax ids; re-fetch in case admin changed one.
   try {
-    const list = await stripe.customers.listTaxIds(customer.id, { limit: 1 });
-    const first = list.data[0];
+    const first = await getFirstStripeTaxId(customer.id);
     data.taxId = first?.value ?? null;
     data.taxIdType = first?.type ?? null;
   } catch (error) {
@@ -69,8 +68,7 @@ export async function handleBrandCustomerTaxIdChanged(taxId: Stripe.TaxId) {
   });
   if (!brand) return;
 
-  const list = await stripe.customers.listTaxIds(customerId, { limit: 1 });
-  const first = list.data[0];
+  const first = await getFirstStripeTaxId(customerId);
   await db.brand.update({
     where: { id: brand.id },
     data: {
