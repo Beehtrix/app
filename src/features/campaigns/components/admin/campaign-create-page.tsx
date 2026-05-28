@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowUpRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import { FormShell } from "@/components/shared/form-shell";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +29,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -45,10 +45,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  StickyFooter,
-  StickyFooterStatus,
-} from "@/components/ui/sticky-footer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -136,7 +132,6 @@ export function CampaignCreatePage({
   creators,
 }: CampaignCreatePageProps) {
   const router = useRouter();
-  const [discardOpen, setDiscardOpen] = React.useState(false);
   const [pendingBrandSwap, setPendingBrandSwap] = React.useState<{
     brandId: string;
     fromCurrency: string;
@@ -300,11 +295,6 @@ export function CampaignCreatePage({
           }))
         : undefined,
     });
-  }
-
-  function handleDiscard() {
-    setDiscardOpen(false);
-    router.push("/admin/campaigns");
   }
 
   function handleBrandChange(nextBrandId: string) {
@@ -575,71 +565,41 @@ export function CampaignCreatePage({
           )}
         </SectionShell>
 
-        <StickyFooter>
-          <StickyFooterStatus message={readinessMessage} />
-          <div className="flex items-center gap-3">
-            <Controller
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <div
-                  className={cn(
-                    "flex items-center gap-2 text-sm",
-                    !brandId && "opacity-60",
-                  )}
-                >
-                  <Switch
-                    id="campaign-activate-on-save"
-                    checked={field.value === "active"}
-                    onCheckedChange={(checked) =>
-                      field.onChange(checked ? "active" : "draft")
-                    }
-                  />
-                  <label htmlFor="campaign-activate-on-save">
-                    Activate on save
-                  </label>
-                </div>
-              )}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                if (form.formState.isDirty) {
-                  setDiscardOpen(true);
-                } else {
-                  router.push("/admin/campaigns");
-                }
-              }}
-            >
-              Discard
-            </Button>
-            <Button type="submit" disabled={!ready || isPending}>
-              {isPending ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : null}
-              {status === "active" ? "Create campaign" : "Save draft"}
-            </Button>
-          </div>
-        </StickyFooter>
+        <FormShell
+          statusMessage={readinessMessage}
+          isDirty={form.formState.isDirty}
+          discardTitle="Discard this campaign?"
+          discardDescription="Your changes haven't been saved. This can't be undone."
+          onDiscard={() => router.push("/admin/campaigns")}
+          submitLabel={status === "active" ? "Create campaign" : "Save draft"}
+          submitDisabled={!ready || isPending}
+          submitPending={isPending}
+        >
+          <Controller
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+              <div
+                className={cn(
+                  "flex items-center gap-2 text-sm",
+                  !brandId && "opacity-60",
+                )}
+              >
+                <Switch
+                  id="campaign-activate-on-save"
+                  checked={field.value === "active"}
+                  onCheckedChange={(checked) =>
+                    field.onChange(checked ? "active" : "draft")
+                  }
+                />
+                <label htmlFor="campaign-activate-on-save">
+                  Activate on save
+                </label>
+              </div>
+            )}
+          />
+        </FormShell>
       </form>
-
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this campaign?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes haven&apos;t been saved. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDiscard}>
-              Discard changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog
         open={pendingBrandSwap !== null}

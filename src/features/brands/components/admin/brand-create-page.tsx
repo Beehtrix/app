@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
@@ -10,17 +10,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { BillingAddressFields } from "@/components/shared/billing-address-fields";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { FormShell } from "@/components/shared/form-shell";
 import { CurrencyCombobox } from "@/components/ui/currency-combobox";
 import {
   Field,
@@ -30,10 +20,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  StickyFooter,
-  StickyFooterStatus,
-} from "@/components/ui/sticky-footer";
 import { TaxIdTypeCombobox } from "@/components/ui/tax-id-type-combobox";
 import { DEFAULT_CURRENCY, DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
 import { adminCreateBrandAction } from "@/features/brands/actions";
@@ -84,7 +70,6 @@ function OptionalLabel({ children }: { children: React.ReactNode }) {
 
 export function BrandCreatePage() {
   const router = useRouter();
-  const [discardOpen, setDiscardOpen] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: (values, ctx, options) =>
@@ -127,11 +112,6 @@ export function BrandCreatePage() {
 
   function onSubmit(values: FormValues) {
     execute(withBillingEmailDefault(values));
-  }
-
-  function handleDiscard() {
-    setDiscardOpen(false);
-    router.push("/admin/brands");
   }
 
   return (
@@ -350,48 +330,17 @@ export function BrandCreatePage() {
           </FieldGroup>
         </SectionShell>
 
-        <StickyFooter>
-          <StickyFooterStatus message={readinessMessage} />
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                if (form.formState.isDirty) {
-                  setDiscardOpen(true);
-                } else {
-                  router.push("/admin/brands");
-                }
-              }}
-            >
-              Discard
-            </Button>
-            <Button type="submit" disabled={!isValid || isPending}>
-              {isPending ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : null}
-              Create brand
-            </Button>
-          </div>
-        </StickyFooter>
+        <FormShell
+          statusMessage={readinessMessage}
+          isDirty={form.formState.isDirty}
+          discardTitle="Discard this brand?"
+          discardDescription="Your changes haven't been saved. This can't be undone."
+          onDiscard={() => router.push("/admin/brands")}
+          submitLabel="Create brand"
+          submitDisabled={!isValid || isPending}
+          submitPending={isPending}
+        />
       </form>
-
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this brand?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes haven&apos;t been saved. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDiscard}>
-              Discard changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

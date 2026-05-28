@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
@@ -9,21 +9,12 @@ import * as React from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
+import { FormShell } from "@/components/shared/form-shell";
 import {
   PLATFORM_LABELS,
   PLATFORM_OPTIONS,
   PlatformIcon,
 } from "@/components/shared/platform-icon";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CountryCombobox } from "@/components/ui/country-combobox";
 import {
@@ -41,10 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  StickyFooter,
-  StickyFooterStatus,
-} from "@/components/ui/sticky-footer";
 import { adminCreateCreatorAction } from "@/features/creators/actions";
 import {
   type CreateCreatorInput,
@@ -67,7 +54,6 @@ function emptyDefaults(): FormValues {
 
 export function CreatorCreatePage() {
   const router = useRouter();
-  const [discardOpen, setDiscardOpen] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(createCreatorSchema),
@@ -313,48 +299,17 @@ export function CreatorCreatePage() {
           </div>
         </SectionShell>
 
-        <StickyFooter>
-          <StickyFooterStatus message={readinessMessage} />
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                if (form.formState.isDirty) {
-                  setDiscardOpen(true);
-                } else {
-                  router.push("/admin/creators");
-                }
-              }}
-            >
-              Discard
-            </Button>
-            <Button type="submit" disabled={!isValid || isPending}>
-              {isPending ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : null}
-              Create creator
-            </Button>
-          </div>
-        </StickyFooter>
+        <FormShell
+          statusMessage={readinessMessage}
+          isDirty={form.formState.isDirty}
+          discardTitle="Discard this creator?"
+          discardDescription="Your changes haven't been saved. This can't be undone."
+          onDiscard={() => router.push("/admin/creators")}
+          submitLabel="Create creator"
+          submitDisabled={!isValid || isPending}
+          submitPending={isPending}
+        />
       </form>
-
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this creator?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes haven&apos;t been saved. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={() => router.push("/admin/creators")}>
-              Discard changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

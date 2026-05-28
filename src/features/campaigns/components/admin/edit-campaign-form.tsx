@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
@@ -16,17 +15,7 @@ import {
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { FormShell } from "@/components/shared/form-shell";
 import {
   Field,
   FieldError,
@@ -42,10 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  StickyFooter,
-  StickyFooterStatus,
-} from "@/components/ui/sticky-footer";
 import { Textarea } from "@/components/ui/textarea";
 import { adminUpdateCampaignAction } from "@/features/campaigns/actions";
 import {
@@ -92,7 +77,6 @@ export function EditCampaignForm({
   fxRates,
 }: EditCampaignFormProps) {
   const router = useRouter();
-  const [discardOpen, setDiscardOpen] = React.useState(false);
 
   const defaultValues: FormValues = React.useMemo(
     () => ({
@@ -148,11 +132,6 @@ export function EditCampaignForm({
   const isSubmitting = status === "executing";
 
   useDirtyGuard(isDirty);
-
-  function handleDiscard() {
-    form.reset(defaultValues);
-    setDiscardOpen(false);
-  }
 
   return (
     <div className="space-y-6 pb-32">
@@ -253,47 +232,20 @@ export function EditCampaignForm({
         </SectionShell>
       </form>
 
-      <StickyFooter>
-        <StickyFooterStatus
-          message={isDirty ? "You have unsaved changes" : "No unsaved changes"}
-        />
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setDiscardOpen(true)}
-            disabled={!isDirty || isSubmitting}
-          >
-            Discard
-          </Button>
-          <Button
-            type="submit"
-            form={FORM_ID}
-            disabled={!isDirty || !isValid || isSubmitting}
-          >
-            {isSubmitting && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-            Save changes
-          </Button>
-        </div>
-      </StickyFooter>
-
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your changes haven&apos;t been saved. This will revert the form to
-              the last saved state.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDiscard}>
-              Discard changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <FormShell
+        statusMessage={
+          isDirty ? "You have unsaved changes" : "No unsaved changes"
+        }
+        isDirty={isDirty}
+        discardTitle="Discard changes?"
+        discardDescription="Your changes haven't been saved. This will revert the form to the last saved state."
+        onDiscard={() => form.reset(defaultValues)}
+        discardDisabled={!isDirty || isSubmitting}
+        submitLabel="Save changes"
+        submitDisabled={!isDirty || !isValid || isSubmitting}
+        submitPending={isSubmitting}
+        submitFormId={FORM_ID}
+      />
     </div>
   );
 }
