@@ -66,6 +66,41 @@ const payoutInclude = {
   },
 } as const;
 
+/**
+ * Campaign sub-select shared by the admin list (`getAllPayoutsForAdminList`)
+ * and the admin detail (`getPayoutById`) shapes. Both need the same campaign
+ * context (status, currency, fee, brand, line-item totals, latest invoice);
+ * only their `lineItem`/`selfBilledInvoice` selects differ, so those stay inline.
+ */
+const adminPayoutCampaignSelect = {
+  select: {
+    id: true,
+    name: true,
+    status: true,
+    currency: true,
+    platformFeeAmount: true,
+    brand: {
+      select: {
+        id: true,
+        organization: { select: { name: true, slug: true } },
+      },
+    },
+    lineItems: { select: { id: true, amount: true } },
+    invoices: {
+      select: {
+        id: true,
+        stripeInvoiceStatus: true,
+        stripeInvoicePaidAt: true,
+        stripeInvoiceAmountDue: true,
+        stripeInvoiceAmountPaid: true,
+        currency: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1,
+    },
+  },
+} as const;
+
 export async function createPayoutRecord(data: {
   campaignId: string;
   lineItemId: string;
@@ -109,34 +144,7 @@ export async function getAllPayouts() {
 export async function getAllPayoutsForAdminList() {
   return await db.payout.findMany({
     include: {
-      campaign: {
-        select: {
-          id: true,
-          name: true,
-          status: true,
-          currency: true,
-          platformFeeAmount: true,
-          brand: {
-            select: {
-              id: true,
-              organization: { select: { name: true, slug: true } },
-            },
-          },
-          lineItems: { select: { id: true, amount: true } },
-          invoices: {
-            select: {
-              id: true,
-              stripeInvoiceStatus: true,
-              stripeInvoicePaidAt: true,
-              stripeInvoiceAmountDue: true,
-              stripeInvoiceAmountPaid: true,
-              currency: true,
-            },
-            orderBy: { createdAt: "desc" },
-            take: 1,
-          },
-        },
-      },
+      campaign: adminPayoutCampaignSelect,
       lineItem: {
         select: {
           id: true,
@@ -243,34 +251,7 @@ export async function getPayoutById(id: string) {
   return await db.payout.findUnique({
     where: { id },
     include: {
-      campaign: {
-        select: {
-          id: true,
-          name: true,
-          status: true,
-          currency: true,
-          platformFeeAmount: true,
-          brand: {
-            select: {
-              id: true,
-              organization: { select: { name: true, slug: true } },
-            },
-          },
-          lineItems: { select: { id: true, amount: true } },
-          invoices: {
-            select: {
-              id: true,
-              stripeInvoiceStatus: true,
-              stripeInvoicePaidAt: true,
-              stripeInvoiceAmountDue: true,
-              stripeInvoiceAmountPaid: true,
-              currency: true,
-            },
-            orderBy: { createdAt: "desc" },
-            take: 1,
-          },
-        },
-      },
+      campaign: adminPayoutCampaignSelect,
       lineItem: {
         select: {
           id: true,
