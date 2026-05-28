@@ -23,6 +23,7 @@ import {
   type CampaignStatus,
   getNextStatuses,
 } from "@/features/campaigns/status";
+import { adminFinalizeInvoiceAction } from "@/features/invoices/actions";
 import type { EnrichedPayout } from "@/features/payouts/db";
 import type { Campaign } from "@/generated/prisma/client";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -42,11 +43,13 @@ type LineItemRel = {
 };
 
 type InvoiceSummary = {
+  id: string;
   stripeInvoiceStatus: string | null;
   stripeInvoicePaidAt: Date | null;
   stripeInvoiceDueDate: Date | null;
   stripeInvoiceAmountDue: number | null;
   stripeInvoiceHostedUrl: string | null;
+  stripeDashboardUrl: string;
   currency: string;
   createdAt: Date;
 } | null;
@@ -92,7 +95,18 @@ export function CampaignLifecycle({
     platformFeeAmount,
   });
 
-  return <Timeline steps={steps} />;
+  const canCancel = getNextStatuses(status).includes("cancelled");
+
+  return (
+    <div className="space-y-5">
+      <Timeline steps={steps} />
+      {canCancel && (
+        <div className="border-t pt-4">
+          <CancelCampaignButton campaign={campaign} />
+        </div>
+      )}
+    </div>
+  );
 }
 
 function buildSteps({
@@ -129,6 +143,23 @@ function buildSteps({
     invoice?.stripeInvoiceStatus === "uncollectible" ||
     invoice?.stripeInvoiceStatus === "void";
 
+  // Stripe reports `amount_due: 0` on draft invoices until they are finalized,
+  // so fall back to the campaign total (line items + platform fee) for display.
+  const lineItemsTotal = campaign.lineItems.reduce(
+    (sum, li) => sum + li.amount,
+    0,
+  );
+  const campaignTotal = lineItemsTotal + platformFeeAmount;
+  const invoiceAmount =
+    invoice?.stripeInvoiceAmountDue && invoice.stripeInvoiceAmountDue > 0
+      ? invoice.stripeInvoiceAmountDue
+      : campaignTotal;
+
+  const invoiceIsDraft = invoice?.stripeInvoiceStatus === "draft";
+  const invoiceSent =
+    invoice?.stripeInvoiceStatus === "open" ||
+    invoice?.stripeInvoiceStatus === "paid";
+
   return [
     {
       id: "draft",
@@ -148,10 +179,7 @@ function buildSteps({
           : "current",
       meta: invoice ? (
         <span>
-          {formatCurrency(
-            invoice.stripeInvoiceAmountDue ?? 0,
-            invoice.currency,
-          )}
+          {formatCurrency(invoiceAmount, invoice.currency)}
           {invoice.stripeInvoiceDueDate && (
             <>
               <span className="mx-1.5 text-muted-foreground">·</span>
@@ -166,10 +194,7 @@ function buildSteps({
       ) : (
         <span>Created with the campaign as a Stripe draft</span>
       ),
-      linkHref:
-        invoice?.stripeInvoiceHostedUrl && !invoicePaid
-          ? invoice.stripeInvoiceHostedUrl
-          : undefined,
+      linkHref: invoice?.stripeDashboardUrl,
     },
     {
       id: "activated",
@@ -180,7 +205,7 @@ function buildSteps({
           ? "blocked"
           : "current",
       meta: isActivated ? (
-        <span>Campaign live, invoice sent to brand</span>
+        <span>Campaign live, payouts seeded</span>
       ) : campaign.lineItems.length === 0 ? (
         <span className="text-warning">Add at least one line item first</span>
       ) : (
@@ -195,13 +220,47 @@ function buildSteps({
         ) : null,
     },
     {
+      id: "invoice-sent",
+      label: "Invoice sent",
+      state: invoiceSent
+        ? "done"
+        : invoiceBroken
+          ? "blocked"
+          : invoiceIsDraft
+            ? "current"
+            : isActivated
+              ? "blocked"
+              : "pending",
+      meta: invoiceSent ? (
+        <span>Finalized and emailed to brand</span>
+      ) : invoiceBroken ? (
+        <span className="text-warning">
+          Invoice is {invoice?.stripeInvoiceStatus}
+        </span>
+      ) : invoiceIsDraft ? (
+        <span>Finalize the draft and email it to the brand</span>
+      ) : isActivated ? (
+        <span className="text-warning">Invoice must be created first</span>
+      ) : (
+        <span>Pending activation</span>
+      ),
+      action:
+        invoiceIsDraft && invoice ? (
+          <FinalizeInvoiceButton invoiceId={invoice.id} />
+        ) : null,
+      linkHref:
+        invoiceSent && invoice?.stripeInvoiceHostedUrl && !invoicePaid
+          ? invoice.stripeInvoiceHostedUrl
+          : undefined,
+    },
+    {
       id: "invoice-paid",
-      label: "Invoice paid",
+      label: invoicePaid ? "Invoice paid" : "Awaiting payment",
       state: invoicePaid
         ? "done"
         : invoiceBroken
           ? "blocked"
-          : isActivated
+          : invoiceSent
             ? "current"
             : "pending",
       meta: invoicePaid ? (
@@ -210,10 +269,10 @@ function buildSteps({
         ) : (
           <span>Paid</span>
         )
+      ) : invoiceSent ? (
+        <span>Awaiting payment from brand</span>
       ) : invoice ? (
-        <span className="capitalize">
-          Status: {invoice.stripeInvoiceStatus?.replace(/_/g, " ") ?? "unknown"}
-        </span>
+        <span>Invoice not yet sent</span>
       ) : null,
       linkHref:
         invoice?.stripeInvoiceHostedUrl && invoicePaid
@@ -459,6 +518,36 @@ function ApproveButton({
       trigger={
         <Button type="button" disabled={!invoicePaid}>
           Approve campaign
+        </Button>
+      }
+    />
+  );
+}
+
+function FinalizeInvoiceButton({ invoiceId }: { invoiceId: string }) {
+  const router = useRouter();
+  const { execute, status } = useAction(adminFinalizeInvoiceAction, {
+    onSuccess: () => {
+      toast.success("Invoice finalized and sent to brand");
+      router.refresh();
+    },
+    onError: ({ error }) => {
+      toast.error(error.serverError || "Failed to finalize invoice");
+    },
+  });
+  const isPending = status === "executing";
+
+  return (
+    <ConfirmDialog
+      title="Finalize and send this invoice?"
+      description="The draft invoice will be finalized on Stripe and emailed to the brand. This cannot be undone."
+      confirmLabel="Finalize & send"
+      onConfirm={() => execute({ invoiceId })}
+      isPending={isPending}
+      trigger={
+        <Button type="button" size="sm">
+          {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          Finalize &amp; send invoice
         </Button>
       }
     />

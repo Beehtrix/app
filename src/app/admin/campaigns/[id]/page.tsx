@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { stripeDashboardUrl } from "@/config/stripe";
 import { getAllBrands } from "@/features/brands/db";
 import {
   ActivateDialog,
@@ -91,6 +92,8 @@ export default async function CampaignDetailPage({
   const invoice = await db.invoice.findFirst({
     where: { campaignId: id },
     select: {
+      id: true,
+      stripeInvoiceId: true,
       stripeInvoiceStatus: true,
       stripeInvoicePaidAt: true,
       stripeInvoiceDueDate: true,
@@ -101,6 +104,14 @@ export default async function CampaignDetailPage({
     },
   });
   const invoicePaid = invoice?.stripeInvoiceStatus === "paid";
+  const invoiceForLifecycle = invoice
+    ? {
+        ...invoice,
+        stripeDashboardUrl: stripeDashboardUrl(
+          `invoices/${invoice.stripeInvoiceId}`,
+        ),
+      }
+    : null;
 
   return (
     <div className="container mx-auto space-y-6">
@@ -125,15 +136,15 @@ export default async function CampaignDetailPage({
             <span>Created {formatDate(campaign.createdAt, { locale })}</span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <CancelCampaignButton campaign={campaign} />
-          {isDraft && (
+        {isDraft && (
+          <div className="flex items-center gap-2">
+            <CancelCampaignButton campaign={campaign} />
             <ActivateDialog
               campaign={campaign}
               platformFeeAmount={campaign.platformFeeAmount}
             />
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {isDraft ? (
@@ -162,7 +173,7 @@ export default async function CampaignDetailPage({
           <div>
             <CampaignLifecycle
               campaign={campaign}
-              invoice={invoice}
+              invoice={invoiceForLifecycle}
               payouts={payouts}
               invoicePaid={invoicePaid}
               platformFeeAmount={campaign.platformFeeAmount}

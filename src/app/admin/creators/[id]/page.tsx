@@ -100,6 +100,7 @@ export default async function CreatorDetailPage({
               brand: { name: c.brand.organization.name },
             }))}
             relatedLabel="Brand"
+            showNewCampaignButton={false}
           />
         </AnimatedTabsContent>
 

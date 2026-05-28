@@ -14,12 +14,15 @@ interface CampaignsSubDataTableProps {
   relatedLabel: "Brand" | "Creator";
   /** When set, the "New Campaign" button pre-selects this brand. */
   newCampaignBrandId?: string;
+  /** Hide the "New Campaign" button (e.g. on the creator detail page). */
+  showNewCampaignButton?: boolean;
 }
 
 export function CampaignsSubDataTable({
   campaigns,
   relatedLabel,
   newCampaignBrandId,
+  showNewCampaignButton = true,
 }: CampaignsSubDataTableProps) {
   const router = useRouter();
   const columns = createColumns(relatedLabel);
@@ -41,18 +44,20 @@ export function CampaignsSubDataTable({
       onRowClick={(row) => router.push(`/admin/campaigns/${row.original.id}`)}
     >
       <DataTableToolbar table={table}>
-        <Button size="sm" asChild>
-          <Link
-            href={
-              newCampaignBrandId
-                ? `/admin/campaigns/new?brandId=${newCampaignBrandId}`
-                : "/admin/campaigns/new"
-            }
-          >
-            <Plus data-icon="inline-start" />
-            <span className="hidden sm:inline">New Campaign</span>
-          </Link>
-        </Button>
+        {showNewCampaignButton && (
+          <Button size="sm" asChild>
+            <Link
+              href={
+                newCampaignBrandId
+                  ? `/admin/campaigns/new?brandId=${newCampaignBrandId}`
+                  : "/admin/campaigns/new"
+              }
+            >
+              <Plus data-icon="inline-start" />
+              <span className="hidden sm:inline">New Campaign</span>
+            </Link>
+          </Button>
+        )}
       </DataTableToolbar>
     </DataTable>
   );
