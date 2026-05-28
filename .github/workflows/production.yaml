@@ -2,7 +2,7 @@ name: Eggflame - Production Deployment
 
 on:
     release:
-        types: [ published ]
+        types: [published]
 
 env:
     PROJECT_ID: eggflame
@@ -78,11 +78,11 @@ jobs:
                       NEXT_PUBLIC_APP_URL=https://app.${{ env.DOMAIN }}
                       NEXT_PUBLIC_API_URL=https://api.${{ env.DOMAIN }}
                   secrets: |
-                      DATABASE_URL=projects/${{ env.PROJECT_NUMBER }}/secrets/MONGODB_DATABASE_URI:latest
+                      DATABASE_URL=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_MONGODB_DATABASE_URI:latest
                       BETTER_AUTH_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/BETTER_AUTH_SECRET:latest
-                      STRIPE_API_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/STRIPE_API_KEY:latest
-                      STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/STRIPE_WEBHOOK_SECRET:latest
-                      STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/STRIPE_CONNECT_WEBHOOK_SECRET:latest
+                      STRIPE_API_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_API_KEY:latest
+                      STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_PLATFORM_WEBHOOK_SECRET:latest
+                      STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_CONNECT_WEBHOOK_SECRET:latest
                       SCW_ACCESS_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_ACCESS_KEY:latest
                       SCW_SECRET_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_SECRET_KEY:latest
                       SCW_DEFAULT_ORGANIZATION_ID=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_DEFAULT_ORGANIZATION_ID:latest
