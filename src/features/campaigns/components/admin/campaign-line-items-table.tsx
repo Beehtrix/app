@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input";
 import { getCurrencySymbol } from "@/config/currencies";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { formatCurrency } from "@/lib/format";
-import { estimateInCreatorCurrency } from "@/lib/fx";
+import { estimateInCreatorCurrency } from "@/lib/fx-estimate";
 import { toCents } from "@/lib/money";
 
 export interface CampaignTableCreator {

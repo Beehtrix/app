@@ -1,4 +1,5 @@
 import { getFxRate, upsertFxRate } from "@/features/fx/db";
+import { estimateInCreatorCurrency } from "@/lib/fx-estimate";
 import { logger } from "@/lib/logger";
 
 const FRANKFURTER_BASE = "https://api.frankfurter.dev/v1";
@@ -43,25 +44,6 @@ export async function getRatesForBase(base: string): Promise<Rates | null> {
     );
     return null;
   }
-}
-
-/**
- * Whether to show a converted estimate, and what it is — in minor units.
- * Returns null when the creator currency matches the campaign currency (no
- * estimate needed) or when no rate is available (hide rather than mislead).
- * This is the single home for the show/hide rule and the conversion math.
- */
-export function estimateInCreatorCurrency(
-  amountMinor: number,
-  campaignCurrency: string,
-  creatorCurrency: string,
-  rate: number | null,
-): number | null {
-  if (creatorCurrency.toUpperCase() === campaignCurrency.toUpperCase()) {
-    return null;
-  }
-  if (rate == null) return null;
-  return Math.round(amountMinor * rate);
 }
 
 /** Convert minor-unit amount between currencies, fetching rates as needed. Returns null on same currency or unavailable rates so callers can hide the display rather than show a misleading value. */
