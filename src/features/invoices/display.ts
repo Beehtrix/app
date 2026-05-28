@@ -103,3 +103,26 @@ export function projectInvoiceForDisplay(
       };
   }
 }
+
+/** Whether the detail footer (with actions) should render for this invoice. */
+export function hasInvoiceActions(
+  status: string,
+  hostedInvoiceUrl: string | null,
+): boolean {
+  return (
+    status === "draft" ||
+    status === "open" ||
+    status === "uncollectible" ||
+    !!hostedInvoiceUrl
+  );
+}
+
+/** Sticky-footer status caption keyed off the invoice status. */
+export function invoiceFooterStatus(status: string): string {
+  if (status === "draft") return "Draft, not yet sent to the brand.";
+  if (status === "open") return "Awaiting brand payment.";
+  if (status === "uncollectible") return "Marked uncollectible.";
+  if (status === "paid") return "Paid in full.";
+  if (status === "void") return "Voided.";
+  return "";
+}

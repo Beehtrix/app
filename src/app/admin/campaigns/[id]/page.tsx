@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
+import { DetailHeader } from "@/components/shared/admin/shared/detail-header";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { getAllBrands } from "@/features/brands/db";
 import {
@@ -101,35 +101,28 @@ export default async function CampaignDetailPage({
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={campaign.name} />
 
-      <div className="flex items-center gap-4">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15 dark:bg-primary/15 dark:ring-primary/20">
-          <span className="text-[15px] font-semibold tracking-tight text-primary">
-            {campaign.name.slice(0, 2).toUpperCase()}
-          </span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[18px] font-semibold tracking-tight truncate leading-tight">
-              {campaign.name}
-            </h1>
-            <StatusBadge status={campaign.status} />
-          </div>
-          <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+      <DetailHeader
+        name={campaign.name}
+        status={campaign.status}
+        subtitle={
+          <>
             <span>{campaign.brand?.organization.name || "No brand"}</span>
             <span className="text-muted-foreground">·</span>
             <span>Created {formatDate(campaign.createdAt, { locale })}</span>
-          </div>
-        </div>
-        {isDraft && (
-          <div className="flex items-center gap-2">
-            <CancelCampaignButton campaign={campaign} />
-            <ActivateDialog
-              campaign={campaign}
-              platformFeeAmount={campaign.platformFeeAmount}
-            />
-          </div>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          isDraft && (
+            <>
+              <CancelCampaignButton campaign={campaign} />
+              <ActivateDialog
+                campaign={campaign}
+                platformFeeAmount={campaign.platformFeeAmount}
+              />
+            </>
+          )
+        }
+      />
 
       {isDraft ? (
         <EditCampaignForm

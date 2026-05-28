@@ -16,7 +16,7 @@ const INFO = { variant: "info", dot: "bg-info" } as const;
 const SUCCESS = { variant: "success", dot: "bg-success" } as const;
 const WARNING = { variant: "warning", dot: "bg-warning" } as const;
 const DESTRUCTIVE = {
-  variant: "destructive",
+  variant: "destructive-filled",
   dot: "bg-destructive",
 } as const;
 

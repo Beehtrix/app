@@ -37,6 +37,14 @@ type: project
 - **Admin home**: TBD — needs decision on whether to lead with campaign overview, metrics dashboard, or action queue
 - **Empty states**: Illustrated with custom graphics, helpful copy, and CTAs
 
+### Page composition
+
+- **Lean pages**: Files under `src/app/` are for data fetching and computation only. Presentational JSX and pure helpers live in components (`features/<feature>/components/` for domain UI) or pure modules (`features/<feature>/display.ts`), composed by the page.
+- **Shared detail primitives** (`src/components/shared/admin/shared/`):
+  - `DetailHeader` — avatar initials + title + optional `StatusBadge` + `subtitle` slot + optional `actions` slot. Used by the campaign, invoice, and payout detail pages.
+  - `DetailRow` — the `<dl>` grid row (label left, value right) inside detail section cards.
+  - `EntityHeader` is a separate, simpler header (`name`/`type`/`createdAt`) for list/card surfaces — not interchangeable with `DetailHeader`.
+
 ## Brand Portal
 
 - Minimal status page feel — clean, simple: campaigns, what's happening, what you owe
