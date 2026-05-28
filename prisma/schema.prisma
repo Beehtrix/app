@@ -8,11 +8,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum ApprovalStatus {
-  pending
-  approved
-  rejected
-}
+
 
 enum CampaignStatus {
   draft
@@ -160,8 +156,6 @@ model Organization {
   brand       Brand?
   creator     Creator?
   platform    Platform?
-
-  approvalStatus ApprovalStatus?
 
   @@unique([slug])
   @@map("organization")

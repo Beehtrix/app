@@ -25,7 +25,7 @@ User types:
 - `requireEmailVerification: true` — unverified users blocked from email/password sign-in
 - `revokeSessionsOnPasswordReset: true` — all sessions invalidated on password reset
 - `admin()` plugin for user management (impersonation, banning, session revocation)
-- `organization()` plugin — adds an `approvalStatus` field to `Organization`; org creation by users is disabled (`allowUserToCreateOrganization: false`). Domain subtypes (Brand/Creator/Platform) live on sibling models, not as an organization-type field.
+- `organization()` plugin — org creation by users is disabled (`allowUserToCreateOrganization: false`). Domain subtypes (Brand/Creator/Platform) live on sibling models, not as an organization-type field.
 - `magicLink()` plugin — invite-only sign-in via magic link (sign-up disabled, 7-day expiry, 5 allowed attempts)
 - `nextCookies()` plugin — Next.js cookie handling
 - Cookie prefix: `egflm`
@@ -62,12 +62,12 @@ All auth endpoints available at `/api/auth/*`
 
 Composable server-side guards that chain together. Each calls `redirect()` or `notFound()` if the user doesn't meet the requirement:
 
-| Guard              | Requirement                                          | On failure         | Used today? |
-| ------------------ | ---------------------------------------------------- | ------------------ | ----------- |
-| `requireAuth()`    | User is logged in + has set a password + has an active organization (guaranteed non-null) | Redirect `/login` or `/set-password` | No |
-| `requireBrand()`   | Above + org type is `brand` + has `stripeCustomerId` | 404 Not Found | No — defined for a future brand portal |
-| `requireCreator()` | Above + org type is `creator` + has `stripeAccountId` | 404 Not Found | No — defined for a future creator portal |
-| `requireAdmin()`   | User is logged in + has set a password + role is `admin` (skips organization fetch) | 404 Not Found | Yes — used by `/admin/*` layout |
+| Guard              | Requirement                                                                               | On failure                           | Used today?                              |
+| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| `requireAuth()`    | User is logged in + has set a password + has an active organization (guaranteed non-null) | Redirect `/login` or `/set-password` | No                                       |
+| `requireBrand()`   | Above + org type is `brand` + has `stripeCustomerId`                                      | 404 Not Found                        | No — defined for a future brand portal   |
+| `requireCreator()` | Above + org type is `creator` + has `stripeAccountId`                                     | 404 Not Found                        | No — defined for a future creator portal |
+| `requireAdmin()`   | User is logged in + has set a password + role is `admin` (skips organization fetch)       | 404 Not Found                        | Yes — used by `/admin/*` layout          |
 
 Internally, `requireSession()` (private) handles authentication and password checks. `requireAuth()` builds on it by adding organization resolution. `requireAdmin()` uses `requireSession()` directly to avoid the unnecessary organization fetch.
 
@@ -86,10 +86,10 @@ Non-admin users (brand/creator org members) currently have no successful destina
 
 **Usage in pages:**
 
-| Page         | Guard used                  |
-| ------------ | --------------------------- |
-| `/admin/*`   | `requireAdmin()` (in layout) |
-| `/`          | Manual `isAuthenticated()` check → admins redirect to `/admin`, everyone else 404s |
+| Page       | Guard used                                                                         |
+| ---------- | ---------------------------------------------------------------------------------- |
+| `/admin/*` | `requireAdmin()` (in layout)                                                       |
+| `/`        | Manual `isAuthenticated()` check → admins redirect to `/admin`, everyone else 404s |
 
 ## Authentication Flows
 
@@ -134,22 +134,6 @@ There is no brand sign-up flow in the current app. Brands are created by admins 
 
 **Domain subtype models** (one of, linked by `organizationId`): `Brand`, `Creator`, `Platform`. Stripe identifiers, billing info, tax fields, and payout settings live on these sibling models — not on `Organization` itself.
 
-Organization additional fields (added by the `organization()` plugin):
-
-| Field            | Type                                    | Notes    |
-| ---------------- | --------------------------------------- | -------- |
-| `approvalStatus` | `"pending" \| "approved" \| "rejected"` | Optional |
-
-### Creator onboarding gate
-
-A creator-org cannot transition to `approvalStatus = "approved"` until its Stripe Connect account is verified (`Creator.stripeVerified === true`). The check lives in [`adminSetApprovalStatusAction`](../../src/features/admins/actions/admin-set-approval-status.ts); when an admin tries to approve an unverified creator, the action throws `ActionError` naming the missing prerequisite. Brand and Platform org approvals are not affected.
-
-Tax fields (`Creator.taxId`, `taxIdType`, `taxCountry`) are denormalized from the Stripe Account on the `account.updated` webhook ([`handleAccountUpdated`](../../src/features/creators/webhooks.ts)) but are NOT required for approval — individuals are accepted. Stripe never returns the raw `tax_id` value through the API, so `taxId` may remain null even after verification; only `taxIdType` and `taxCountry` are reliably populated.
-
-`Creator.selfBillingAgreedAt` and `Creator.stripeBuyerCustomerId` are reserved for future slices (T&C acceptance and lazy buyer-customer caching, respectively).
-
-See [`prisma/schema.prisma`](../../prisma/schema.prisma) for full schema.
-
 ## Environment Variables
 
 ```bash
@@ -159,10 +143,10 @@ BETTER_AUTH_URL=http://localhost:3000
 
 ## Email Templates
 
-| Template | File | Purpose |
-| -------- | ---- | ------- |
-| Invitation | `src/emails/invitation-email.tsx` | Magic link sign-in for invited users |
-| Password Reset | `src/emails/reset-password-email.tsx` | Token-based password reset link |
+| Template       | File                                  | Purpose                              |
+| -------------- | ------------------------------------- | ------------------------------------ |
+| Invitation     | `src/emails/invitation-email.tsx`     | Magic link sign-in for invited users |
+| Password Reset | `src/emails/reset-password-email.tsx` | Token-based password reset link      |
 
 ## Security Configuration
 

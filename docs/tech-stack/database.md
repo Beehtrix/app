@@ -69,11 +69,6 @@ const prisma = new PrismaClient();
 ### Enums
 
 ```prisma
-enum ApprovalStatus {
-  pending
-  approved
-  rejected
-}
 
 enum CampaignStatus {
   draft

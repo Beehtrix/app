@@ -49,16 +49,6 @@ const authSetup = () =>
       admin(),
       organization({
         allowUserToCreateOrganization: false,
-        schema: {
-          organization: {
-            additionalFields: {
-              approvalStatus: {
-                type: ["pending", "approved", "rejected"],
-                required: false,
-              },
-            },
-          },
-        },
       }),
       magicLink({
         sendMagicLink: async ({ email: to, url }) => {
