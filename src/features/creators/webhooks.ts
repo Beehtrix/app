@@ -1,22 +1,21 @@
-import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { getCreatorByStripeAccountId } from "./db";
 import { getStripeAccount } from "./stripe";
 import { deriveCreatorStripeAccount } from "./stripe-account";
 
-export async function handleAccountUpdated(account: Stripe.Account) {
-  const creator = await getCreatorByStripeAccountId(account.id);
+export async function handleAccountUpdated(stripeAccountId: string) {
+  const creator = await getCreatorByStripeAccountId(stripeAccountId);
 
   if (!creator) {
     logger.warn(
-      { stripeAccountId: account.id },
-      "Received account.updated for unknown creator",
+      { stripeAccountId },
+      "Received Stripe account event for unknown creator",
     );
     return;
   }
 
-  const fullAccount = await getStripeAccount(account.id);
+  const fullAccount = await getStripeAccount(stripeAccountId);
   const { isVerified } = deriveCreatorStripeAccount(fullAccount);
   const stripeCurrency = fullAccount.defaults?.currency?.toUpperCase();
 
@@ -45,12 +44,12 @@ export async function handleAccountUpdated(account: Stripe.Account) {
     {
       creatorId: creator.id,
       organizationId: creator.organizationId,
-      stripeAccountId: account.id,
+      stripeAccountId,
       stripeVerified: isVerified,
       currency: stripeCurrency,
       taxIdType,
       taxCountry,
     },
-    "Updated creator from Stripe account.updated",
+    "Updated creator from Stripe account event",
   );
 }
