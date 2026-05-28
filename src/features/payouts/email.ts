@@ -1,17 +1,9 @@
 import { pretty, render } from "@react-email/render";
 import { PayoutReleasedEmail } from "@/emails/payout-released-email";
+import { getCreatorOwnerEmail } from "@/features/payouts/db";
 import { email } from "@/lib/email";
 import { formatCurrency } from "@/lib/format";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
-
-async function getCreatorEmail(creatorOrgId: string): Promise<string | null> {
-  const member = await db.member.findFirst({
-    where: { organizationId: creatorOrgId, role: "owner" },
-    include: { user: { select: { email: true } } },
-  });
-  return member?.user.email ?? null;
-}
 
 /**
  * Sends the "payout released" email in the creator's settlement currency.
@@ -33,7 +25,7 @@ export async function sendPayoutReleasedEmail({
   fallbackEurAmountCents: number;
 }) {
   try {
-    const creatorEmail = await getCreatorEmail(creatorId);
+    const creatorEmail = await getCreatorOwnerEmail(creatorId);
     if (!creatorEmail) {
       logger.warn(
         { creatorId, campaignName },

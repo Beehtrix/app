@@ -1,10 +1,12 @@
 // See docs/features/self-billed-invoices.md
 import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
-import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
+import {
+  getPayoutForIssuance,
+  setPayoutSelfBillingStatus,
+} from "@/features/payouts/db";
 import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { issueSelfBilledInvoice } from "./issue";
 
 export type IssueForPayoutResult = {
@@ -28,15 +30,7 @@ export async function issueForPayout({
 }: {
   payoutId: string;
 }): Promise<IssueForPayoutResult> {
-  const payout = await db.payout.findUnique({
-    where: { id: payoutId },
-    include: {
-      lineItem: {
-        include: { creator: { include: { organization: true } } },
-      },
-      campaign: true,
-    },
-  });
+  const payout = await getPayoutForIssuance(payoutId);
   if (!payout) {
     throw new Error(`Payout ${payoutId} not found`);
   }

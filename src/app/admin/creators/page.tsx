@@ -1,7 +1,7 @@
 import { Heading } from "@/components/shared/navigation/heading";
 import { CreatorsDataTable } from "@/features/creators/components/admin/creators-data-table";
+import { getCreatorsWithChannelsAndCampaigns } from "@/features/creators/db";
 import { requireAdmin } from "@/lib/auth-helpers";
-import { db } from "@/lib/prisma";
 
 const PLATFORM_ORDER: Record<string, number> = {
   youtube: 0,
@@ -16,18 +16,7 @@ const PLATFORM_ORDER: Record<string, number> = {
 export default async function CreatorsPage() {
   await requireAdmin();
 
-  const creators = await db.creator.findMany({
-    select: {
-      stripeVerified: true,
-      currency: true,
-      taxCountry: true,
-      organization: {
-        select: { id: true, name: true, createdAt: true },
-      },
-      channels: { select: { platform: true } },
-      campaignLineItems: { select: { campaignId: true } },
-    },
-  });
+  const creators = await getCreatorsWithChannelsAndCampaigns();
 
   const rows = creators.map((creator) => {
     const platforms = Array.from(

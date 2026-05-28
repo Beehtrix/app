@@ -16,6 +16,7 @@ import {
   getCreatorsForCampaignCreate,
   verifiedCreatorsOnly,
 } from "@/features/creators/db";
+import { getInvoiceSummaryByCampaignId } from "@/features/invoices/db";
 import {
   getPayoutsByCampaignId,
   toEnrichedPayouts,
@@ -24,7 +25,6 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import { formatDate } from "@/lib/format";
 import { convertCents, getRatesForBase } from "@/lib/fx";
 import { getLocale } from "@/lib/locale";
-import { db } from "@/lib/prisma";
 
 export default async function CampaignDetailPage({
   params,
@@ -89,20 +89,7 @@ export default async function CampaignDetailPage({
   const rawPayouts = isDraft ? [] : await getPayoutsByCampaignId(id);
   const payouts = rawPayouts.length > 0 ? toEnrichedPayouts(rawPayouts) : [];
 
-  const invoice = await db.invoice.findFirst({
-    where: { campaignId: id },
-    select: {
-      id: true,
-      stripeInvoiceId: true,
-      stripeInvoiceStatus: true,
-      stripeInvoicePaidAt: true,
-      stripeInvoiceDueDate: true,
-      stripeInvoiceAmountDue: true,
-      stripeInvoiceHostedUrl: true,
-      currency: true,
-      createdAt: true,
-    },
-  });
+  const invoice = await getInvoiceSummaryByCampaignId(id);
   const invoicePaid = invoice?.stripeInvoiceStatus === "paid";
   const invoiceForLifecycle = invoice
     ? {

@@ -1,4 +1,7 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/prisma";
+
+const BRAND_UNPAID_INVOICE_STATUSES = ["open", "uncollectible"];
 
 /** Currency locks once any invoice leaves "draft" (Stripe finalization). */
 export const isBrandCurrencyLocked = async (brandId: string) => {
@@ -10,6 +13,55 @@ export const isBrandCurrencyLocked = async (brandId: string) => {
     select: { id: true },
   });
   return finalized !== null;
+};
+
+/** Brands list page: currency, campaign counts, and unpaid-invoice balances. */
+export const getBrandsWithBillingSummary = async () => {
+  return await db.brand.findMany({
+    select: {
+      currency: true,
+      organization: { select: { id: true, name: true, createdAt: true } },
+      campaigns: { select: { id: true } },
+      invoices: {
+        where: {
+          stripeInvoiceStatus: { in: BRAND_UNPAID_INVOICE_STATUSES },
+        },
+        select: {
+          stripeInvoiceAmountDue: true,
+          stripeInvoiceAmountPaid: true,
+        },
+      },
+    },
+  });
+};
+
+export const getBrandByOrganizationId = async (organizationId: string) => {
+  return await db.brand.findUnique({ where: { organizationId } });
+};
+
+export const getBrandPaymentSettings = async (brandId: string) => {
+  return await db.brand.findUnique({
+    where: { id: brandId },
+    select: { paymentTerms: true, autoFinalizeInvoices: true },
+  });
+};
+
+export const getBrandByStripeCustomerId = async (stripeCustomerId: string) => {
+  return await db.brand.findFirst({
+    where: { stripeCustomerId },
+    select: { id: true, billingAddress: true },
+  });
+};
+
+export const createBrand = async (data: Prisma.BrandUncheckedCreateInput) => {
+  return await db.brand.create({ data });
+};
+
+export const updateBrand = async (
+  id: string,
+  data: Prisma.BrandUpdateInput,
+) => {
+  return await db.brand.update({ where: { id }, data });
 };
 
 export const getAllBrands = async () => {

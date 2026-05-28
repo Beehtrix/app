@@ -1,29 +1,12 @@
 import { Heading } from "@/components/shared/navigation/heading";
 import { BrandsDataTable } from "@/features/brands/components/admin/brands-data-table";
+import { getBrandsWithBillingSummary } from "@/features/brands/db";
 import { requireAdmin } from "@/lib/auth-helpers";
-import { db } from "@/lib/prisma";
-
-const UNPAID_STATUSES = ["open", "uncollectible"];
 
 export default async function BrandsPage() {
   await requireAdmin();
 
-  const brands = await db.brand.findMany({
-    select: {
-      currency: true,
-      organization: {
-        select: { id: true, name: true, createdAt: true },
-      },
-      campaigns: { select: { id: true } },
-      invoices: {
-        where: { stripeInvoiceStatus: { in: UNPAID_STATUSES } },
-        select: {
-          stripeInvoiceAmountDue: true,
-          stripeInvoiceAmountPaid: true,
-        },
-      },
-    },
-  });
+  const brands = await getBrandsWithBillingSummary();
 
   const rows = brands.map((brand) => ({
     id: brand.organization.id,

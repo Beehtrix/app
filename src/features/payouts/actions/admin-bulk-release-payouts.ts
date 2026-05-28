@@ -1,9 +1,9 @@
 "use server";
 
+import { getPayoutCreatorLabels } from "@/features/payouts/db";
 import { releasePayout } from "@/features/payouts/release-payout";
 import { bulkReleasePayoutIdsSchema } from "@/features/payouts/schema";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { adminActionClient } from "@/lib/safe-action";
 
 export type BulkReleaseFailure = {
@@ -27,17 +27,7 @@ export const adminBulkReleasePayoutsAction = adminActionClient
   .action(async ({ parsedInput }): Promise<BulkReleaseResult> => {
     const ids = Array.from(new Set(parsedInput.payoutIds));
 
-    const labels = await db.payout.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        lineItem: {
-          select: {
-            creator: { select: { organization: { select: { name: true } } } },
-          },
-        },
-      },
-    });
+    const labels = await getPayoutCreatorLabels(ids);
     const nameById = new Map(
       labels.map((p) => [
         p.id,

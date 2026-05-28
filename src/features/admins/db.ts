@@ -30,6 +30,28 @@ export const updateOrganization = async (
   return await db.organization.update({ where: { id }, data });
 };
 
+/**
+ * Cascade-deletes an organisation and its domain subtype rows in one
+ * transaction. Brands drop their campaigns first; the eligibility gate
+ * (`canDeleteOrganization`) must have already cleared invoices/payouts.
+ */
+export const deleteOrganizationCascade = async (params: {
+  organizationId: string;
+  brandId?: string;
+  creatorId?: string;
+}) => {
+  await db.$transaction(async (tx) => {
+    if (params.brandId) {
+      await tx.campaign.deleteMany({ where: { brandId: params.brandId } });
+      await tx.brand.delete({ where: { id: params.brandId } });
+    }
+    if (params.creatorId) {
+      await tx.creator.delete({ where: { id: params.creatorId } });
+    }
+    await tx.organization.delete({ where: { id: params.organizationId } });
+  });
+};
+
 export const canDeleteOrganization = async (
   id: string,
 ): Promise<{ success: boolean; message: string }> => {

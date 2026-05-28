@@ -3,9 +3,9 @@ import {
   createSafeActionClient,
   DEFAULT_SERVER_ERROR_MESSAGE,
 } from "next-safe-action";
+import { getPlatformByOrganizationId } from "@/features/platform/db";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 
 export class ActionError extends Error {}
 
@@ -38,9 +38,7 @@ export const adminActionClient = sessionActionClient.use(
     }
 
     const platform = ctx.session.activeOrganizationId
-      ? await db.platform.findUnique({
-          where: { organizationId: ctx.session.activeOrganizationId },
-        })
+      ? await getPlatformByOrganizationId(ctx.session.activeOrganizationId)
       : null;
 
     return next({ ctx: { platform } });

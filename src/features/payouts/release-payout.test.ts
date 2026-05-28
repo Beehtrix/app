@@ -1,14 +1,6 @@
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  db: {
-    payout: { findUnique: vi.fn(), findMany: vi.fn() },
-    invoice: { findFirst: vi.fn() },
-    campaignLineItem: { aggregate: vi.fn() },
-  },
-}));
-
 vi.mock("@/features/self-billed-invoices/issue-for-payout", () => ({
   issueForPayout: vi.fn(),
 }));
@@ -22,6 +14,8 @@ vi.mock("@/features/notifications/admin", () => ({
 }));
 
 vi.mock("@/features/payouts/db", () => ({
+  getPayoutForRelease: vi.fn(),
+  getPendingPayoutsForAutoRelease: vi.fn(),
   setPayoutSelfBillingStatus: vi.fn(),
   updatePayoutTransfer: vi.fn(),
 }));
@@ -56,6 +50,7 @@ vi.mock("@/lib/logger", () => ({
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
+  getPayoutForRelease,
   setPayoutSelfBillingStatus,
   updatePayoutTransfer,
 } from "@/features/payouts/db";
@@ -68,7 +63,6 @@ import {
 import { createStripeTransfer } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
 import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
-import { db } from "@/lib/prisma";
 
 function buildPayout(overrides: Record<string, unknown> = {}) {
   return {
@@ -148,7 +142,7 @@ describe("releasePayout", () => {
   });
 
   it("returns ineligible when the payout is not found", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(null);
+    vi.mocked(getPayoutForRelease).mockResolvedValue(null);
     const result = await releasePayout({ payoutId: "po_missing" });
     expect(result).toEqual({
       kind: "ineligible",
@@ -159,7 +153,7 @@ describe("releasePayout", () => {
   });
 
   it("returns already_released when transfer and invoice both exist", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(
+    vi.mocked(getPayoutForRelease).mockResolvedValue(
       buildPayout({
         stripeTransferId: "tr_existing",
         selfBilledInvoice: { id: "ci_1" },
@@ -175,7 +169,7 @@ describe("releasePayout", () => {
   });
 
   it("defers when the campaign is not yet completed", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(
+    vi.mocked(getPayoutForRelease).mockResolvedValue(
       buildPayout({
         campaign: { ...buildPayout().campaign, status: "active" },
       }) as never,
@@ -186,7 +180,7 @@ describe("releasePayout", () => {
   });
 
   it("marks ineligible when the creator is not Stripe-verified", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
+    vi.mocked(getPayoutForRelease).mockResolvedValue(buildPayout() as never);
     vi.mocked(getCreatorStripeAccount).mockResolvedValue({
       currentlyDue: ["external_account"],
       isMerchantActive: false,
@@ -203,7 +197,7 @@ describe("releasePayout", () => {
   });
 
   it("defers when brand-side settlement is not yet available", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(
+    vi.mocked(getPayoutForRelease).mockResolvedValue(
       buildPayout({
         currency: "USD",
         campaign: { ...buildPayout().campaign, currency: "USD" },
@@ -222,7 +216,7 @@ describe("releasePayout", () => {
   });
 
   it("skips Transfer creation on mid-retry when transferId exists but invoice was never issued", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(
+    vi.mocked(getPayoutForRelease).mockResolvedValue(
       buildPayout({
         stripeTransferId: "tr_prev",
         creatorCurrency: "eur",
@@ -240,7 +234,7 @@ describe("releasePayout", () => {
   });
 
   it("returns transfer_failed when Stripe Transfer creation throws a StripeError", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
+    vi.mocked(getPayoutForRelease).mockResolvedValue(buildPayout() as never);
     happyPathSetup();
     vi.mocked(createStripeTransfer).mockRejectedValue({
       type: "StripeInvalidRequestError",
@@ -262,7 +256,7 @@ describe("releasePayout", () => {
   });
 
   it("re-throws non-Stripe errors from Transfer creation", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
+    vi.mocked(getPayoutForRelease).mockResolvedValue(buildPayout() as never);
     happyPathSetup();
     vi.mocked(createStripeTransfer).mockRejectedValue(new Error("ECONNRESET"));
 
@@ -274,7 +268,7 @@ describe("releasePayout", () => {
   });
 
   it("returns issuance_failed and emits an admin event when self-billed invoice issuance throws", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(buildPayout() as never);
+    vi.mocked(getPayoutForRelease).mockResolvedValue(buildPayout() as never);
     happyPathSetup();
     vi.mocked(issueForPayout).mockRejectedValue(new Error("Stripe API down"));
 

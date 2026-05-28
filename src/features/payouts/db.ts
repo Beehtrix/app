@@ -164,6 +164,81 @@ export async function getAllPayoutsForAdminList() {
   });
 }
 
+export async function getPayoutSelfBillingState(payoutId: string) {
+  return await db.payout.findUnique({
+    where: { id: payoutId },
+    select: { selfBillingStatus: true, stripeTransferId: true },
+  });
+}
+
+/** Creator display names keyed by payout id, for bulk-release result messages. */
+export async function getPayoutCreatorLabels(ids: string[]) {
+  return await db.payout.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true,
+      lineItem: {
+        select: {
+          creator: { select: { organization: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+}
+
+export async function getPayoutForRelease(payoutId: string) {
+  return await db.payout.findUnique({
+    where: { id: payoutId },
+    include: {
+      lineItem: {
+        include: { creator: { include: { organization: true } } },
+      },
+      campaign: true,
+      selfBilledInvoice: true,
+    },
+  });
+}
+
+export async function getPayoutForIssuance(payoutId: string) {
+  return await db.payout.findUnique({
+    where: { id: payoutId },
+    include: {
+      lineItem: {
+        include: { creator: { include: { organization: true } } },
+      },
+      campaign: true,
+    },
+  });
+}
+
+export async function getPendingPayoutsForAutoRelease(campaignId: string) {
+  return await db.payout.findMany({
+    where: { campaignId, stripeTransferId: null },
+    include: {
+      lineItem: {
+        select: {
+          id: true,
+          creator: { select: { id: true, payoutMode: true } },
+        },
+      },
+    },
+  });
+}
+
+export async function deletePayoutsByCampaignId(campaignId: string) {
+  await db.payout.deleteMany({ where: { campaignId } });
+}
+
+export async function getCreatorOwnerEmail(
+  creatorOrgId: string,
+): Promise<string | null> {
+  const member = await db.member.findFirst({
+    where: { organizationId: creatorOrgId, role: "owner" },
+    include: { user: { select: { email: true } } },
+  });
+  return member?.user.email ?? null;
+}
+
 export async function getPayoutById(id: string) {
   return await db.payout.findUnique({
     where: { id },

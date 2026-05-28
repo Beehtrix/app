@@ -1,8 +1,20 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/prisma";
 
 /** Returns the single Platform row (the admin organisation subtype). */
 export const getPlatform = async () => {
   return db.platform.findFirst();
+};
+
+export const getPlatformByOrganizationId = async (organizationId: string) => {
+  return db.platform.findUnique({ where: { organizationId } });
+};
+
+export const updatePlatform = async (
+  id: string,
+  data: Prisma.PlatformUpdateInput,
+) => {
+  return db.platform.update({ where: { id }, data });
 };
 
 export type PlatformMember = {

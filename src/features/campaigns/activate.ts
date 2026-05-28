@@ -1,3 +1,8 @@
+import {
+  flipCampaignStatus,
+  getCampaignForActivation,
+  getCampaignWithBrandAndLineItems,
+} from "@/features/campaigns/db";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { createInvoiceRecord } from "@/features/invoices/db";
 import {
@@ -5,8 +10,8 @@ import {
   extractStripeInvoiceFields,
 } from "@/features/invoices/stripe";
 import { snapshotPayoutCurrency } from "@/features/payouts/currency-snapshot";
+import { createPayoutRecord } from "@/features/payouts/db";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 type Invoice = Awaited<ReturnType<typeof createInvoiceRecord>>;
@@ -31,15 +36,7 @@ export async function activateCampaign(
   campaignId: string,
   opts: { autoFinalize: boolean; dueDate: Date },
 ): Promise<ActivationResult> {
-  const campaign = await db.campaign.findUnique({
-    where: { id: campaignId },
-    include: {
-      brand: { include: { organization: true } },
-      lineItems: {
-        include: { creator: { include: { organization: true } } },
-      },
-    },
-  });
+  const campaign = await getCampaignForActivation(campaignId);
 
   if (!campaign) return { kind: "failed", reason: "Campaign not found" };
   if (campaign.status !== "draft") {
@@ -89,21 +86,16 @@ export async function activateCampaign(
 
   await Promise.all(
     campaign.lineItems.map((lineItem) =>
-      db.payout.create({
-        data: {
-          campaignId: campaign.id,
-          lineItemId: lineItem.id,
-          currency: snapshotPayoutCurrency(campaign),
-        },
+      createPayoutRecord({
+        campaignId: campaign.id,
+        lineItemId: lineItem.id,
+        currency: snapshotPayoutCurrency(campaign),
       }),
     ),
   );
 
-  const flipped = await db.campaign.updateMany({
-    where: { id: campaign.id, status: "draft" },
-    data: { status: "active" },
-  });
-  if (flipped.count === 0) {
+  const flipped = await flipCampaignStatus(campaign.id, "draft", "active");
+  if (flipped === 0) {
     return {
       kind: "failed",
       reason: "Campaign was already activated by another request.",
@@ -132,22 +124,12 @@ export async function activateCampaign(
 }
 
 function loadActivatedCampaign(id: string) {
-  return db.campaign.findUnique({
-    where: { id },
-    include: {
-      brand: { include: { organization: true } },
-      lineItems: true,
-    },
-  });
+  return getCampaignWithBrandAndLineItems(id);
 }
 
 type CampaignWithRelations = NonNullable<
-  Awaited<ReturnType<typeof db.campaign.findUnique>>
-> & {
-  brand: { stripeCustomerId: string | null };
-  lineItems: Array<{ amount: number }>;
-  platformFeeAmount: number;
-};
+  Awaited<ReturnType<typeof getCampaignForActivation>>
+>;
 
 function checkPreconditions(
   campaign: CampaignWithRelations,

@@ -2,9 +2,9 @@
 
 import { z } from "zod";
 import { requireAppUrl } from "@/config/app";
+import { getCreatorById } from "@/features/creators/db";
 import { createStripeAccountOnboardingLink } from "@/features/creators/stripe";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const adminCreateOnboardingLinkSchema = z.object({
@@ -16,9 +16,7 @@ export const adminCreateOnboardingLinkAction = adminActionClient
   .action(async ({ parsedInput }) => {
     const { creatorId } = parsedInput;
 
-    const creator = await db.creator.findUnique({
-      where: { id: creatorId },
-    });
+    const creator = await getCreatorById(creatorId);
 
     if (!creator) {
       throw new ActionError("Creator not found");

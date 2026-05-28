@@ -1,9 +1,9 @@
 "use server";
 
+import { getPayoutSelfBillingState } from "@/features/payouts/db";
 import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
 import { retrySelfBilledInvoiceSchema } from "@/features/self-billed-invoices/schemas";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 // See docs/features/self-billed-invoices.md § Failure recovery
@@ -19,10 +19,7 @@ export const adminRetrySelfBilledInvoiceAction = adminActionClient
   .action(async ({ parsedInput }) => {
     const { payoutId } = parsedInput;
 
-    const payout = await db.payout.findUnique({
-      where: { id: payoutId },
-      select: { selfBillingStatus: true, stripeTransferId: true },
-    });
+    const payout = await getPayoutSelfBillingState(payoutId);
 
     if (!payout) {
       throw new ActionError("Payout not found");

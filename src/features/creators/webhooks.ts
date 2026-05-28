@@ -1,6 +1,8 @@
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
-import { getCreatorByStripeAccountId } from "./db";
+import {
+  getCreatorByStripeAccountId,
+  updateCreatorStripeAccountFields,
+} from "./db";
 import { getStripeAccount } from "./stripe";
 import { deriveCreatorStripeAccount } from "./stripe-account";
 
@@ -30,14 +32,11 @@ export async function handleAccountUpdated(stripeAccountId: string) {
     identity?.individual?.id_numbers?.[0]?.type ?? null;
   const taxIdType = businessIdNumberType ?? individualIdNumberType ?? null;
 
-  await db.creator.update({
-    where: { id: creator.id },
-    data: {
-      stripeVerified: isVerified,
-      ...(stripeCurrency ? { currency: stripeCurrency } : {}),
-      taxIdType,
-      taxCountry,
-    },
+  await updateCreatorStripeAccountFields(creator.id, {
+    stripeVerified: isVerified,
+    ...(stripeCurrency ? { currency: stripeCurrency } : {}),
+    taxIdType,
+    taxCountry,
   });
 
   logger.info(

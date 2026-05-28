@@ -3,12 +3,17 @@
 import { addDays } from "date-fns";
 import { z } from "zod";
 import { DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
+import { getBrandPaymentSettings } from "@/features/brands/db";
 import { activateCampaign } from "@/features/campaigns/activate";
 import { cancelCampaign } from "@/features/campaigns/cancel";
 import {
   createCampaign,
   deleteCampaign,
+  deleteCampaignById,
+  flipCampaignStatus,
   getAdminCampaignById,
+  getCampaignStatus,
+  getCampaignWithBrand,
   updateCampaign,
 } from "@/features/campaigns/db";
 import {
@@ -20,9 +25,9 @@ import {
   type CampaignStatus,
   canTransition,
 } from "@/features/campaigns/status";
+import { getPaidInvoiceForCampaign } from "@/features/invoices/db";
 import { releaseAutoPayoutsForCampaign } from "@/features/payouts/release-payout";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 export const adminCreateCampaignAction = adminActionClient
@@ -42,10 +47,7 @@ export const adminCreateCampaignAction = adminActionClient
     });
 
     if (shouldActivate) {
-      const brand = await db.brand.findUnique({
-        where: { id: brandId },
-        select: { paymentTerms: true, autoFinalizeInvoices: true },
-      });
+      const brand = await getBrandPaymentSettings(brandId);
       const paymentTerms = brand?.paymentTerms ?? DEFAULT_PAYMENT_TERMS_DAYS;
       const dueDate = addDays(new Date(), paymentTerms);
 
@@ -55,7 +57,7 @@ export const adminCreateCampaignAction = adminActionClient
       });
 
       if (result.kind === "failed") {
-        await db.campaign.delete({ where: { id: campaign.id } });
+        await deleteCampaignById(campaign.id);
         throw new ActionError(result.reason);
       }
 
@@ -85,10 +87,7 @@ export const adminUpdateCampaignAction = adminActionClient
       data.platformFeeAmount !== undefined;
 
     if (touchesLockedFields) {
-      const existing = await db.campaign.findUnique({
-        where: { id: parsedInput.id },
-        select: { status: true },
-      });
+      const existing = await getCampaignStatus(parsedInput.id);
       if (existing && existing.status !== "draft") {
         throw new ActionError(
           "Campaign is locked. Void the invoice to edit line items, fees, or reference ID.",
@@ -141,10 +140,7 @@ export const adminDeleteCampaignAction = adminActionClient
 export const adminTransitionCampaignStatusAction = adminActionClient
   .inputSchema(transitionCampaignStatusSchema)
   .action(async ({ parsedInput }) => {
-    const existing = await db.campaign.findUnique({
-      where: { id: parsedInput.campaignId },
-      include: { brand: true },
-    });
+    const existing = await getCampaignWithBrand(parsedInput.campaignId);
 
     if (!existing) {
       throw new ActionError("Campaign not found");
@@ -185,22 +181,15 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       if (result.kind === "failed") {
         throw new ActionError(result.reason);
       }
-      return await db.campaign.findUnique({
-        where: { id: parsedInput.campaignId },
-        include: { brand: true },
-      });
+      return await getCampaignWithBrand(parsedInput.campaignId);
     }
 
     // Completion gate: payout release depends on the brand-side invoice being
     // paid, so a campaign cannot move to `completed` until that has happened.
     if (parsedInput.newStatus === "completed") {
-      const paidInvoice = await db.invoice.findFirst({
-        where: {
-          campaignId: parsedInput.campaignId,
-          stripeInvoiceStatus: "paid",
-        },
-        select: { id: true },
-      });
+      const paidInvoice = await getPaidInvoiceForCampaign(
+        parsedInput.campaignId,
+      );
       if (!paidInvoice) {
         throw new ActionError(
           "Campaign cannot be completed until its invoice is paid.",
@@ -210,12 +199,13 @@ export const adminTransitionCampaignStatusAction = adminActionClient
 
     // Atomic update: include current status in where clause to prevent
     // concurrent requests from both succeeding
-    const updated = await db.campaign.updateMany({
-      where: { id: parsedInput.campaignId, status: existing.status },
-      data: { status: parsedInput.newStatus },
-    });
+    const updatedCount = await flipCampaignStatus(
+      parsedInput.campaignId,
+      existing.status as CampaignStatus,
+      parsedInput.newStatus as CampaignStatus,
+    );
 
-    if (updated.count === 0) {
+    if (updatedCount === 0) {
       throw new ActionError(
         "Campaign status was changed by another request. Please refresh and try again.",
       );
@@ -235,8 +225,5 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       }
     }
 
-    return await db.campaign.findUnique({
-      where: { id: parsedInput.campaignId },
-      include: { brand: true },
-    });
+    return await getCampaignWithBrand(parsedInput.campaignId);
   });

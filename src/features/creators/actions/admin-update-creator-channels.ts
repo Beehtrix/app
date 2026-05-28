@@ -2,8 +2,13 @@
 
 import { z } from "zod";
 import { buildChannelUrl } from "@/features/creators/channel-url";
+import {
+  createChannels,
+  deleteChannelsByIds,
+  getCreatorWithChannelIds,
+  updateChannel,
+} from "@/features/creators/db";
 import { channelEntrySchema } from "@/features/creators/schema";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const updateCreatorChannelsSchema = z.object({
@@ -16,10 +21,7 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
   .action(async ({ parsedInput }) => {
     const { organizationId, channels } = parsedInput;
 
-    const creator = await db.creator.findUnique({
-      where: { organizationId },
-      include: { channels: { select: { id: true } } },
-    });
+    const creator = await getCreatorWithChannelIds(organizationId);
     if (!creator) {
       throw new ActionError("Creator not found");
     }
@@ -35,7 +37,7 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
     );
 
     if (toDelete.length) {
-      await db.channel.deleteMany({ where: { id: { in: toDelete } } });
+      await deleteChannelsByIds(toDelete);
     }
     // URL is derived from platform + handle for all platforms with a known
     // pattern. Only "other" allows the client-supplied URL through, since
@@ -45,21 +47,18 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
 
     await Promise.all(
       toUpdate.map((c) =>
-        db.channel.update({
-          where: { id: c.id },
-          data: {
-            platform: c.platform,
-            handle: c.handle,
-            url: resolveUrl(c),
-            followerCount:
-              typeof c.followerCount === "number" ? c.followerCount : null,
-          },
+        updateChannel(c.id, {
+          platform: c.platform,
+          handle: c.handle,
+          url: resolveUrl(c),
+          followerCount:
+            typeof c.followerCount === "number" ? c.followerCount : null,
         }),
       ),
     );
     if (toCreate.length) {
-      await db.channel.createMany({
-        data: toCreate.map((c) => ({
+      await createChannels(
+        toCreate.map((c) => ({
           creatorId: creator.id,
           platform: c.platform,
           handle: c.handle,
@@ -67,7 +66,7 @@ export const adminUpdateCreatorChannelsAction = adminActionClient
           followerCount:
             typeof c.followerCount === "number" ? c.followerCount : null,
         })),
-      });
+      );
     }
 
     return { success: true };

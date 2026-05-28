@@ -1,12 +1,16 @@
 // See docs/features/payouts.md § Settlement math
 import type Stripe from "stripe";
 import {
+  getCampaignPlatformFee,
+  sumCampaignLineItemAmounts,
+} from "@/features/campaigns/db";
+import { getLatestInvoiceForCampaign } from "@/features/invoices/db";
+import {
   getStripeBalanceTransaction,
   getStripeChargeWithBalanceTransaction,
   getStripeInvoiceWithPayments,
 } from "@/features/payouts/stripe";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 
 /**
  * Currencies the platform Stripe balance holds. When the brand invoice is in
@@ -54,10 +58,7 @@ export async function resolveBrandSideSettlement({
   brandCurrency: string;
   lineItemBrandAmountCents: number;
 }): Promise<BrandSideSettlement> {
-  const brandInvoice = await db.invoice.findFirst({
-    where: { campaignId },
-    orderBy: { createdAt: "desc" },
-  });
+  const brandInvoice = await getLatestInvoiceForCampaign(campaignId);
   if (!brandInvoice?.stripeInvoiceId) {
     return {
       kind: "deferred",
@@ -69,18 +70,10 @@ export async function resolveBrandSideSettlement({
   // `src/features/campaigns/activate.ts` (lineItems + platformFeeAmount).
   // Using only the line-item sum as the denominator would attribute the
   // platform-fee portion of the received amount to creators.
-  const [lineItemTotalAgg, campaign] = await Promise.all([
-    db.campaignLineItem.aggregate({
-      where: { campaignId },
-      _sum: { amount: true },
-    }),
-    db.campaign.findUnique({
-      where: { id: campaignId },
-      select: { platformFeeAmount: true },
-    }),
+  const [lineItemTotal, platformFeeAmount] = await Promise.all([
+    sumCampaignLineItemAmounts(campaignId),
+    getCampaignPlatformFee(campaignId),
   ]);
-  const lineItemTotal = lineItemTotalAgg._sum.amount ?? 0;
-  const platformFeeAmount = campaign?.platformFeeAmount ?? 0;
   const brandInvoiceTotal = lineItemTotal + platformFeeAmount;
 
   if (brandInvoiceTotal <= 0) {

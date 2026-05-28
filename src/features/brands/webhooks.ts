@@ -1,14 +1,12 @@
 import type Stripe from "stripe";
+import { getBrandByStripeCustomerId, updateBrand } from "@/features/brands/db";
 import { getFirstStripeTaxId } from "@/features/brands/stripe";
+import type { Prisma } from "@/generated/prisma/client";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 
 /** Sync brand billing fields back from Stripe when an admin edits the Customer in the dashboard. */
 export async function handleBrandCustomerUpdated(customer: Stripe.Customer) {
-  const brand = await db.brand.findFirst({
-    where: { stripeCustomerId: customer.id },
-    select: { id: true, billingAddress: true },
-  });
+  const brand = await getBrandByStripeCustomerId(customer.id);
   if (!brand) {
     logger.info(
       { customerId: customer.id },
@@ -18,7 +16,7 @@ export async function handleBrandCustomerUpdated(customer: Stripe.Customer) {
   }
 
   const address = customer.address ?? null;
-  const data: Parameters<typeof db.brand.update>[0]["data"] = {};
+  const data: Prisma.BrandUpdateInput = {};
 
   if (typeof customer.email === "string") {
     data.billingEmail = customer.email;
@@ -49,7 +47,7 @@ export async function handleBrandCustomerUpdated(customer: Stripe.Customer) {
 
   if (Object.keys(data).length === 0) return;
 
-  await db.brand.update({ where: { id: brand.id }, data });
+  await updateBrand(brand.id, data);
   logger.info(
     { brandId: brand.id, customerId: customer.id, fields: Object.keys(data) },
     "Synced brand from Stripe customer.updated",
@@ -62,19 +60,13 @@ export async function handleBrandCustomerTaxIdChanged(taxId: Stripe.TaxId) {
     typeof taxId.customer === "string" ? taxId.customer : taxId.customer?.id;
   if (!customerId) return;
 
-  const brand = await db.brand.findFirst({
-    where: { stripeCustomerId: customerId },
-    select: { id: true },
-  });
+  const brand = await getBrandByStripeCustomerId(customerId);
   if (!brand) return;
 
   const first = await getFirstStripeTaxId(customerId);
-  await db.brand.update({
-    where: { id: brand.id },
-    data: {
-      taxId: first?.value ?? null,
-      taxIdType: first?.type ?? null,
-    },
+  await updateBrand(brand.id, {
+    taxId: first?.value ?? null,
+    taxIdType: first?.type ?? null,
   });
   logger.info(
     { brandId: brand.id, customerId },

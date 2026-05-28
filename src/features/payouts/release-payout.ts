@@ -1,6 +1,8 @@
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
+  getPayoutForRelease,
+  getPendingPayoutsForAutoRelease,
   setPayoutSelfBillingStatus,
   updatePayoutTransfer,
 } from "@/features/payouts/db";
@@ -16,7 +18,6 @@ import {
 import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
 import { describeStripeFailureOrRef, isStripeError } from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 // See docs/features/payouts.md and docs/features/self-billed-invoices.md
@@ -137,16 +138,7 @@ export async function releasePayout({
 }
 
 function loadPayoutRow(payoutId: string) {
-  return db.payout.findUnique({
-    where: { id: payoutId },
-    include: {
-      lineItem: {
-        include: { creator: { include: { organization: true } } },
-      },
-      campaign: true,
-      selfBilledInvoice: true,
-    },
-  });
+  return getPayoutForRelease(payoutId);
 }
 
 async function load(payoutId: string): Promise<Loaded | ReleasePayoutResult> {
@@ -392,17 +384,7 @@ async function markIssuanceFailed(
 export async function releaseAutoPayoutsForCampaign(
   campaignId: string,
 ): Promise<ReleasePayoutResult[]> {
-  const payouts = await db.payout.findMany({
-    where: { campaignId, stripeTransferId: null },
-    include: {
-      lineItem: {
-        select: {
-          id: true,
-          creator: { select: { id: true, payoutMode: true } },
-        },
-      },
-    },
-  });
+  const payouts = await getPendingPayoutsForAutoRelease(campaignId);
 
   if (payouts.length === 0) {
     logger.info({ campaignId }, "No pending payouts to auto-release");

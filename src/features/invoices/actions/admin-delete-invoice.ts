@@ -1,10 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { getInvoiceById } from "@/features/invoices/db";
+import { deleteInvoiceById, getInvoiceById } from "@/features/invoices/db";
 import { deleteStripeInvoice } from "@/features/invoices/stripe";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const schema = z.object({ invoiceId: z.string().min(1) });
@@ -19,7 +18,7 @@ export const adminDeleteInvoiceAction = adminActionClient
     }
 
     await deleteStripeInvoice(invoice.stripeInvoiceId);
-    await db.invoice.delete({ where: { id: invoiceId } });
+    await deleteInvoiceById(invoiceId);
 
     logger.info({ invoiceId }, "Invoice deleted by admin");
     return { ok: true };

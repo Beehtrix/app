@@ -114,6 +114,42 @@ export async function getInvoicesByBrandId(brandId: string) {
   });
 }
 
+export async function getPaidInvoiceForCampaign(campaignId: string) {
+  return await db.invoice.findFirst({
+    where: { campaignId, stripeInvoiceStatus: "paid" },
+    select: { id: true },
+  });
+}
+
+export async function getLatestInvoiceForCampaign(campaignId: string) {
+  return await db.invoice.findFirst({
+    where: { campaignId },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/** Compact invoice projection for the campaign-detail lifecycle panel. */
+export async function getInvoiceSummaryByCampaignId(campaignId: string) {
+  return await db.invoice.findFirst({
+    where: { campaignId },
+    select: {
+      id: true,
+      stripeInvoiceId: true,
+      stripeInvoiceStatus: true,
+      stripeInvoicePaidAt: true,
+      stripeInvoiceDueDate: true,
+      stripeInvoiceAmountDue: true,
+      stripeInvoiceHostedUrl: true,
+      currency: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function deleteInvoiceById(id: string) {
+  await db.invoice.delete({ where: { id } });
+}
+
 export async function getAllInvoices() {
   return await db.invoice.findMany({
     include: invoiceInclude,

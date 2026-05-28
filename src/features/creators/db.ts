@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/prisma";
 
 /**
@@ -27,6 +28,70 @@ export async function setCreatorStripeBuyerCustomerId(
     data: { stripeBuyerCustomerId },
   });
 }
+
+/** Creators list page: verification, currency, channels, and campaign links. */
+export const getCreatorsWithChannelsAndCampaigns = async () => {
+  return await db.creator.findMany({
+    select: {
+      stripeVerified: true,
+      currency: true,
+      taxCountry: true,
+      organization: { select: { id: true, name: true, createdAt: true } },
+      channels: { select: { platform: true } },
+      campaignLineItems: { select: { campaignId: true } },
+    },
+  });
+};
+
+export const getCreatorById = async (id: string) => {
+  return await db.creator.findUnique({ where: { id } });
+};
+
+export const getCreatorByOrganizationId = async (organizationId: string) => {
+  return await db.creator.findUnique({ where: { organizationId } });
+};
+
+export const getCreatorWithChannelIds = async (organizationId: string) => {
+  return await db.creator.findUnique({
+    where: { organizationId },
+    include: { channels: { select: { id: true } } },
+  });
+};
+
+export const createCreator = async (
+  data: Prisma.CreatorUncheckedCreateInput,
+) => {
+  return await db.creator.create({ data });
+};
+
+export const updateCreatorPayoutMode = async (
+  id: string,
+  payoutMode: "auto" | "manual",
+) => {
+  return await db.creator.update({ where: { id }, data: { payoutMode } });
+};
+
+export const updateCreatorStripeAccountFields = async (
+  id: string,
+  data: Prisma.CreatorUpdateInput,
+) => {
+  return await db.creator.update({ where: { id }, data });
+};
+
+export const deleteChannelsByIds = async (ids: string[]) => {
+  await db.channel.deleteMany({ where: { id: { in: ids } } });
+};
+
+export const updateChannel = async (
+  id: string,
+  data: Prisma.ChannelUpdateInput,
+) => {
+  return await db.channel.update({ where: { id }, data });
+};
+
+export const createChannels = async (data: Prisma.ChannelCreateManyInput[]) => {
+  await db.channel.createMany({ data });
+};
 
 export const getAllCreators = async () => {
   const rows = await db.creator.findMany({

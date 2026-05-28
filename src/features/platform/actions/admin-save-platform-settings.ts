@@ -1,9 +1,9 @@
 "use server";
 
 import { addressSchema } from "@/features/brands/schema";
+import { getPlatform, updatePlatform } from "@/features/platform/db";
 import { platformSettingsSchema } from "@/features/platform/schema";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 export const adminSavePlatformSettingsAction = adminActionClient
@@ -27,7 +27,7 @@ export const adminSavePlatformSettingsAction = adminActionClient
       normalizedAddress = parsed.data;
     }
 
-    const platform = await db.platform.findFirst();
+    const platform = await getPlatform();
     if (!platform) {
       throw new ActionError(
         "No Platform row exists. Run `pnpm script:migrate-admin-org-to-platform` first.",
@@ -35,24 +35,21 @@ export const adminSavePlatformSettingsAction = adminActionClient
     }
 
     try {
-      await db.platform.update({
-        where: { id: platform.id },
-        data: {
-          legalName,
-          contactEmail: contactEmail || null,
-          address: normalizedAddress
-            ? {
-                line1: normalizedAddress.line1,
-                line2: normalizedAddress.line2 ?? null,
-                city: normalizedAddress.city,
-                state: normalizedAddress.state ?? null,
-                postalCode: normalizedAddress.postalCode,
-                country: normalizedAddress.country,
-              }
-            : null,
-          taxId: taxId || null,
-          taxIdType: taxIdType || null,
-        },
+      await updatePlatform(platform.id, {
+        legalName,
+        contactEmail: contactEmail || null,
+        address: normalizedAddress
+          ? {
+              line1: normalizedAddress.line1,
+              line2: normalizedAddress.line2 ?? null,
+              city: normalizedAddress.city,
+              state: normalizedAddress.state ?? null,
+              postalCode: normalizedAddress.postalCode,
+              country: normalizedAddress.country,
+            }
+          : null,
+        taxId: taxId || null,
+        taxIdType: taxIdType || null,
       });
 
       logger.info({ platformId: platform.id }, "Platform settings updated");

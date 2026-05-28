@@ -1,6 +1,21 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/prisma";
 
 const DEFAULT_LIST_LIMIT = 30;
+
+export async function createNotification(
+  data: Prisma.NotificationUncheckedCreateInput,
+) {
+  return await db.notification.create({ data });
+}
+
+export async function getOrganizationOwnerUserIds(organizationId: string) {
+  const owners = await db.member.findMany({
+    where: { organizationId, role: "owner" },
+    select: { userId: true },
+  });
+  return owners.map((o) => o.userId);
+}
 
 /**
  * Prisma's MongoDB connector does not match `readAt: null` against documents

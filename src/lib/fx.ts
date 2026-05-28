@@ -1,5 +1,5 @@
+import { getFxRate, upsertFxRate } from "@/features/fx/db";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 
 const FRANKFURTER_BASE = "https://api.frankfurter.dev/v1";
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -17,7 +17,7 @@ async function fetchFromFrankfurter(base: string): Promise<Rates> {
 
 /** Returns latest rates for `base`, lazily refreshing from frankfurter when stale (>24h). Falls back to stale row on refresh failure, or null if no rates exist. */
 export async function getRatesForBase(base: string): Promise<Rates | null> {
-  const existing = await db.fxRate.findUnique({ where: { base } });
+  const existing = await getFxRate(base);
   const isFresh =
     existing && Date.now() - existing.fetchedAt.getTime() < STALE_AFTER_MS;
 
@@ -27,11 +27,7 @@ export async function getRatesForBase(base: string): Promise<Rates | null> {
 
   try {
     const rates = await fetchFromFrankfurter(base);
-    await db.fxRate.upsert({
-      where: { base },
-      create: { base, rates, fetchedAt: new Date() },
-      update: { rates, fetchedAt: new Date() },
-    });
+    await upsertFxRate(base, rates);
     return rates;
   } catch (error) {
     if (existing) {

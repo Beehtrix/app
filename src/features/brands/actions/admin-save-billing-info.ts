@@ -1,13 +1,16 @@
 "use server";
 
 import { z } from "zod";
-import { isBrandCurrencyLocked } from "@/features/brands/db";
+import {
+  getBrandByOrganizationId,
+  isBrandCurrencyLocked,
+  updateBrand,
+} from "@/features/brands/db";
 import { isEuTaxCountry } from "@/features/brands/eu-tax";
 import { addressSchema, currencySchema } from "@/features/brands/schema";
 import { syncBillingToStripe } from "@/features/brands/stripe";
 import { failStep } from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const adminBillingInfoSchema = z
@@ -49,9 +52,7 @@ export const adminSaveBillingInfoAction = adminActionClient
       autoFinalizeInvoices,
     } = parsedInput;
 
-    const brand = await db.brand.findUnique({
-      where: { organizationId },
-    });
+    const brand = await getBrandByOrganizationId(organizationId);
     if (!brand) {
       throw new ActionError("Brand not found");
     }
@@ -91,24 +92,21 @@ export const adminSaveBillingInfoAction = adminActionClient
     }
 
     try {
-      await db.brand.update({
-        where: { id: brand.id },
-        data: {
-          billingEmail,
-          billingAddress: {
-            line1: billingAddress.line1,
-            line2: billingAddress.line2 ?? null,
-            city: billingAddress.city,
-            state: billingAddress.state ?? null,
-            postalCode: billingAddress.postalCode,
-            country: billingAddress.country,
-          },
-          taxId: taxId || null,
-          taxIdType: taxIdType || null,
-          currency,
-          paymentTerms,
-          autoFinalizeInvoices,
+      await updateBrand(brand.id, {
+        billingEmail,
+        billingAddress: {
+          line1: billingAddress.line1,
+          line2: billingAddress.line2 ?? null,
+          city: billingAddress.city,
+          state: billingAddress.state ?? null,
+          postalCode: billingAddress.postalCode,
+          country: billingAddress.country,
         },
+        taxId: taxId || null,
+        taxIdType: taxIdType || null,
+        currency,
+        paymentTerms,
+        autoFinalizeInvoices,
       });
     } catch (error) {
       failStep("Billing info save", error, { organizationId });

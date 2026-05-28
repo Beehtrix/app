@@ -1,14 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  db: { payout: { findUnique: vi.fn() } },
-}));
-
 vi.mock("@/features/creators/buyer-customer", () => ({
   ensurePlatformBuyerCustomer: vi.fn(),
 }));
 
 vi.mock("@/features/payouts/db", () => ({
+  getPayoutForIssuance: vi.fn(),
   setPayoutSelfBillingStatus: vi.fn(),
 }));
 
@@ -29,10 +26,12 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
-import { setPayoutSelfBillingStatus } from "@/features/payouts/db";
+import {
+  getPayoutForIssuance,
+  setPayoutSelfBillingStatus,
+} from "@/features/payouts/db";
 import { tagTransferWithSelfBilledInvoice } from "@/features/payouts/stripe";
 import { getPlatform } from "@/features/platform/db";
-import { db } from "@/lib/prisma";
 import { issueSelfBilledInvoice } from "./issue";
 import { issueForPayout } from "./issue-for-payout";
 
@@ -73,7 +72,7 @@ function loadedPlatform() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(db.payout.findUnique).mockResolvedValue(loadedPayout() as never);
+  vi.mocked(getPayoutForIssuance).mockResolvedValue(loadedPayout() as never);
   vi.mocked(getPlatform).mockResolvedValue(loadedPlatform() as never);
   vi.mocked(ensurePlatformBuyerCustomer).mockResolvedValue("cus_buyer_1");
   vi.mocked(issueSelfBilledInvoice).mockResolvedValue({
@@ -95,7 +94,7 @@ describe("issueForPayout", () => {
   });
 
   it("throws and does no work if the payout has no stripeTransferId", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(
+    vi.mocked(getPayoutForIssuance).mockResolvedValue(
       loadedPayout({ stripeTransferId: null }) as never,
     );
 
@@ -108,7 +107,7 @@ describe("issueForPayout", () => {
   });
 
   it("throws if creator-side settlement amount/currency is missing", async () => {
-    vi.mocked(db.payout.findUnique).mockResolvedValue(
+    vi.mocked(getPayoutForIssuance).mockResolvedValue(
       loadedPayout({ creatorCurrencyAmount: null }) as never,
     );
 

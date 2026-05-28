@@ -1,7 +1,10 @@
 "use server";
 
 import { z } from "zod";
-import { db } from "@/lib/prisma";
+import {
+  getCreatorByOrganizationId,
+  updateCreatorPayoutMode,
+} from "@/features/creators/db";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
 const updateCreatorSettingsSchema = z.object({
@@ -14,17 +17,12 @@ export const adminUpdateCreatorSettingsAction = adminActionClient
   .action(async ({ parsedInput }) => {
     const { organizationId, payoutMode } = parsedInput;
 
-    const creator = await db.creator.findUnique({
-      where: { organizationId },
-    });
+    const creator = await getCreatorByOrganizationId(organizationId);
     if (!creator) {
       throw new ActionError("Creator not found");
     }
 
-    await db.creator.update({
-      where: { id: creator.id },
-      data: { payoutMode },
-    });
+    await updateCreatorPayoutMode(creator.id, payoutMode);
 
     return { success: true };
   });

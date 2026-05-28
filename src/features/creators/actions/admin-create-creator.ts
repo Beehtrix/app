@@ -4,12 +4,12 @@ import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { getOrganizationBySlug } from "@/features/admins/db";
 import { buildChannelUrl } from "@/features/creators/channel-url";
+import { createCreator } from "@/features/creators/db";
 import { createCreatorSchema } from "@/features/creators/schema";
 import { createStripeAccount } from "@/features/creators/stripe";
 import { failStep } from "@/lib/action-errors";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 import { resolveUniqueSlug } from "@/lib/slug";
 
@@ -91,22 +91,19 @@ export const adminCreateCreatorAction = adminActionClient
       // Channels are nested-created atomically: a Creator without channels is
       // invalid by spec.
       try {
-        await db.creator.create({
-          data: {
-            organizationId: organization.id,
-            stripeAccountId,
-            taxCountry: country,
-            channels: {
-              create: channels.map((c) => ({
-                platform: c.platform,
-                handle: c.handle,
-                url:
-                  buildChannelUrl(c.platform, c.handle) ??
-                  (c.url ? c.url : null),
-                followerCount:
-                  typeof c.followerCount === "number" ? c.followerCount : null,
-              })),
-            },
+        await createCreator({
+          organizationId: organization.id,
+          stripeAccountId,
+          taxCountry: country,
+          channels: {
+            create: channels.map((c) => ({
+              platform: c.platform,
+              handle: c.handle,
+              url:
+                buildChannelUrl(c.platform, c.handle) ?? (c.url ? c.url : null),
+              followerCount:
+                typeof c.followerCount === "number" ? c.followerCount : null,
+            })),
           },
         });
       } catch (error) {

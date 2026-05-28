@@ -1,12 +1,20 @@
-import { updateInvoiceStripeFields } from "@/features/invoices/db";
+import {
+  flipCampaignStatus,
+  getCampaignWithInvoicesAndPayouts,
+} from "@/features/campaigns/db";
+import type { CampaignStatus } from "@/features/campaigns/status";
+import {
+  deleteInvoiceById,
+  updateInvoiceStripeFields,
+} from "@/features/invoices/db";
 import {
   deleteStripeInvoice,
   extractStripeInvoiceFields,
   voidStripeInvoice,
 } from "@/features/invoices/stripe";
+import { deletePayoutsByCampaignId } from "@/features/payouts/db";
 import type { Invoice } from "@/generated/prisma/client";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
 export type CancelResult =
@@ -35,10 +43,7 @@ export type CancelResult =
 export async function cancelCampaign(
   campaignId: string,
 ): Promise<CancelResult> {
-  const campaign = await db.campaign.findUnique({
-    where: { id: campaignId },
-    include: { invoices: true, payouts: true },
-  });
+  const campaign = await getCampaignWithInvoicesAndPayouts(campaignId);
 
   if (!campaign) return { kind: "failed", reason: "Campaign not found" };
   if (campaign.status !== "active") {
@@ -69,14 +74,15 @@ export async function cancelCampaign(
   }
 
   if (campaign.payouts.length > 0) {
-    await db.payout.deleteMany({ where: { campaignId } });
+    await deletePayoutsByCampaignId(campaignId);
   }
 
-  const flipped = await db.campaign.updateMany({
-    where: { id: campaignId, status: campaign.status },
-    data: { status: "cancelled" },
-  });
-  if (flipped.count === 0) {
+  const flipped = await flipCampaignStatus(
+    campaignId,
+    campaign.status as CampaignStatus,
+    "cancelled",
+  );
+  if (flipped === 0) {
     return {
       kind: "failed",
       reason:
@@ -109,7 +115,7 @@ async function unwindInvoice(invoice: Invoice): Promise<void> {
         "Stripe draft invoice delete failed; assuming already deleted",
       );
     }
-    await db.invoice.delete({ where: { id: invoice.id } });
+    await deleteInvoiceById(invoice.id);
     return;
   }
 

@@ -3,11 +3,11 @@
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { getOrganizationBySlug } from "@/features/admins/db";
+import { createBrand } from "@/features/brands/db";
 import { createBrandSchema } from "@/features/brands/schema";
 import { createStripeCustomer } from "@/features/brands/stripe";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
-import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 import { resolveUniqueSlug } from "@/lib/slug";
 
@@ -92,23 +92,21 @@ export const adminCreateBrandAction = adminActionClient
         );
       }
 
-      await db.brand.create({
-        data: {
-          organizationId: organization.id,
-          stripeCustomerId,
-          currency,
-          paymentTerms,
-          billingEmail,
-          taxId: taxId ?? null,
-          taxIdType: taxIdType || null,
-          billingAddress: {
-            line1: billingAddress.line1,
-            line2: billingAddress.line2 ?? null,
-            city: billingAddress.city,
-            state: billingAddress.state ?? null,
-            postalCode: billingAddress.postalCode,
-            country: billingAddress.country,
-          },
+      await createBrand({
+        organizationId: organization.id,
+        stripeCustomerId,
+        currency,
+        paymentTerms,
+        billingEmail,
+        taxId: taxId ?? null,
+        taxIdType: taxIdType || null,
+        billingAddress: {
+          line1: billingAddress.line1,
+          line2: billingAddress.line2 ?? null,
+          city: billingAddress.city,
+          state: billingAddress.state ?? null,
+          postalCode: billingAddress.postalCode,
+          country: billingAddress.country,
         },
       });
 

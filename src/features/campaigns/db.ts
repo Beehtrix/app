@@ -105,6 +105,82 @@ export const getAdminCampaignById = async (id: string) => {
   return await db.campaign.findUnique({ where: { id } });
 };
 
+export const getCampaignStatus = async (id: string) => {
+  return await db.campaign.findUnique({
+    where: { id },
+    select: { status: true },
+  });
+};
+
+export const getCampaignWithBrand = async (id: string) => {
+  return await db.campaign.findUnique({
+    where: { id },
+    include: { brand: true },
+  });
+};
+
+export const getCampaignWithBrandAndLineItems = async (id: string) => {
+  return await db.campaign.findUnique({
+    where: { id },
+    include: {
+      brand: { include: { organization: true } },
+      lineItems: true,
+    },
+  });
+};
+
+export const getCampaignForActivation = async (id: string) => {
+  return await db.campaign.findUnique({
+    where: { id },
+    include: {
+      brand: { include: { organization: true } },
+      lineItems: {
+        include: { creator: { include: { organization: true } } },
+      },
+    },
+  });
+};
+
+export const getCampaignWithInvoicesAndPayouts = async (id: string) => {
+  return await db.campaign.findUnique({
+    where: { id },
+    include: { invoices: true, payouts: true },
+  });
+};
+
+export const deleteCampaignById = async (id: string) => {
+  await db.campaign.delete({ where: { id } });
+};
+
+/** Atomic status flip guarded on the current status; returns rows changed. */
+export const flipCampaignStatus = async (
+  id: string,
+  fromStatus: CampaignStatus,
+  toStatus: CampaignStatus,
+) => {
+  const result = await db.campaign.updateMany({
+    where: { id, status: fromStatus },
+    data: { status: toStatus },
+  });
+  return result.count;
+};
+
+export const sumCampaignLineItemAmounts = async (campaignId: string) => {
+  const agg = await db.campaignLineItem.aggregate({
+    where: { campaignId },
+    _sum: { amount: true },
+  });
+  return agg._sum.amount ?? 0;
+};
+
+export const getCampaignPlatformFee = async (campaignId: string) => {
+  const campaign = await db.campaign.findUnique({
+    where: { id: campaignId },
+    select: { platformFeeAmount: true },
+  });
+  return campaign?.platformFeeAmount ?? 0;
+};
+
 export const getAdminCampaignWithRelations = async (id: string) => {
   return await db.campaign.findUnique({
     where: { id },
