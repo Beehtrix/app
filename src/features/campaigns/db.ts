@@ -16,59 +16,6 @@ export const getCampaigns = async () => {
   });
 };
 
-export const getCampaignsByOrganization = async (
-  organizationId: string,
-  options: CampaignSchemaOptions & { organizationType?: "brand" | "creator" },
-) => {
-  const orgType = options.organizationType ?? "brand";
-
-  const where =
-    orgType === "brand"
-      ? { brand: { organizationId } }
-      : {
-          lineItems: { some: { creator: { organizationId } } },
-        };
-
-  return await db.campaign.findMany({
-    where,
-    include: {
-      brand: options.expand?.includes("brand")
-        ? { include: { organization: { select: { name: true } } } }
-        : false,
-    },
-    take: options.pageSize,
-    ...(options.cursor && { skip: 1, cursor: { id: options.cursor } }),
-    orderBy:
-      options.sort && options.order
-        ? { [options.sort]: options.order }
-        : { createdAt: "desc" },
-  });
-};
-
-export const getCampaignById = async (
-  id: string,
-  organizationId: string,
-  options?: Pick<CampaignSchemaOptions, "expand"> & {
-    organizationType?: "brand" | "creator";
-  },
-) => {
-  const orgType = options?.organizationType ?? "brand";
-
-  const where =
-    orgType === "brand"
-      ? { id, brand: { organizationId } }
-      : { id, lineItems: { some: { creator: { organizationId } } } };
-
-  return await db.campaign.findFirst({
-    where,
-    include: {
-      brand: options?.expand?.includes("brand")
-        ? { include: { organization: { select: { name: true } } } }
-        : false,
-    },
-  });
-};
-
 export const getRecentCampaigns = async (
   take: number = 5,
   statuses?: CampaignStatus[],

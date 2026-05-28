@@ -1,8 +1,8 @@
 import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
 import {
+  getPayoutById,
   getPayoutByTransferId,
-  getUnlinkedPayoutByDestination,
   updatePayoutStripeFields,
   updatePayoutTransfer,
 } from "./db";
@@ -12,33 +12,21 @@ export async function handleTransferUpdate(transfer: Stripe.Transfer) {
   const payout = await getPayoutByTransferId(transfer.id);
 
   if (!payout) {
-    const campaignId = transfer.metadata?.campaignId;
-    if (campaignId) {
-      const destination =
-        typeof transfer.destination === "string"
-          ? transfer.destination
-          : transfer.destination?.id;
+    const payoutId = transfer.metadata["payout_id"];
+    const unlinkedPayout = payoutId ? await getPayoutById(payoutId) : null;
 
-      if (destination) {
-        const unlinkedPayout = await getUnlinkedPayoutByDestination(
-          campaignId,
-          destination,
-          transfer.amount,
-        );
-
-        if (unlinkedPayout) {
-          await updatePayoutTransfer(
-            unlinkedPayout.id,
-            transfer.id,
-            extractStripeTransferFields(transfer),
-          );
-          logger.info(
-            { payoutId: unlinkedPayout.id, transferId: transfer.id },
-            "Linked transfer to payout via metadata",
-          );
-          return;
-        }
-      }
+    // Only link a payout that isn't already pointed at a different transfer.
+    if (unlinkedPayout && !unlinkedPayout.stripeTransferId) {
+      await updatePayoutTransfer(
+        unlinkedPayout.id,
+        transfer.id,
+        extractStripeTransferFields(transfer),
+      );
+      logger.info(
+        { payoutId: unlinkedPayout.id, transferId: transfer.id },
+        "Linked transfer to payout via metadata",
+      );
+      return;
     }
 
     logger.warn(

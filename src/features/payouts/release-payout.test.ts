@@ -20,10 +20,6 @@ vi.mock("@/features/payouts/db", () => ({
   updatePayoutTransfer: vi.fn(),
 }));
 
-vi.mock("@/features/payouts/email", () => ({
-  sendPayoutReleasedEmail: vi.fn(),
-}));
-
 vi.mock("@/features/payouts/settlement", () => ({
   readCreatorSettlement: vi.fn(),
   resolveBrandSideSettlement: vi.fn(),
@@ -54,7 +50,6 @@ import {
   setPayoutSelfBillingStatus,
   updatePayoutTransfer,
 } from "@/features/payouts/db";
-import { sendPayoutReleasedEmail } from "@/features/payouts/email";
 import { releasePayout } from "@/features/payouts/release-payout";
 import {
   readCreatorSettlement,
@@ -251,7 +246,6 @@ describe("releasePayout", () => {
     }
     expect(updatePayoutTransfer).not.toHaveBeenCalled();
     expect(issueForPayout).not.toHaveBeenCalled();
-    expect(sendPayoutReleasedEmail).not.toHaveBeenCalled();
     expect(emitAdminEvent).not.toHaveBeenCalled();
   });
 
@@ -286,6 +280,5 @@ describe("releasePayout", () => {
         entityId: "po_1",
       }),
     );
-    expect(sendPayoutReleasedEmail).not.toHaveBeenCalled();
   });
 });

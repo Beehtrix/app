@@ -132,14 +132,6 @@ export async function getPayoutsByCreatorId(creatorId: string) {
   });
 }
 
-export async function getAllPayouts() {
-  return await db.payout.findMany({
-    include: payoutInclude,
-    orderBy: { createdAt: "desc" },
-    take: 1000,
-  });
-}
-
 /** Per-payout admin list shape; eagerly loads everything needed to avoid N+1 follow-up queries. */
 export async function getAllPayoutsForAdminList() {
   return await db.payout.findMany({
@@ -280,12 +272,6 @@ export async function getPayoutById(id: string) {
   });
 }
 
-export async function countPendingPayouts() {
-  return await db.payout.count({
-    where: { stripeTransferId: null },
-  });
-}
-
 /**
  * "Pending release" matches the data-table's `Pending` status: no transfer yet
  * AND the brand-side invoice is paid. Awaiting-payment payouts are excluded —
@@ -351,23 +337,6 @@ export async function getPendingPayoutsByCampaignId(campaignId: string) {
 export async function getPayoutByTransferId(stripeTransferId: string) {
   return await db.payout.findFirst({
     where: { stripeTransferId },
-  });
-}
-
-export async function getUnlinkedPayoutByDestination(
-  campaignId: string,
-  stripeAccountId: string,
-  amount?: number,
-) {
-  return await db.payout.findFirst({
-    where: {
-      campaignId,
-      stripeTransferId: null,
-      lineItem: {
-        ...(amount !== undefined && { amount }),
-        creator: { stripeAccountId },
-      },
-    },
   });
 }
 
