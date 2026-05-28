@@ -31,23 +31,18 @@ export const sessionActionClient = actionClient.use(async ({ next }) => {
   return next({ ctx: { user: session.user, session: session.session } });
 });
 
-export const adminActionClient = actionClient.use(async ({ next }) => {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session?.user) {
-    throw new ActionError("Unauthorized");
-  }
+export const adminActionClient = sessionActionClient.use(
+  async ({ next, ctx }) => {
+    if (ctx.user.role !== "admin") {
+      throw new ActionError("Unauthorized");
+    }
 
-  if (session.user?.role !== "admin") {
-    throw new ActionError("Unauthorized");
-  }
+    const platform = ctx.session.activeOrganizationId
+      ? await db.platform.findUnique({
+          where: { organizationId: ctx.session.activeOrganizationId },
+        })
+      : null;
 
-  const platform = session.session.activeOrganizationId
-    ? await db.platform.findUnique({
-        where: { organizationId: session.session.activeOrganizationId },
-      })
-    : null;
-
-  return next({ ctx: { user: session.user, platform } });
-});
+    return next({ ctx: { platform } });
+  },
+);
