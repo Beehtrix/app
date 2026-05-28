@@ -13,7 +13,7 @@ const PLATFORM_ORDER: Record<string, number> = {
   other: 6,
 };
 
-export default async function OrganizationsPage() {
+export default async function CreatorsPage() {
   await requireAdmin();
 
   const creators = await db.creator.findMany({

@@ -5,7 +5,7 @@ import { db } from "@/lib/prisma";
 
 const UNPAID_STATUSES = ["open", "uncollectible"];
 
-export default async function OrganizationsPage() {
+export default async function BrandsPage() {
   await requireAdmin();
 
   const brands = await db.brand.findMany({
