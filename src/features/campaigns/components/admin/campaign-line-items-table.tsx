@@ -10,6 +10,7 @@ import {
   type UseFieldArrayRemove,
   useWatch,
 } from "react-hook-form";
+import { MoneyInputController } from "@/components/shared/money-input";
 import {
   PLATFORM_LABELS,
   PlatformIcon,
@@ -24,11 +25,6 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import { getCurrencySymbol } from "@/config/currencies";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { formatMoney } from "@/lib/format";
@@ -268,30 +264,10 @@ export function CampaignLineItemsTableEditable({
                 </td>
                 <td className="py-2 pr-3 align-middle">
                   <div className="flex justify-end">
-                    <Controller
+                    <MoneyInputController
                       control={control}
                       name={`lineItems.${index}.amount`}
-                      render={({ field }) => (
-                        <InputGroup className="w-auto">
-                          <InputGroupAddon>{currencySymbol}</InputGroupAddon>
-                          <InputGroupInput
-                            type="number"
-                            value={field.value || ""}
-                            onChange={(e) =>
-                              field.onChange(
-                                e.target.value === ""
-                                  ? 0
-                                  : Number(e.target.value),
-                              )
-                            }
-                            onBlur={field.onBlur}
-                            name={field.name}
-                            ref={field.ref}
-                            placeholder="0.00"
-                            className="min-w-12 text-right text-sm [field-sizing:content]"
-                          />
-                        </InputGroup>
-                      )}
+                      currencySymbol={currencySymbol}
                     />
                   </div>
                 </td>
@@ -356,28 +332,10 @@ export function CampaignLineItemsTableEditable({
             </td>
             <td colSpan={3} className="py-2 pr-3 align-middle">
               <div className="flex justify-end">
-                <Controller
+                <MoneyInputController
                   control={control}
                   name="platformFeeAmount"
-                  render={({ field }) => (
-                    <InputGroup className="w-auto">
-                      <InputGroupAddon>{currencySymbol}</InputGroupAddon>
-                      <InputGroupInput
-                        type="number"
-                        value={field.value || ""}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value === "" ? 0 : Number(e.target.value),
-                          )
-                        }
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                        placeholder="0.00"
-                        className="min-w-12 text-right text-sm [field-sizing:content]"
-                      />
-                    </InputGroup>
-                  )}
+                  currencySymbol={currencySymbol}
                 />
               </div>
             </td>
