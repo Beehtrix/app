@@ -204,14 +204,22 @@ export function CampaignCreatePage({
       setFxRates(data?.rates ?? null);
     },
   });
+  const fetchedBaseRef = React.useRef<string | null>(null);
+  // executeFxFetch from useAction gets a new reference on each render, so it is
+  // intentionally excluded from the deps below. The ref guard also prevents a
+  // refetch for a base currency we've already requested.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see note above
   React.useEffect(() => {
     if (!selectedBrand) {
+      fetchedBaseRef.current = null;
       setFxRates(null);
       return;
     }
+    if (fetchedBaseRef.current === currency) return;
+    fetchedBaseRef.current = currency;
     setFxRates(null);
     executeFxFetch({ base: currency });
-  }, [selectedBrand, currency, executeFxFetch]);
+  }, [selectedBrand, currency]);
 
   const subtotal = lineItemsValue.reduce(
     (sum, li) => sum + (Number(li.amount) || 0),
