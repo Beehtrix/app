@@ -2,14 +2,14 @@ name: Eggflame - Production Deployment
 
 on:
     release:
-        types: [ published ]
+        types: [published]
 
 env:
     PROJECT_ID: eggflame
     PROJECT_NUMBER: 431240483292
-    SERVICE_NAME: app
+    REPO_NAME: app
+    SERVICE_NAME: production
     REGION: europe-west1
-    APP_ENV: production
     IMAGE_TAG: ${{ github.sha }}
     DOMAIN: eggflame.com
 
@@ -46,7 +46,7 @@ jobs:
 
             - name: Build and Push Container
               run: |
-                  IMAGE_NAME="${{env.REGION}}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}/${{ env.APP_ENV }}"
+                  IMAGE_NAME="${{env.REGION}}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}"
                   docker build -t "$IMAGE_NAME:latest" -t "$IMAGE_NAME:$IMAGE_TAG" .
                   docker push "$IMAGE_NAME:latest"
                   docker push "$IMAGE_NAME:$IMAGE_TAG"
@@ -71,18 +71,18 @@ jobs:
               with:
                   service: ${{ env.SERVICE_NAME }}
                   region: ${{ env.REGION }}
-                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{env.SERVICE_NAME }}/${{env.APP_ENV}}:latest
+                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{env.REPO_NAME }}/${{env.SERVICE_NAME}}:latest
                   env_vars: |
-                      NODE_ENV=${{ env.APP_ENV }}
+                      NODE_ENV=production  
                       BETTER_AUTH_URL=https://app.${{ env.DOMAIN }}
                       NEXT_PUBLIC_APP_URL=https://app.${{ env.DOMAIN }}
                       NEXT_PUBLIC_API_URL=https://api.${{ env.DOMAIN }}
                   secrets: |
-                      DATABASE_URL=projects/${{ env.PROJECT_NUMBER }}/secrets/MONGODB_DATABASE_URI:latest
+                      DATABASE_URL=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_MONGODB_DATABASE_URI:latest
                       BETTER_AUTH_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/BETTER_AUTH_SECRET:latest
-                      STRIPE_API_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/STRIPE_API_KEY:latest
-                      STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/STRIPE_WEBHOOK_SECRET:latest
-                      STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/STRIPE_CONNECT_WEBHOOK_SECRET:latest
+                      STRIPE_API_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_API_KEY:latest
+                      STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_PLATFORM_WEBHOOK_SECRET:latest
+                      STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_CONNECT_WEBHOOK_SECRET:latest
                       SCW_ACCESS_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_ACCESS_KEY:latest
                       SCW_SECRET_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_SECRET_KEY:latest
                       SCW_DEFAULT_ORGANIZATION_ID=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_DEFAULT_ORGANIZATION_ID:latest

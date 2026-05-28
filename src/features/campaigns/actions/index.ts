@@ -1,8 +1,6 @@
 export {
   adminCreateCampaignAction,
   adminDeleteCampaignAction,
-  adminGetCampaignAction,
-  adminGetCampaignsAction,
   adminTransitionCampaignStatusAction,
   adminUpdateCampaignAction,
 } from "./admin-campaign";

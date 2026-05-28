@@ -152,7 +152,7 @@ function CellAction({ row }: { row: { original: CampaignWithRelations } }) {
               onClick={() =>
                 execute({
                   id: row.original.id,
-                  organizationId: row.original.brandId,
+                  brandId: row.original.brandId,
                 })
               }
             >

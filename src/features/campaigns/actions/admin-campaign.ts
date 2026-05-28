@@ -7,13 +7,11 @@ import { activateCampaign } from "@/features/campaigns/activate";
 import {
   createCampaign,
   deleteCampaign,
-  getCampaignById,
-  getCampaignsByOrganization,
+  getAdminCampaignById,
   updateCampaign,
 } from "@/features/campaigns/db";
 import {
   createCampaignSchema,
-  getCampaignsSchema,
   transitionCampaignStatusSchema,
   updateCampaignSchema,
 } from "@/features/campaigns/schema";
@@ -25,42 +23,6 @@ import { releaseAutoPayoutsForCampaign } from "@/features/payouts/release-payout
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
-
-export const adminGetCampaignsAction = adminActionClient
-  .inputSchema(
-    getCampaignsSchema.extend({
-      organizationId: z.string(),
-    }),
-  )
-  .action(async ({ parsedInput }) => {
-    const { organizationId, ...filter } = parsedInput;
-
-    const campaigns = await getCampaignsByOrganization(organizationId, filter);
-
-    return campaigns;
-  });
-
-export const adminGetCampaignAction = adminActionClient
-  .inputSchema(
-    z.object({
-      id: z.string(),
-      organizationId: z.string(),
-      expand: z.array(z.enum(["brand"])).optional(),
-    }),
-  )
-  .action(async ({ parsedInput }) => {
-    const campaign = await getCampaignById(
-      parsedInput.id,
-      parsedInput.organizationId,
-      { expand: parsedInput.expand },
-    );
-
-    if (!campaign) {
-      throw new ActionError("Campaign not found");
-    }
-
-    return campaign;
-  });
 
 export const adminCreateCampaignAction = adminActionClient
   .inputSchema(
@@ -150,16 +112,13 @@ export const adminDeleteCampaignAction = adminActionClient
   .inputSchema(
     z.object({
       id: z.string(),
-      organizationId: z.string(),
+      brandId: z.string(),
     }),
   )
   .action(async ({ parsedInput }) => {
-    const existing = await getCampaignById(
-      parsedInput.id,
-      parsedInput.organizationId,
-    );
+    const existing = await getAdminCampaignById(parsedInput.id);
 
-    if (!existing) {
+    if (!existing || existing.brandId !== parsedInput.brandId) {
       throw new ActionError("Campaign not found");
     }
 
@@ -169,10 +128,7 @@ export const adminDeleteCampaignAction = adminActionClient
       );
     }
 
-    const campaign = await deleteCampaign(
-      parsedInput.id,
-      parsedInput.organizationId,
-    );
+    const campaign = await deleteCampaign(parsedInput.id, parsedInput.brandId);
 
     if (!campaign) {
       throw new ActionError("Campaign not found");
