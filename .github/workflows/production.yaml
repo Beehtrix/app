@@ -81,7 +81,7 @@ jobs:
                       DATABASE_URL=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_MONGODB_DATABASE_URI:latest
                       BETTER_AUTH_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/BETTER_AUTH_SECRET:latest
                       STRIPE_API_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_API_KEY:latest
-                      STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_PLATFORM_WEBHOOK_SECRET:latest
+                      STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_WEBHOOK_SECRET:latest
                       STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/PROD_STRIPE_CONNECT_WEBHOOK_SECRET:latest
                       SCW_ACCESS_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_ACCESS_KEY:latest
                       SCW_SECRET_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_SECRET_KEY:latest
