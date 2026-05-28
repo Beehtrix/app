@@ -27,7 +27,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { getCurrencySymbol } from "@/config/currencies";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
-import { formatMoney } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
+import { estimateInCreatorCurrency } from "@/lib/fx";
+import { toCents } from "@/lib/money";
 
 export interface CampaignTableCreator {
   id: string;
@@ -64,19 +66,6 @@ interface EditableProps {
   fxRates: Record<string, number> | null;
 }
 
-function estimatePayoutMajor(
-  amountMajor: number,
-  targetCurrency: string,
-  baseCurrency: string,
-  fxRates: Record<string, number> | null,
-): number | null {
-  if (targetCurrency === baseCurrency) return amountMajor;
-  if (!fxRates) return null;
-  const rate = fxRates[targetCurrency.toUpperCase()];
-  if (!rate) return null;
-  return amountMajor * rate;
-}
-
 function ChannelCell({ creator }: { creator: CampaignTableCreator | null }) {
   if (!creator?.primaryChannel) {
     return <span className="text-muted-foreground">—</span>;
@@ -106,21 +95,18 @@ function EstimateCell({
   baseCurrency: string;
   fxRates: Record<string, number> | null;
 }) {
-  if (targetCurrency === baseCurrency) {
-    return <span className="text-muted-foreground/60">—</span>;
-  }
-  const estimate = estimatePayoutMajor(
-    amount,
-    targetCurrency,
+  const estimateCents = estimateInCreatorCurrency(
+    toCents(amount),
     baseCurrency,
-    fxRates,
+    targetCurrency,
+    fxRates?.[targetCurrency.toUpperCase()] ?? null,
   );
-  if (estimate === null) {
+  if (estimateCents === null) {
     return <span className="text-muted-foreground/60">—</span>;
   }
   return (
     <span className="text-muted-foreground tabular-nums">
-      ~ {formatMoney(estimate, targetCurrency)}
+      ~ {formatCurrency(estimateCents, targetCurrency)}
     </span>
   );
 }
@@ -323,7 +309,7 @@ export function CampaignLineItemsTableEditable({
               colSpan={3}
               className="py-2.5 pr-3 text-right font-medium tabular-nums"
             >
-              {formatMoney(subtotal, campaignCurrency)}
+              {formatCurrency(toCents(subtotal), campaignCurrency)}
             </td>
           </tr>
           <tr className="border-b">
@@ -348,7 +334,7 @@ export function CampaignLineItemsTableEditable({
               colSpan={3}
               className="py-2.5 pr-3 text-right font-semibold tabular-nums"
             >
-              {formatMoney(total, campaignCurrency)}
+              {formatCurrency(toCents(total), campaignCurrency)}
             </td>
           </tr>
         </tfoot>

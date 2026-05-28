@@ -8,6 +8,7 @@ import {
   extractStripeInvoiceFields,
 } from "@/features/invoices/stripe";
 import { logger } from "@/lib/logger";
+import { toCents } from "@/lib/money";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
@@ -28,7 +29,7 @@ export const adminCreateInvoiceAction = adminActionClient
       throw new ActionError("Brand does not have a Stripe customer set up");
     }
 
-    const amountCents = Math.round(amount * 100);
+    const amountCents = toCents(amount);
     const invoiceDescription = description || campaign.name;
 
     const stripeInvoice = await createStripeInvoice({

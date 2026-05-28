@@ -5,6 +5,7 @@ import type {
 } from "@/features/campaigns/schema";
 import type { CampaignStatus } from "@/features/campaigns/status";
 import type { Prisma } from "@/generated/prisma/client";
+import { toCents } from "@/lib/money";
 import { db } from "@/lib/prisma";
 
 export const getCampaigns = async () => {
@@ -217,14 +218,14 @@ export const createCampaign = async (
       currency: brand.currency,
       brandId,
       ...(typeof campaignData.platformFeeAmount === "number" && {
-        platformFeeAmount: Math.round(campaignData.platformFeeAmount * 100),
+        platformFeeAmount: toCents(campaignData.platformFeeAmount),
       }),
       ...(lineItems &&
         lineItems.length > 0 && {
           lineItems: {
             create: lineItems.map((item) => ({
               description: item.description ?? "",
-              amount: Math.round(item.amount * 100),
+              amount: toCents(item.amount),
               creatorId: item.creatorId,
             })),
           },
@@ -256,7 +257,7 @@ export const updateCampaign = async (
   if (data.brief !== undefined) scalarData.brief = data.brief;
   if (data.referenceId !== undefined) scalarData.referenceId = data.referenceId;
   if (typeof data.platformFeeAmount === "number") {
-    scalarData.platformFeeAmount = Math.round(data.platformFeeAmount * 100);
+    scalarData.platformFeeAmount = toCents(data.platformFeeAmount);
   }
   if (Object.keys(scalarData).length > 0) {
     operations.push(db.campaign.update({ where: { id }, data: scalarData }));
@@ -287,7 +288,7 @@ export const updateCampaign = async (
             where: { id: li.id },
             data: {
               description: li.description ?? "",
-              amount: Math.round(li.amount * 100),
+              amount: toCents(li.amount),
               creatorId: li.creatorId,
             },
           }),
@@ -298,7 +299,7 @@ export const updateCampaign = async (
             data: {
               campaignId: id,
               description: li.description ?? "",
-              amount: Math.round(li.amount * 100),
+              amount: toCents(li.amount),
               creatorId: li.creatorId,
             },
           }),

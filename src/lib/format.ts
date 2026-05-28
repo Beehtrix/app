@@ -46,36 +46,32 @@ export function formatDateTime(
   }
 }
 
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>();
+
+/**
+ * Formats a cents amount as currency. Falls back to `<symbol> 12.50` if the
+ * currency code is unknown to Intl. Major-unit callers should convert via
+ * `toCents` (from `@/lib/money`) first — money is cents everywhere.
+ */
 export function formatCurrency(
   amountCents: number,
   currency = "EUR",
   locale?: string,
 ) {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
-}
-
-const moneyFormatterCache = new Map<string, Intl.NumberFormat>();
-
-/**
- * Formats a major-unit amount (e.g. 12.5) as currency. Falls back to
- * `<symbol> 12.50` if the currency code is unknown to Intl.
- */
-export function formatMoney(amount: number, currencyCode: string): string {
-  try {
-    let formatter = moneyFormatterCache.get(currencyCode);
-    if (!formatter) {
-      formatter = new Intl.NumberFormat(undefined, {
+  const code = currency.toUpperCase();
+  const cacheKey = `${locale ?? ""}:${code}`;
+  let formatter = currencyFormatterCache.get(cacheKey);
+  if (!formatter) {
+    try {
+      formatter = new Intl.NumberFormat(locale, {
         style: "currency",
-        currency: currencyCode,
+        currency: code,
         maximumFractionDigits: 2,
       });
-      moneyFormatterCache.set(currencyCode, formatter);
+    } catch {
+      return `${getCurrencySymbol(code)} ${(amountCents / 100).toFixed(2)}`;
     }
-    return formatter.format(amount);
-  } catch {
-    return `${getCurrencySymbol(currencyCode)} ${amount.toFixed(2)}`;
+    currencyFormatterCache.set(cacheKey, formatter);
   }
+  return formatter.format(amountCents / 100);
 }

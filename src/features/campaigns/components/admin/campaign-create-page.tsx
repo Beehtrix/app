@@ -62,7 +62,8 @@ import {
 import { createCampaignSchema } from "@/features/campaigns/schema";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
-import { formatMoney } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
+import { toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 type Address = {
@@ -277,8 +278,8 @@ export function CampaignCreatePage({
       ).length;
       return `Resolve ${broken} line item issue${broken === 1 ? "" : "s"} to activate.`;
     }
-    return `Will issue a Stripe invoice to ${selectedBrand?.name ?? "—"} for ${formatMoney(
-      total,
+    return `Will issue a Stripe invoice to ${selectedBrand?.name ?? "—"} for ${formatCurrency(
+      toCents(total),
       currency,
     )}.`;
   })();

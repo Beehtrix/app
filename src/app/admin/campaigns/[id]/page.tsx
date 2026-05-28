@@ -64,14 +64,11 @@ export default async function CampaignDetailPage({
     : await Promise.all(
         campaign.lineItems.map(async (li) => {
           const targetCurrency = li.creator.currency;
-          const estimatedAmountCents =
-            targetCurrency === campaign.currency
-              ? null
-              : await convertCents(
-                  li.amount,
-                  campaign.currency,
-                  targetCurrency,
-                );
+          const estimatedAmountCents = await convertCents(
+            li.amount,
+            campaign.currency,
+            targetCurrency,
+          );
           return {
             id: li.id,
             description: li.description,

@@ -55,6 +55,7 @@ import {
 import { updateCampaignSchema } from "@/features/campaigns/schema";
 import type { Campaign } from "@/generated/prisma/client";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { toMajor } from "@/lib/money";
 
 type BrandWithOrg = {
   paymentTerms: number | null;
@@ -100,11 +101,11 @@ export function EditCampaignForm({
       name: initialData.name,
       brief: initialData.brief || "",
       referenceId: initialData.referenceId || "",
-      platformFeeAmount: initialData.platformFeeAmount / 100,
+      platformFeeAmount: toMajor(initialData.platformFeeAmount),
       lineItems: lineItems.map((li) => ({
         id: li.id,
         description: li.description,
-        amount: li.amount / 100,
+        amount: toMajor(li.amount),
         creatorId: li.creatorId,
       })),
     }),
