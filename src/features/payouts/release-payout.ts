@@ -14,20 +14,10 @@ import {
   extractStripeTransferFields,
 } from "@/features/payouts/stripe";
 import { issueForPayout } from "@/features/self-billed-invoices/issue-for-payout";
-import { describeStripeFailure, stripeRequestRef } from "@/lib/action-errors";
+import { describeStripeFailureOrRef, isStripeError } from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
-
-function isStripeError(e: unknown): e is { type: string } {
-  return (
-    typeof e === "object" &&
-    e !== null &&
-    "type" in e &&
-    typeof (e as { type: unknown }).type === "string" &&
-    (e as { type: string }).type.startsWith("Stripe")
-  );
-}
 
 // See docs/features/payouts.md and docs/features/self-billed-invoices.md
 
@@ -293,8 +283,10 @@ async function executeTransfer(
     });
   } catch (error) {
     if (!isStripeError(error)) throw error;
-    const ref = stripeRequestRef(error);
-    const mapped = describeStripeFailure(error);
+    const { ref, message } = describeStripeFailureOrRef(
+      error,
+      "Stripe Transfer creation failed",
+    );
     logger.error(
       {
         error,
@@ -309,9 +301,7 @@ async function executeTransfer(
     return {
       kind: "transfer_failed",
       payoutId: payout.id,
-      reason:
-        mapped ??
-        `Stripe Transfer creation failed. Contact support with reference ${ref}.`,
+      reason: message,
     };
   }
 

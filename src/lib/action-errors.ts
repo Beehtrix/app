@@ -7,7 +7,7 @@ import { ActionError } from "@/lib/safe-action";
  * making instanceof return false even for a genuine Stripe error. Structural
  * checks on `type`/`code`/`requestId` are stable across bundles.
  */
-function isStripeError(e: unknown): e is {
+export function isStripeError(e: unknown): e is {
   type: string;
   code?: string;
   requestId?: string;
@@ -55,6 +55,27 @@ export function describeStripeFailure(e: unknown): string | null {
 }
 
 /**
+ * Builds the admin-facing message for a failed Stripe call: mapped copy when available,
+ * otherwise a support-reference fallback. Returns the `ref` too so callers can log it for
+ * correlation (the ref is stable for Stripe errors but a fresh UUID otherwise, so it must
+ * be computed once and shared between the log line and the message).
+ * `failurePrefix` precedes both forms, e.g. `"Stripe Transfer creation failed"`.
+ * Pass `mapped` explicitly when the call site has more specific copy; omit to fall back to `describeStripeFailure(e)`.
+ */
+export function describeStripeFailureOrRef(
+  e: unknown,
+  failurePrefix: string,
+  mapped?: string | null,
+): { ref: string; message: string } {
+  const ref = stripeRequestRef(e);
+  const resolved = mapped === undefined ? describeStripeFailure(e) : mapped;
+  const message = resolved
+    ? `${failurePrefix}: ${resolved}`
+    : `${failurePrefix}. Contact support with reference ${ref}.`;
+  return { ref, message };
+}
+
+/**
  * Throws an admin-actionable ActionError for a failed step. Logs full detail under `ref` for support correlation; admin sees mapped copy or a generic reference message, never raw SDK prose.
  * Pass `mapped` explicitly when the call site has more specific copy; omit to fall back to `describeStripeFailure(error)`.
  */
@@ -64,13 +85,11 @@ export function failStep(
   context: Record<string, unknown>,
   mapped?: string | null,
 ): never {
-  const ref = stripeRequestRef(e);
-  logger.error({ error: e, ref, step, ...context }, `${step} failed`);
-  const resolved = mapped === undefined ? describeStripeFailure(e) : mapped;
-  if (resolved) {
-    throw new ActionError(`${step} failed: ${resolved}`);
-  }
-  throw new ActionError(
-    `${step} failed. Contact support with reference ${ref}.`,
+  const { ref, message } = describeStripeFailureOrRef(
+    e,
+    `${step} failed`,
+    mapped,
   );
+  logger.error({ error: e, ref, step, ...context }, `${step} failed`);
+  throw new ActionError(message);
 }
