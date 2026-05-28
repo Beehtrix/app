@@ -8,9 +8,8 @@ import {
 } from "@/components/ui/animated-tabs";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeleteOrganizationSection } from "@/features/admins/components/delete-organization-section";
-import { EditOrganizationForm } from "@/features/admins/components/edit-organization-form";
 import { PeopleDataTable } from "@/features/admins/components/people-data-table";
-import { StripeBillingCard } from "@/features/brands/components/admin/stripe-billing-card";
+import { BrandOverviewForm } from "@/features/brands/components/admin/brand-overview-form";
 import { getBrandDetail, isBrandCurrencyLocked } from "@/features/brands/db";
 import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/campaigns-sub-data-table";
 import { requireAdmin } from "@/lib/auth-helpers";
@@ -46,7 +45,7 @@ export default async function BrandDetailPage({
       <AnimatedTabs
         defaultValue="overview"
         urlParam="tab"
-        tabs={["overview", "people", "campaigns", "billing", "danger"]}
+        tabs={["overview", "people", "campaigns", "danger"]}
         className="w-full space-y-6"
       >
         <div className="border-b border-border/60">
@@ -60,18 +59,23 @@ export default async function BrandDetailPage({
               Campaigns
               <TabCount>{brand.campaigns.length}</TabCount>
             </TabsTrigger>
-            <TabsTrigger value="billing">Billing</TabsTrigger>
             <TabsTrigger value="danger">Danger Zone</TabsTrigger>
           </TabsList>
         </div>
 
         <AnimatedTabsContent value="overview">
-          <EditOrganizationForm
-            initialData={{
-              id: org.id,
-              name: org.name,
-              type: "brand",
-            }}
+          <BrandOverviewForm
+            organizationId={org.id}
+            name={org.name}
+            stripeCustomerId={brand.stripeCustomerId}
+            billingEmail={brand.billingEmail}
+            billingAddress={brand.billingAddress}
+            taxId={brand.taxId}
+            taxIdType={brand.taxIdType}
+            currency={brand.currency}
+            currencyLocked={currencyLocked}
+            paymentTerms={brand.paymentTerms}
+            autoFinalizeInvoices={brand.autoFinalizeInvoices}
           />
         </AnimatedTabsContent>
 
@@ -95,21 +99,6 @@ export default async function BrandDetailPage({
             }))}
             relatedLabel="Creator"
             newCampaignBrandId={brand.id}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="billing">
-          <StripeBillingCard
-            organizationId={org.id}
-            stripeCustomerId={brand.stripeCustomerId}
-            billingEmail={brand.billingEmail}
-            billingAddress={brand.billingAddress}
-            taxId={brand.taxId}
-            taxIdType={brand.taxIdType}
-            currency={brand.currency}
-            currencyLocked={currencyLocked}
-            paymentTerms={brand.paymentTerms}
-            autoFinalizeInvoices={brand.autoFinalizeInvoices}
           />
         </AnimatedTabsContent>
 

@@ -51,15 +51,21 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { adminUpdateOrganizationAction } from "@/features/admins/actions";
-import { adminUpdateCreatorChannelsAction } from "@/features/creators/actions";
+import {
+  adminUpdateCreatorChannelsAction,
+  adminUpdateCreatorSettingsAction,
+} from "@/features/creators/actions";
 import { canDeleteChannel } from "@/features/creators/channel-rules";
 import { channelEntrySchema } from "@/features/creators/schema";
+import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { StripeConnectSection } from "./stripe-connect-section";
 
 const schema = z.object({
   id: z.string(),
   name: z.string().min(2, "Name must be at least 2 characters"),
+  payoutMode: z.enum(["auto", "manual"]),
   channels: z.array(channelEntrySchema),
 });
 
@@ -67,7 +73,11 @@ type FormValues = z.infer<typeof schema>;
 
 interface CreatorOverviewFormProps {
   organizationId: string;
+  creatorId: string;
   name: string;
+  payoutMode: string;
+  stripeAccountId: string | null;
+  stripeStatus: CreatorStripeAccount | null;
   channels: Array<{
     id: string;
     platform: ChannelPlatform;
@@ -79,7 +89,11 @@ interface CreatorOverviewFormProps {
 
 export function CreatorOverviewForm({
   organizationId,
+  creatorId,
   name,
+  payoutMode,
+  stripeAccountId,
+  stripeStatus,
   channels,
 }: CreatorOverviewFormProps) {
   const router = useRouter();
@@ -88,6 +102,7 @@ export function CreatorOverviewForm({
   const defaultValues: FormValues = {
     id: organizationId,
     name,
+    payoutMode: (payoutMode as "auto" | "manual") ?? "manual",
     channels: channels.map((c) => ({
       id: c.id,
       platform: c.platform,
@@ -120,6 +135,14 @@ export function CreatorOverviewForm({
       },
     },
   );
+  const { executeAsync: updateSettings } = useAction(
+    adminUpdateCreatorSettingsAction,
+    {
+      onError: ({ error }) => {
+        toast.error(error.serverError ?? "Failed to update payout mode");
+      },
+    },
+  );
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const isDirty = form.formState.isDirty;
@@ -134,6 +157,7 @@ export function CreatorOverviewForm({
     try {
       const detailsDirty = Boolean(dirtyFields.name);
       const channelsDirty = Boolean(dirtyFields.channels);
+      const payoutModeDirty = Boolean(dirtyFields.payoutMode);
 
       if (detailsDirty) {
         await updateOrg({
@@ -145,6 +169,12 @@ export function CreatorOverviewForm({
         await updateChannels({
           organizationId: values.id,
           channels: values.channels,
+        });
+      }
+      if (payoutModeDirty) {
+        await updateSettings({
+          organizationId: values.id,
+          payoutMode: values.payoutMode,
         });
       }
       form.reset(values);
@@ -305,6 +335,48 @@ export function CreatorOverviewForm({
           </Button>
         </div>
       </SectionShell>
+
+      <Separator />
+
+      <SectionShell
+        title="Payout mode"
+        description="How payouts are released after deliverables are approved."
+      >
+        <FieldSet>
+          <FieldGroup>
+            <Controller
+              control={form.control}
+              name="payoutMode"
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel>Mode</FieldLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger className="max-w-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="manual">Manual</SelectItem>
+                      <SelectItem value="auto">Automatic</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Automatic releases payouts as soon as a deliverable is
+                    approved. Manual requires admin sign-off.
+                  </p>
+                </Field>
+              )}
+            />
+          </FieldGroup>
+        </FieldSet>
+      </SectionShell>
+
+      <Separator />
+
+      <StripeConnectSection
+        creatorId={creatorId}
+        stripeAccountId={stripeAccountId}
+        stripeStatus={stripeStatus}
+      />
 
       <StickyFooter>
         <StickyFooterStatus

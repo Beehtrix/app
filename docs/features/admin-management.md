@@ -14,9 +14,9 @@ Admin panel for creating and managing brands and creators at `/admin/brands` and
 
 ### Brand Detail Page (`/admin/brands/[id]`)
 
-Tabs: Profile (name/slug), Members, Invitations, Campaigns, Billing, Danger Zone.
+Tabs: Overview, People, Campaigns, Danger Zone.
 
-**Billing tab** includes: address, tax ID, payment terms (days), and a Stripe Customer status card. Saved via `adminSaveBillingInfoAction`, which syncs to Stripe and enforces the [brand-currency lock](./invoices.md#brand-currency).
+**Overview tab** is a single form (`brand-overview-form.tsx`) covering the brand name plus all billing: Stripe Customer status card, billing address, tax ID, currency, payment terms (days), and the auto-finalize toggle. On submit it dispatches per-dirty-slice — name via `adminUpdateOrganizationAction`, billing via `adminSaveBillingInfoAction` (which syncs to Stripe and enforces the [brand-currency lock](./invoices.md#brand-currency)). One shared validation/save button: billing fields are required, so a brand with no billing yet must complete them before any save (including a rename) goes through.
 
 ## Creator Management
 
@@ -29,11 +29,11 @@ Tabs: Profile (name/slug), Members, Invitations, Campaigns, Billing, Danger Zone
 
 ### Creator Detail Page (`/admin/creators/[id]`)
 
-Tabs: Profile (name/slug), Members, Invitations, Campaigns, Settings, Stripe, Danger Zone.
+Tabs: Overview, People, Campaigns, Danger Zone.
 
-**Settings tab** — payout mode (auto/manual) and the **Channels** list (a dynamic list of `{ platform, handle, url?, followerCount? }` entries, persisted to the `Channel` collection — one row per entry, related to `Creator` by `creatorId`). Saved via `adminUpdateCreatorSettingsAction` (mode) and `adminUpdateCreatorChannelsAction` (channels). The trash button on the last remaining channel row is disabled with a tooltip explaining the at-least-one-channel invariant — enforced by `canDeleteChannel` in `features/eligibility/eligibility.ts` and by the server action.
+**Overview tab** is a single form (`creator-overview-form.tsx`) covering the creator name, the **Channels** list, and payout mode. Channels are a dynamic list of `{ platform, handle, url?, followerCount? }` entries, persisted to the `Channel` collection — one row per entry, related to `Creator` by `creatorId`. On submit it dispatches per-dirty-slice — name via `adminUpdateOrganizationAction`, channels via `adminUpdateCreatorChannelsAction`, payout mode (auto/manual) via `adminUpdateCreatorSettingsAction`. The trash button on the last remaining channel row is disabled with a tooltip explaining the at-least-one-channel invariant — enforced by `canDeleteChannel` and by the server action.
 
-**Stripe tab** — read-only Stripe Connect account status, onboarding progress, pending requirements. Includes a **"Generate onboarding link"** button (`adminCreateOnboardingLinkAction`) that creates a fresh `account_onboarding` link via Stripe and copies the URL to the admin's clipboard for sharing with the creator. A separate `adminCreateDashboardLinkAction` opens the creator's Express dashboard.
+Below the form, **Stripe Connect** (`stripe-connect-section.tsx`) renders read-only account status, onboarding progress, and pending requirements. Includes a **"Generate onboarding link"** button (`adminCreateOnboardingLinkAction`) that creates a fresh `account_onboarding` link via Stripe and copies the URL to the admin's clipboard for sharing with the creator.
 
 ### Creator List
 
@@ -49,7 +49,7 @@ The creator list table includes a **Stripe verification status** column showing 
 | Brand create action | `features/brands/actions/admin-create-brand.ts` |
 | Billing save action | `features/brands/actions/admin-save-billing-info.ts` |
 | Brand create page | `features/brands/components/admin/brand-create-page.tsx` |
-| Billing card | `features/brands/components/admin/stripe-billing-card.tsx` |
+| Brand overview form (name + billing) | `features/brands/components/admin/brand-overview-form.tsx` |
 | Creator schema | `features/creators/schema.ts` |
 | Creator DB queries | `features/creators/db.ts` |
 | Creator Stripe helpers | `features/creators/stripe.ts` |
@@ -57,8 +57,8 @@ The creator list table includes a **Stripe verification status** column showing 
 | Creator settings action | `features/creators/actions/admin-update-creator-settings.ts` |
 | Creator channels action | `features/creators/actions/admin-update-creator-channels.ts` |
 | Creator onboarding link | `features/creators/actions/admin-create-onboarding-link.ts` |
-| Creator settings section | `features/creators/components/admin/creator-settings-section.tsx` |
-| Creator Stripe card | `features/creators/components/admin/stripe-account-card.tsx` |
+| Creator overview form (name + channels + payout mode) | `features/creators/components/admin/creator-overview-form.tsx` |
+| Creator Stripe Connect section | `features/creators/components/admin/stripe-connect-section.tsx` |
 | Channels schema + actions | `features/channels/` |
 
 ## Platform settings (`/admin/settings`)

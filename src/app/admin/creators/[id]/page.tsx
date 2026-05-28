@@ -12,7 +12,6 @@ import { PeopleDataTable } from "@/features/admins/components/people-data-table"
 import { getAllBrands } from "@/features/brands/db";
 import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/campaigns-sub-data-table";
 import { CreatorOverviewForm } from "@/features/creators/components/admin/creator-overview-form";
-import { PayoutsSection } from "@/features/creators/components/admin/payouts-section";
 import { getCreatorDetail } from "@/features/creators/db";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { requireAdmin } from "@/lib/auth-helpers";
@@ -58,7 +57,7 @@ export default async function CreatorDetailPage({
       <AnimatedTabs
         defaultValue="overview"
         urlParam="tab"
-        tabs={["overview", "people", "campaigns", "payouts", "danger"]}
+        tabs={["overview", "people", "campaigns", "danger"]}
         className="w-full space-y-6"
       >
         <div className="border-b border-border/60">
@@ -72,7 +71,6 @@ export default async function CreatorDetailPage({
               Campaigns
               <TabCount>{org.campaigns.length}</TabCount>
             </TabsTrigger>
-            <TabsTrigger value="payouts">Payouts</TabsTrigger>
             <TabsTrigger value="danger">Danger Zone</TabsTrigger>
           </TabsList>
         </div>
@@ -80,7 +78,11 @@ export default async function CreatorDetailPage({
         <AnimatedTabsContent value="overview">
           <CreatorOverviewForm
             organizationId={org.id}
+            creatorId={creator.id}
             name={org.name}
+            payoutMode={creator.payoutMode}
+            stripeAccountId={creator.stripeAccountId}
+            stripeStatus={stripeStatus}
             channels={creator.channels}
           />
         </AnimatedTabsContent>
@@ -101,16 +103,6 @@ export default async function CreatorDetailPage({
             }))}
             relatedLabel="Brand"
             showNewCampaignButton={false}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="payouts">
-          <PayoutsSection
-            organizationId={org.id}
-            creatorId={creator.id}
-            payoutMode={creator.payoutMode}
-            stripeAccountId={creator.stripeAccountId}
-            stripeStatus={stripeStatus}
           />
         </AnimatedTabsContent>
 

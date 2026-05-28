@@ -1,152 +1,16 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
-import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { stripeDashboardUrl } from "@/config/stripe";
-import {
-  adminCreateOnboardingLinkAction,
-  adminUpdateCreatorSettingsAction,
-} from "@/features/creators/actions";
+import { adminCreateOnboardingLinkAction } from "@/features/creators/actions";
 import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
 import { cn } from "@/lib/utils";
 
-const payoutModeSchema = z.object({
-  payoutMode: z.enum(["auto", "manual"]),
-});
-
-type PayoutModeValues = z.infer<typeof payoutModeSchema>;
-
-interface PayoutsSectionProps {
-  organizationId: string;
-  creatorId: string;
-  payoutMode: string;
-  stripeAccountId: string | null;
-  stripeStatus: CreatorStripeAccount | null;
-}
-
-export function PayoutsSection({
-  organizationId,
-  creatorId,
-  payoutMode,
-  stripeAccountId,
-  stripeStatus,
-}: PayoutsSectionProps) {
-  return (
-    <div className="space-y-8">
-      <PayoutModeSection
-        organizationId={organizationId}
-        payoutMode={payoutMode}
-      />
-      <StripeConnectSection
-        creatorId={creatorId}
-        stripeAccountId={stripeAccountId}
-        stripeStatus={stripeStatus}
-      />
-    </div>
-  );
-}
-
-function PayoutModeSection({
-  organizationId,
-  payoutMode,
-}: {
-  organizationId: string;
-  payoutMode: string;
-}) {
-  const router = useRouter();
-
-  const form = useForm<PayoutModeValues>({
-    resolver: zodResolver(payoutModeSchema),
-    defaultValues: {
-      payoutMode: (payoutMode as "auto" | "manual") ?? "manual",
-    },
-  });
-
-  const { executeAsync, status } = useAction(adminUpdateCreatorSettingsAction, {
-    onSuccess: () => {
-      form.reset(form.getValues());
-      toast.success("Payout mode saved");
-      router.refresh();
-    },
-    onError: ({ error }) => {
-      toast.error(error.serverError ?? "Failed to save payout mode");
-    },
-  });
-
-  const isSubmitting = status === "executing";
-  const isDirty = form.formState.isDirty;
-
-  async function onSubmit(values: PayoutModeValues) {
-    if (!isDirty) return;
-    await executeAsync({
-      organizationId,
-      payoutMode: values.payoutMode,
-    });
-  }
-
-  return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
-      <SectionShell
-        title="Payout mode"
-        description="How payouts are released after deliverables are approved."
-        action={
-          <Button
-            type="submit"
-            disabled={isSubmitting || !isDirty}
-            className="px-4"
-          >
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-            Save changes
-          </Button>
-        }
-      >
-        <FieldSet>
-          <FieldGroup>
-            <Controller
-              control={form.control}
-              name="payoutMode"
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel>Mode</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="max-w-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="manual">Manual</SelectItem>
-                      <SelectItem value="auto">Automatic</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Automatic releases payouts as soon as a deliverable is
-                    approved. Manual requires admin sign-off.
-                  </p>
-                </Field>
-              )}
-            />
-          </FieldGroup>
-        </FieldSet>
-      </SectionShell>
-    </form>
-  );
-}
-
-function StripeConnectSection({
+export function StripeConnectSection({
   creatorId,
   stripeAccountId,
   stripeStatus,
