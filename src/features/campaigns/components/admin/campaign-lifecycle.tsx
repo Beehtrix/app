@@ -18,7 +18,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { adminTransitionCampaignStatusAction } from "@/features/campaigns/actions";
+import {
+  adminDeleteCampaignAction,
+  adminTransitionCampaignStatusAction,
+} from "@/features/campaigns/actions";
 import {
   type CampaignStatus,
   getNextStatuses,
@@ -465,22 +468,56 @@ function useTransition() {
 }
 
 export function CancelCampaignButton({ campaign }: { campaign: Campaign }) {
-  const { execute, status } = useTransition();
-  const isPending = status === "executing";
+  const router = useRouter();
+  const isDraft = campaign.status === "draft";
+
+  const transition = useAction(adminTransitionCampaignStatusAction, {
+    onSuccess: () => {
+      toast.success("Campaign cancelled");
+      router.refresh();
+    },
+    onError: ({ error }) => {
+      toast.error(error.serverError || "Failed to cancel campaign");
+    },
+  });
+
+  const remove = useAction(adminDeleteCampaignAction, {
+    onSuccess: () => {
+      toast.success("Draft campaign deleted");
+      router.push("/admin/campaigns");
+    },
+    onError: ({ error }) => {
+      toast.error(error.serverError || "Failed to delete campaign");
+    },
+  });
+
+  // Drafts are deleted; active campaigns are cancelled (with invoice/payout
+  // unwind). Completed/cancelled campaigns expose neither action.
   const canCancel = getNextStatuses(campaign.status as CampaignStatus).includes(
     "cancelled",
   );
+  if (!isDraft && !canCancel) return null;
 
-  if (!canCancel) return null;
+  const isPending =
+    transition.status === "executing" || remove.status === "executing";
 
   return (
     <ConfirmDialog
-      title="Cancel this campaign?"
-      description="The campaign will be marked as cancelled. This action cannot be undone."
-      confirmLabel="Cancel campaign"
+      title={isDraft ? "Delete this draft?" : "Cancel this campaign?"}
+      description={
+        isDraft
+          ? "This draft campaign will be permanently deleted. This action cannot be undone."
+          : "The brand invoice will be voided (or deleted if still a draft) and any pending creator payouts removed. A paid invoice must be refunded in Stripe first. This action cannot be undone."
+      }
+      confirmLabel={isDraft ? "Delete draft" : "Cancel campaign"}
       variant="destructive"
       onConfirm={() =>
-        execute({ campaignId: campaign.id, newStatus: "cancelled" })
+        isDraft
+          ? remove.execute({ id: campaign.id, brandId: campaign.brandId })
+          : transition.execute({
+              campaignId: campaign.id,
+              newStatus: "cancelled",
+            })
       }
       isPending={isPending}
       trigger={
@@ -490,7 +527,7 @@ export function CancelCampaignButton({ campaign }: { campaign: Campaign }) {
           size="sm"
           className="text-muted-foreground hover:text-destructive"
         >
-          Cancel campaign
+          {isDraft ? "Delete draft" : "Cancel campaign"}
         </Button>
       }
     />

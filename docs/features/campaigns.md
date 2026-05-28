@@ -17,13 +17,17 @@ The campaign's `currency` is **snapshotted from `Brand.currency` at creation tim
 
 ## Status Lifecycle
 
-Campaigns follow a strict state machine: `draft -> active -> completed`. Transitions are enforced in application code -- skipping steps or going backwards is not allowed.
+Campaigns follow a strict state machine: `draft -> active -> completed`, with `cancelled` reachable only from `active`. Transitions are enforced in application code -- skipping steps or going backwards is not allowed.
 
 ```
 draft -> active -> completed
+            \
+             \--> cancelled
 ```
 
 The `active -> completed` transition additionally requires the brand-side invoice for the campaign to be `paid`. The completion button is disabled in the UI until that is true, and `adminTransitionCampaignStatusAction` re-checks it on the server. This gate exists because payout release depends on campaign completion, and releasing a payout before the brand has paid would put Eggflame in the red.
+
+`completed` and `cancelled` are terminal. **Draft campaigns are deleted, not cancelled** — there is no invoice or payout to unwind, so `draft -> cancelled` is not a valid transition; the lifecycle's "Cancel campaign" button on a draft instead deletes the row via `adminDeleteCampaignAction` and redirects to the campaign list. Cancelling an **active** campaign keeps the row for audit and unwinds its billing — see **Cancellation Flow** below.
 
 ### Status Module
 
@@ -52,12 +56,25 @@ When a campaign transitions from draft to active (either via the Activate button
 3. Creates a Stripe invoice for the brand for `sum(lineItems.amount) + platformFeeAmount`
 4. Sets `days_until_due` from the brand's `paymentTerms` (default 30 days)
 5. Includes the campaign `referenceId` in Stripe invoice metadata
-6. Finalizes and sends the invoice via Stripe
+6. Finalizes and sends the invoice via Stripe **only when the brand has `autoFinalizeInvoices` enabled**; otherwise the invoice is left as a Stripe draft (`draftOnly`)
 7. Creates an `Invoice` record in the database
 8. Creates pending `Payout` records for each creator line item
 9. Transitions the campaign to active status
 
 If any step fails, the activation is aborted and no partial state persists. The `ActivateDialog` also prevents activation when no creator line items exist.
+
+When the invoice is left as a draft, Stripe reports `amount_due: 0` until it is finalized, so the lifecycle's "Invoice issued" step displays the computed campaign total instead. The lifecycle then exposes a dedicated **Invoice sent** step with a "Finalize & send invoice" action (`adminFinalizeInvoiceAction`) to finalize the draft and email it to the brand. The subsequent step is labelled "Awaiting payment" until the invoice is `paid`, at which point it reads "Invoice paid". The "Invoice issued" step links to the Stripe dashboard (works for drafts); the customer-facing hosted URL is linked from "Invoice sent".
+
+### Cancellation Flow
+
+`cancelCampaign` (`features/campaigns/cancel.ts`) unwinds an active campaign's billing side effects before flipping status to `cancelled` (drafts are deleted instead, never reaching this path):
+
+1. Refuses up front if the brand invoice is already `paid` (needs a Stripe refund first) or if any payout has a Stripe transfer (needs a transfer reversal first). Per the lifecycle these only occur on `completed` campaigns, which cannot be cancelled, so the payout guard is defensive.
+2. For each brand invoice: deletes it on Stripe if still a draft (drafts cannot be voided), or voids it if `open`/`uncollectible`. Already-`void`/null invoices are skipped.
+3. Deletes the seeded (not-yet-transferred) `Payout` rows for the campaign.
+4. Atomically flips the campaign to `cancelled` (guarded by current status to avoid concurrent double-cancel).
+
+The unwind is retry-safe: a partial failure leaves the invoice in a state the next run skips or re-handles idempotently. The cancellation branch lives in `adminTransitionCampaignStatusAction` alongside activation.
 
 ### Auto-Activate on Creation
 
@@ -122,6 +139,7 @@ Creates a Stripe invoice (with `referenceId` metadata if present) and pending pa
 | [`features/campaigns/status.ts`](../../src/features/campaigns/status.ts) | Status state machine (client-safe) |
 | [`features/campaigns/schemas/`](../../src/features/campaigns/schemas/) | Zod schemas for campaigns and line items |
 | [`features/campaigns/actions/admin-campaign.ts`](../../src/features/campaigns/actions/admin-campaign.ts) | Campaign CRUD + status transition actions |
+| [`features/campaigns/cancel.ts`](../../src/features/campaigns/cancel.ts) | Cancellation unwind: void/delete invoice + drop pending payouts |
 | [`features/campaigns/actions/admin-line-item.ts`](../../src/features/campaigns/actions/admin-line-item.ts) | Line item CRUD actions (draft-only) |
 | [`features/campaigns/db.ts`](../../src/features/campaigns/db.ts) | DB queries including line item CRUD and dashboard stats |
 | [`features/campaigns/components/admin/line-items-card.tsx`](../../src/features/campaigns/components/admin/line-items-card.tsx) | Line items management UI |

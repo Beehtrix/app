@@ -4,6 +4,7 @@ import { addDays } from "date-fns";
 import { z } from "zod";
 import { DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
 import { activateCampaign } from "@/features/campaigns/activate";
+import { cancelCampaign } from "@/features/campaigns/cancel";
 import {
   createCampaign,
   deleteCampaign,
@@ -175,6 +176,19 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       }
 
       return result.campaign;
+    }
+
+    // Cancellation owns its own unwind (void/delete invoice, drop pending
+    // payouts) and refuses irreversible states; it does the status flip itself.
+    if (parsedInput.newStatus === "cancelled") {
+      const result = await cancelCampaign(parsedInput.campaignId);
+      if (result.kind === "failed") {
+        throw new ActionError(result.reason);
+      }
+      return await db.campaign.findUnique({
+        where: { id: parsedInput.campaignId },
+        include: { brand: true },
+      });
     }
 
     // Completion gate: payout release depends on the brand-side invoice being

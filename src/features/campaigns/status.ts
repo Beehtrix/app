@@ -9,7 +9,9 @@ export type CampaignStatus =
   (typeof CampaignStatus)[keyof typeof CampaignStatus];
 
 export const VALID_TRANSITIONS: Record<CampaignStatus, CampaignStatus[]> = {
-  [CampaignStatus.draft]: [CampaignStatus.active, CampaignStatus.cancelled],
+  // Draft campaigns are deleted (adminDeleteCampaignAction), not cancelled —
+  // there is no invoice or payout to unwind and no audit trail worth keeping.
+  [CampaignStatus.draft]: [CampaignStatus.active],
   [CampaignStatus.active]: [CampaignStatus.completed, CampaignStatus.cancelled],
   [CampaignStatus.completed]: [],
   [CampaignStatus.cancelled]: [],

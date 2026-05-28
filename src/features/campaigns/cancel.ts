@@ -1,0 +1,131 @@
+import { updateInvoiceStripeFields } from "@/features/invoices/db";
+import { extractStripeInvoiceFields } from "@/features/invoices/stripe";
+import type { Invoice } from "@/generated/prisma/client";
+import { logger } from "@/lib/logger";
+import { db } from "@/lib/prisma";
+import { stripe } from "@/lib/stripe";
+import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
+
+export type CancelResult =
+  | { kind: "cancelled" }
+  | { kind: "failed"; reason: string };
+
+/**
+ * Cancels an active campaign and unwinds its billing side effects: the
+ * brand-side Stripe invoice is voided (or deleted if still a draft), and the
+ * seeded — but not-yet-transferred — payout rows are removed.
+ *
+ * Draft campaigns are never cancelled; they are deleted outright
+ * (`adminDeleteCampaignAction`), since they carry no invoice, no payouts, and
+ * no audit trail. The state machine reflects this: `draft` cannot transition
+ * to `cancelled`.
+ *
+ * Irreversible states are refused up front rather than half-handled: a paid
+ * invoice needs a refund decision, and a released payout needs a Transfer
+ * reversal. Both are out of scope for cancellation, so the function returns
+ * `{ kind: "failed" }` and asks the admin to resolve the money movement first.
+ *
+ * Per the lifecycle, `completed` is the only status that releases payouts and
+ * issues self-billed invoices, and `completed` campaigns cannot be cancelled —
+ * so in practice the released-payout guard is defensive.
+ */
+export async function cancelCampaign(
+  campaignId: string,
+): Promise<CancelResult> {
+  const campaign = await db.campaign.findUnique({
+    where: { id: campaignId },
+    include: { invoices: true, payouts: true },
+  });
+
+  if (!campaign) return { kind: "failed", reason: "Campaign not found" };
+  if (campaign.status !== "active") {
+    return {
+      kind: "failed",
+      reason: `Campaign cannot be cancelled from status "${campaign.status}"`,
+    };
+  }
+
+  // Pre-flight: refuse irreversible states before touching Stripe or the DB.
+  if (campaign.invoices.some((i) => i.stripeInvoiceStatus === "paid")) {
+    return {
+      kind: "failed",
+      reason:
+        "This campaign's invoice has already been paid. Refund the brand in Stripe before cancelling.",
+    };
+  }
+  if (campaign.payouts.some((p) => p.stripeTransferId)) {
+    return {
+      kind: "failed",
+      reason:
+        "A payout has already been released to a creator. Reverse the transfer in Stripe before cancelling.",
+    };
+  }
+
+  for (const invoice of campaign.invoices) {
+    await unwindInvoice(invoice);
+  }
+
+  if (campaign.payouts.length > 0) {
+    await db.payout.deleteMany({ where: { campaignId } });
+  }
+
+  const flipped = await db.campaign.updateMany({
+    where: { id: campaignId, status: campaign.status },
+    data: { status: "cancelled" },
+  });
+  if (flipped.count === 0) {
+    return {
+      kind: "failed",
+      reason:
+        "Campaign status was changed by another request. Refresh and try again.",
+    };
+  }
+
+  logger.info(
+    {
+      campaignId,
+      invoiceCount: campaign.invoices.length,
+      payoutCount: campaign.payouts.length,
+    },
+    "Campaign cancelled: invoices unwound and pending payouts removed",
+  );
+  return { kind: "cancelled" };
+}
+
+async function unwindInvoice(invoice: Invoice): Promise<void> {
+  const status = invoice.stripeInvoiceStatus;
+
+  if (status === "draft") {
+    // Stripe drafts can't be voided — they're deleted. A retry after a partial
+    // failure re-hits a missing invoice, which we treat as already gone.
+    try {
+      await stripe.invoices.del(invoice.stripeInvoiceId);
+    } catch (error) {
+      logger.warn(
+        { error, stripeInvoiceId: invoice.stripeInvoiceId },
+        "Stripe draft invoice delete failed; assuming already deleted",
+      );
+    }
+    await db.invoice.delete({ where: { id: invoice.id } });
+    return;
+  }
+
+  if (status === "open" || status === "uncollectible") {
+    const voided = await stripe.invoices.voidInvoice(
+      invoice.stripeInvoiceId,
+      {},
+      {
+        idempotencyKey: stripeIdempotencyKey("invoice", invoice.id, {
+          step: "campaign-cancel-void",
+        }),
+      },
+    );
+    await updateInvoiceStripeFields(
+      invoice.id,
+      extractStripeInvoiceFields(voided),
+    );
+    return;
+  }
+
+  // void / null / any other terminal state: nothing to unwind.
+}
