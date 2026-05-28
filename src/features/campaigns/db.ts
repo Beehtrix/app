@@ -241,9 +241,9 @@ export const updateCampaign = async (
   });
 };
 
-export const deleteCampaign = async (id: string, organizationId: string) => {
+export const deleteCampaign = async (id: string, brandId: string) => {
   const existing = await db.campaign.findFirst({
-    where: { id, brand: { organizationId } },
+    where: { id, brandId },
   });
   if (!existing) return null;
 
