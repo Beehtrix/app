@@ -78,5 +78,4 @@ export const dataTableConfig = {
     "isBetween",
     "isRelativeToToday",
   ] as const,
-  joinOperators: ["and", "or"] as const,
 };

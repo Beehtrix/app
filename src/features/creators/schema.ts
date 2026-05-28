@@ -32,12 +32,8 @@ export const channelEntrySchema = z.object({
 
 export type ChannelEntry = z.infer<typeof channelEntrySchema>;
 
-export const createChannelSchema = z.object({
-  platform: channelPlatformSchema,
-  handle: z.string().min(1, "Handle is required"),
-  url: z.url("Invalid URL").optional().or(z.literal("")),
-  followerCount: z.number().int().min(0, "Must be 0 or more").optional(),
-});
+// Same shape as a channel entry, minus the `id` that only existing rows carry.
+export const createChannelSchema = channelEntrySchema.omit({ id: true });
 
 export type CreateChannelInput = z.infer<typeof createChannelSchema>;
 

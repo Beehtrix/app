@@ -1,5 +1,4 @@
 import type {
-  CampaignSchemaOptions,
   CreateCampaignInput,
   UpdateCampaignInput,
 } from "@/features/campaigns/schema";

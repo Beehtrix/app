@@ -229,16 +229,6 @@ export async function deletePayoutsByCampaignId(campaignId: string) {
   await db.payout.deleteMany({ where: { campaignId } });
 }
 
-export async function getCreatorOwnerEmail(
-  creatorOrgId: string,
-): Promise<string | null> {
-  const member = await db.member.findFirst({
-    where: { organizationId: creatorOrgId, role: "owner" },
-    include: { user: { select: { email: true } } },
-  });
-  return member?.user.email ?? null;
-}
-
 export async function getPayoutById(id: string) {
   return await db.payout.findUnique({
     where: { id },

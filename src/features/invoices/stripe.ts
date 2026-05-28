@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
-import { stripe } from "@/lib/stripe";
+import { stripe, stripeEpochToDate } from "@/lib/stripe";
 
 export async function createStripeInvoice({
   stripeCustomerId,
@@ -126,10 +126,8 @@ export function extractStripeInvoiceFields(inv: Stripe.Invoice) {
     stripeInvoiceAmountDue: inv.amount_due,
     stripeInvoiceAmountPaid: inv.amount_paid,
     stripeInvoiceCurrency: inv.currency,
-    stripeInvoicePaidAt: inv.status_transitions?.paid_at
-      ? new Date(inv.status_transitions.paid_at * 1000)
-      : null,
-    stripeInvoiceDueDate: inv.due_date ? new Date(inv.due_date * 1000) : null,
+    stripeInvoicePaidAt: stripeEpochToDate(inv.status_transitions?.paid_at),
+    stripeInvoiceDueDate: stripeEpochToDate(inv.due_date),
     stripeInvoiceHostedUrl: inv.hosted_invoice_url ?? null,
     stripeInvoicePdf: inv.invoice_pdf ?? null,
     stripeInvoiceDescription: description,

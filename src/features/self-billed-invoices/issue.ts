@@ -1,5 +1,6 @@
 // See docs/features/self-billed-invoices.md
 import { logger } from "@/lib/logger";
+import { stripeEpochToDate } from "@/lib/stripe";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 import { createSelfBilledInvoice, findSelfBilledInvoiceByPayoutId } from "./db";
 import { selfBilledInvoiceFooter } from "./footer";
@@ -148,10 +149,7 @@ export async function issueSelfBilledInvoice(
     stripeInvoiceHostedUrl:
       paid.hosted_invoice_url ?? finalized.hosted_invoice_url ?? null,
     stripeInvoicePdf: paid.invoice_pdf ?? finalized.invoice_pdf ?? null,
-    stripeInvoicePaidAt:
-      typeof paid.status_transitions?.paid_at === "number"
-        ? new Date(paid.status_transitions.paid_at * 1000)
-        : null,
+    stripeInvoicePaidAt: stripeEpochToDate(paid.status_transitions?.paid_at),
   });
 
   logger.info(

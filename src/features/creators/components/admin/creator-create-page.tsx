@@ -1,21 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { FormShell } from "@/components/shared/form-shell";
-import {
-  PLATFORM_LABELS,
-  PLATFORM_OPTIONS,
-  PlatformIcon,
-} from "@/components/shared/platform-icon";
-import { Button } from "@/components/ui/button";
 import { CountryCombobox } from "@/components/ui/country-combobox";
 import {
   Field,
@@ -25,13 +19,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { adminCreateCreatorAction } from "@/features/creators/actions";
 import {
   type CreateCreatorInput,
@@ -39,6 +26,7 @@ import {
 } from "@/features/creators/schema";
 import { STRIPE_CONNECT_COUNTRY_OPTIONS } from "@/features/creators/stripe-supported-countries";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { ChannelRowsEditor } from "./channel-rows-editor";
 
 type FormValues = CreateCreatorInput;
 
@@ -59,11 +47,6 @@ export function CreatorCreatePage() {
     resolver: zodResolver(createCreatorSchema),
     defaultValues: emptyDefaults(),
     mode: "onBlur",
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "channels",
   });
 
   const hasSubmittedRef = React.useRef(false);
@@ -228,75 +211,7 @@ export function CreatorCreatePage() {
           title="Channels"
           description="At least one channel is required. Follower counts are pulled later via API."
         >
-          <div className="rounded-md border">
-            <div className="grid grid-cols-[200px_1fr_40px] gap-3 border-b px-3 py-2 font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
-              <span>PLATFORM</span>
-              <span>HANDLE</span>
-              <span />
-            </div>
-
-            {fields.map((row, index) => (
-              <div
-                key={row.id}
-                className="grid grid-cols-[200px_1fr_40px] items-center gap-3 border-b px-3 py-2 last:border-b-0"
-              >
-                <Controller
-                  control={form.control}
-                  name={`channels.${index}.platform`}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="h-9 text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PLATFORM_OPTIONS.map((p) => (
-                          <SelectItem key={p} value={p}>
-                            <span className="inline-flex items-center gap-2">
-                              <PlatformIcon platform={p} size={14} />
-                              {PLATFORM_LABELS[p]}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name={`channels.${index}.handle`}
-                  render={({ field, fieldState }) => (
-                    <Input
-                      {...field}
-                      placeholder="@handle"
-                      aria-invalid={fieldState.invalid || undefined}
-                      className="h-9 text-sm"
-                    />
-                  )}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => remove(index)}
-                  disabled={fields.length === 1}
-                  aria-label="Remove channel"
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            ))}
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full justify-center rounded-none rounded-b-md text-xs text-muted-foreground hover:bg-muted/50"
-              onClick={() => append({ platform: "youtube", handle: "" })}
-            >
-              <Plus className="size-3.5" />
-              Add channel
-            </Button>
-          </div>
+          <ChannelRowsEditor control={form.control} name="channels" />
         </SectionShell>
 
         <FormShell

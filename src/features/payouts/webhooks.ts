@@ -12,7 +12,7 @@ export async function handleTransferUpdate(transfer: Stripe.Transfer) {
   const payout = await getPayoutByTransferId(transfer.id);
 
   if (!payout) {
-    const payoutId = transfer.metadata["payout_id"];
+    const payoutId = transfer.metadata.payout_id;
     const unlinkedPayout = payoutId ? await getPayoutById(payoutId) : null;
 
     // Only link a payout that isn't already pointed at a different transfer.

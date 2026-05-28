@@ -38,7 +38,7 @@ const invoiceInclude = {
   },
 } as const;
 
-export async function createInvoiceRecord(data: {
+export type CreateInvoiceRecordInput = {
   stripeInvoiceId: string;
   brandId: string;
   campaignId: string;
@@ -52,24 +52,12 @@ export async function createInvoiceRecord(data: {
   stripeInvoiceHostedUrl?: string | null;
   stripeInvoicePdf?: string | null;
   stripeInvoiceDescription?: string | null;
-}) {
-  return await db.invoice.create({
-    data: {
-      stripeInvoiceId: data.stripeInvoiceId,
-      brandId: data.brandId,
-      campaignId: data.campaignId,
-      currency: data.currency,
-      stripeInvoiceStatus: data.stripeInvoiceStatus ?? null,
-      stripeInvoiceAmountDue: data.stripeInvoiceAmountDue ?? null,
-      stripeInvoiceAmountPaid: data.stripeInvoiceAmountPaid ?? null,
-      stripeInvoiceCurrency: data.stripeInvoiceCurrency ?? null,
-      stripeInvoicePaidAt: data.stripeInvoicePaidAt ?? null,
-      stripeInvoiceDueDate: data.stripeInvoiceDueDate ?? null,
-      stripeInvoiceHostedUrl: data.stripeInvoiceHostedUrl ?? null,
-      stripeInvoicePdf: data.stripeInvoicePdf ?? null,
-      stripeInvoiceDescription: data.stripeInvoiceDescription ?? null,
-    },
-  });
+};
+
+// Callers build the Stripe-mirror fields via `extractStripeInvoiceFields`,
+// which already coalesces to null, so forward the payload as-is.
+export async function createInvoiceRecord(data: CreateInvoiceRecordInput) {
+  return await db.invoice.create({ data });
 }
 
 export async function updateInvoiceStripeFields(
