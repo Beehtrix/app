@@ -2,14 +2,14 @@ name: Eggflame - Devserver Deployment
 
 on:
     push:
-        branches: [ "main" ]
+        branches: ["main"]
 
 env:
     PROJECT_ID: eggflame
     PROJECT_NUMBER: 431240483292
+    REPO_NAME: app
     SERVICE_NAME: devserver
     REGION: europe-west1
-    APP_ENV: development
     IMAGE_TAG: ${{ github.sha }}
     DOMAIN: eggflame.com
 
@@ -46,7 +46,7 @@ jobs:
 
             - name: Build and Push Container
               run: |
-                  IMAGE_NAME="${{env.REGION}}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}/${{ env.APP_ENV }}"
+                  IMAGE_NAME="${{env.REGION}}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}"
                   docker build -t "$IMAGE_NAME:latest" -t "$IMAGE_NAME:$IMAGE_TAG" .
                   docker push "$IMAGE_NAME:latest"
                   docker push "$IMAGE_NAME:$IMAGE_TAG"
@@ -71,9 +71,9 @@ jobs:
               with:
                   service: ${{ env.SERVICE_NAME }}
                   region: ${{ env.REGION }}
-                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID}}/${{env.SERVICE_NAME }}/${{env.APP_ENV}}:latest
+                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID}}/${{env.REPO_NAME }}/${{env.SERVICE_NAME}}:latest
                   env_vars: |
-                      NODE_ENV=${{ env.APP_ENV }}
+                      NODE_ENV=development
                       BETTER_AUTH_URL=https://dev.${{ env.DOMAIN }}
                       NEXT_PUBLIC_APP_URL=https://dev.${{ env.DOMAIN }}
                       NEXT_PUBLIC_API_URL=https://api-dev.${{ env.DOMAIN }}
