@@ -40,15 +40,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  adminCreateCampaignAction,
-  getCampaignFxRatesAction,
-} from "@/features/campaigns/actions";
+import { adminCreateCampaignAction } from "@/features/campaigns/actions";
 import {
   CampaignLineItemsTableEditable,
   type CampaignTableCreator,
 } from "@/features/campaigns/components/admin/campaign-line-items-table";
 import { createCampaignSchema } from "@/features/campaigns/schema";
+import { useCampaignFxRates } from "@/features/campaigns/use-campaign-fx-rates";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { formatCurrency } from "@/lib/format";
@@ -178,37 +176,7 @@ export function CampaignCreatePage({
     [brands, brandId],
   );
   const currency = selectedBrand?.currency ?? "USD";
-
-  // FX rates for the currently selected brand currency. Refetches when the
-  // brand (and therefore currency) changes. Rate map is null until rates have
-  // arrived, which is fine — the table renders "—" in that case.
-  const [fxRates, setFxRates] = React.useState<Record<string, number> | null>(
-    null,
-  );
-  const { execute: executeFxFetch } = useAction(getCampaignFxRatesAction, {
-    onSuccess: ({ data, input }) => {
-      // Stale-response guard: if the brand changed after the request fired,
-      // ignore the result.
-      if (input.base.toUpperCase() !== currency.toUpperCase()) return;
-      setFxRates(data?.rates ?? null);
-    },
-  });
-  const fetchedBaseRef = React.useRef<string | null>(null);
-  // executeFxFetch from useAction gets a new reference on each render, so it is
-  // intentionally excluded from the deps below. The ref guard also prevents a
-  // refetch for a base currency we've already requested.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see note above
-  React.useEffect(() => {
-    if (!selectedBrand) {
-      fetchedBaseRef.current = null;
-      setFxRates(null);
-      return;
-    }
-    if (fetchedBaseRef.current === currency) return;
-    fetchedBaseRef.current = currency;
-    setFxRates(null);
-    executeFxFetch({ base: currency });
-  }, [selectedBrand, currency]);
+  const fxRates = useCampaignFxRates(selectedBrand ? currency : null);
 
   const subtotal = lineItemsValue.reduce(
     (sum, li) => sum + (Number(li.amount) || 0),
