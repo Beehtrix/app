@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
 import {
-  type Control,
   Controller,
-  type FieldValues,
   type Resolver,
   useFieldArray,
   useForm,
@@ -221,7 +219,7 @@ export function EditCampaignForm({
           description="One row per creator engagement. Platform fee is editable below."
         >
           <CampaignLineItemsTableEditable
-            control={form.control as unknown as Control<FieldValues>}
+            control={form.control}
             fields={fields}
             append={append}
             remove={remove}

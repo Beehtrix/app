@@ -49,15 +49,16 @@ export interface LineItemFormValue {
   creatorId: string;
 }
 
-interface EditableProps {
-  // The shared table is reused by create + edit forms that extend different
-  // schemas. Callers cast their typed `form.control` to `Control<FieldValues>`
-  // — the table only reads `lineItems` and `platformFeeAmount`, which both
-  // parents are responsible for declaring at those paths.
-  control: Control<FieldValues>;
-  // biome-ignore lint/suspicious/noExplicitAny: lineItems shape differs per parent form; only the table cares about the row structure.
-  fields: FieldArrayWithId<any, "lineItems", "id">[];
-  // biome-ignore lint/suspicious/noExplicitAny: see above
+interface EditableProps<T extends FieldValues> {
+  // Only `control` is generic: that is what callers were casting before. It
+  // accepts any parent's typed `form.control` with no cast at the call site.
+  control: Control<T>;
+  fields: FieldArrayWithId<FieldValues, "lineItems", "id">[];
+  // `append` is contravariant in its value type and the two parent forms have
+  // incompatible line-item elements (create requires `description`, edit makes
+  // it optional), so it can't be expressed generically. The table only appends
+  // a blank row, so `any` is the pragmatic boundary here.
+  // biome-ignore lint/suspicious/noExplicitAny: see note above
   append: UseFieldArrayAppend<any, "lineItems">;
   remove: UseFieldArrayRemove;
   creators: CampaignTableCreator[];
@@ -137,15 +138,25 @@ const TABLE_HEAD = (
   </thead>
 );
 
-export function CampaignLineItemsTableEditable({
-  control,
-  fields,
-  append,
-  remove,
-  creators,
-  campaignCurrency,
-  fxRates,
-}: EditableProps) {
+export function CampaignLineItemsTableEditable<T extends FieldValues>(
+  props: EditableProps<T>,
+) {
+  // react-hook-form's `Control` and field-array types are invariant, so a table
+  // shared by the create + edit forms (which extend different schemas) can't
+  // stay generic internally without a cast. The generic props above keep every
+  // call site fully typed and cast-free; we erase to `FieldValues` exactly once
+  // here, and only ever touch the `lineItems` / `platformFeeAmount` paths both
+  // parent forms are responsible for declaring.
+  const {
+    control,
+    fields,
+    append,
+    remove,
+    creators,
+    campaignCurrency,
+    fxRates,
+  } = props as unknown as EditableProps<FieldValues>;
+
   const lineItemsValue =
     (useWatch({ control, name: "lineItems" }) as
       | LineItemFormValue[]

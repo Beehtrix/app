@@ -7,14 +7,7 @@ import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import {
-  type Control,
-  Controller,
-  type FieldValues,
-  useFieldArray,
-  useForm,
-  useWatch,
-} from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
@@ -554,7 +547,7 @@ export function CampaignCreatePage({
             </div>
           ) : (
             <CampaignLineItemsTableEditable
-              control={form.control as unknown as Control<FieldValues>}
+              control={form.control}
               fields={fields}
               append={append}
               remove={remove}
