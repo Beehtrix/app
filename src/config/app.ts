@@ -11,3 +11,6 @@ export function requireAppUrl(): string {
 
 export const LOCALE_COOKIE_NAME = "locale";
 export const DEFAULT_LOCALE = "en-US";
+
+export const TIMEZONE_COOKIE_NAME = "tz";
+export const DEFAULT_TIMEZONE = "UTC";

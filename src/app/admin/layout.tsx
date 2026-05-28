@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { CommandSearch } from "@/components/shared/admin/navigation/command-search";
 import { MobileSidebarTrigger } from "@/components/shared/admin/navigation/mobile-sidebar-trigger";
 import { AppSidebar } from "@/components/shared/admin/navigation/sidebar";
@@ -7,7 +8,9 @@ import { BreadcrumbProvider } from "@/components/shared/navigation/breadcrumb-co
 import { ModeToggle } from "@/components/shared/navigation/mode-toggle";
 import { NavUserProvider } from "@/components/shared/navigation/nav-user-provider";
 import { PageTransition } from "@/components/shared/page-transition";
+import { TimezoneSync } from "@/components/shared/timezone-sync";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { TIMEZONE_COOKIE_NAME } from "@/config/app";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { requireAdmin } from "@/lib/auth-helpers";
 
@@ -17,9 +20,11 @@ type Props = {
 
 async function Layout(props: Props) {
   const { user } = await requireAdmin();
+  const tzCookie = (await cookies()).get(TIMEZONE_COOKIE_NAME)?.value ?? null;
 
   return (
     <NavUserProvider user={user}>
+      <TimezoneSync current={tzCookie} />
       <BreadcrumbProvider>
         <SidebarProvider>
           <AppSidebar />

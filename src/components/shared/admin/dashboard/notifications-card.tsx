@@ -1,0 +1,35 @@
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import { DashboardSection } from "@/components/shared/admin/dashboard/dashboard-section";
+import { NotificationsList } from "@/features/notifications/components/notifications-list";
+import type { AdminNotificationItem } from "@/features/notifications/db";
+
+export function NotificationsCard({
+  items,
+}: {
+  items: AdminNotificationItem[];
+}) {
+  return (
+    <DashboardSection
+      className="flex flex-1 flex-col"
+      title="Notifications"
+      action={
+        <Link
+          href="/admin/notifications"
+          className="inline-flex items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          View all
+          <ArrowRight className="size-3.5" />
+        </Link>
+      }
+    >
+      {items.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center rounded-lg border py-8 text-center text-sm text-muted-foreground">
+          No notifications yet.
+        </div>
+      ) : (
+        <NotificationsList items={items} />
+      )}
+    </DashboardSection>
+  );
+}
