@@ -1,10 +1,12 @@
 "use client";
 
-import { Check, ExternalLink, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
+import { useState } from "react";
 import { toast } from "sonner";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { adminCreateOnboardingLinkAction } from "@/features/creators/actions";
 import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
@@ -19,19 +21,17 @@ export function StripeConnectSection({
   stripeAccountId: string | null;
   stripeStatus: CreatorStripeAccount | null;
 }) {
+  const [onboardingUrl, setOnboardingUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const { execute: generateOnboardingLink, status: onboardingLinkStatus } =
     useAction(adminCreateOnboardingLinkAction, {
-      onSuccess: async ({ data }) => {
+      onSuccess: ({ data }) => {
         if (!data?.url) {
           toast.error("Failed to create onboarding link");
           return;
         }
-        try {
-          await navigator.clipboard.writeText(data.url);
-          toast.success("Onboarding link copied to clipboard");
-        } catch {
-          toast.error("Failed to copy link to clipboard");
-        }
+        setCopied(false);
+        setOnboardingUrl(data.url);
       },
       onError: ({ error }) => {
         toast.error(error.serverError ?? "Failed to create onboarding link");
@@ -110,6 +110,43 @@ export function StripeConnectSection({
           />
         </ul>
       </div>
+      {onboardingUrl ? (
+        <div className="mt-3 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Input
+              readOnly
+              value={onboardingUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              className="flex-1 font-mono text-xs"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={copied ? "Copied" : "Copy onboarding link"}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(onboardingUrl);
+                  setCopied(true);
+                  toast.success("Onboarding link copied to clipboard");
+                } catch {
+                  toast.error("Failed to copy link to clipboard");
+                }
+              }}
+            >
+              {copied ? (
+                <Check className="size-3.5 text-success" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            This link can only be used once and expires shortly. Generate a new
+            one if it stops working.
+          </p>
+        </div>
+      ) : null}
     </SectionShell>
   );
 }
