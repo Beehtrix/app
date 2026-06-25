@@ -112,6 +112,28 @@ export const flipCampaignStatus = async (
   return result.count;
 };
 
+/**
+ * Everything `reconcileCampaign` needs in one read: campaign status plus, per
+ * line item, the deliverable status (gates release + completion), the creator's
+ * payout mode (auto vs manual), and the line item's payouts with their transfer
+ * id (so already-released payouts are skipped).
+ */
+export const getCampaignReconciliationContext = async (campaignId: string) => {
+  return await db.campaign.findUnique({
+    where: { id: campaignId },
+    select: {
+      status: true,
+      lineItems: {
+        select: {
+          deliverable: { select: { status: true } },
+          creator: { select: { payoutMode: true } },
+          payouts: { select: { id: true, stripeTransferId: true } },
+        },
+      },
+    },
+  });
+};
+
 export const sumCampaignLineItemAmounts = async (campaignId: string) => {
   const agg = await db.campaignLineItem.aggregate({
     where: { campaignId },
@@ -134,7 +156,12 @@ export const getAdminCampaignWithRelations = async (id: string) => {
     include: {
       brand: { include: { organization: true } },
       lineItems: {
-        include: { creator: { include: { organization: true } } },
+        include: {
+          creator: { include: { organization: true } },
+          deliverable: {
+            select: { id: true, status: true, description: true },
+          },
+        },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -173,6 +200,7 @@ export const createCampaign = async (
               description: item.description ?? "",
               amount: toCents(item.amount),
               creatorId: item.creatorId,
+              deliverable: { create: { description: item.description ?? "" } },
             })),
           },
         }),
@@ -247,6 +275,7 @@ export const updateCampaign = async (
               description: li.description ?? "",
               amount: toCents(li.amount),
               creatorId: li.creatorId,
+              deliverable: { create: { description: li.description ?? "" } },
             },
           }),
         );

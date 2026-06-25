@@ -2,7 +2,6 @@ import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { emitAdminEvent } from "@/features/notifications/admin";
 import {
   getPayoutForRelease,
-  getPendingPayoutsForAutoRelease,
   setPayoutSelfBillingStatus,
   updatePayoutTransfer,
 } from "@/features/payouts/db";
@@ -158,19 +157,18 @@ async function load(payoutId: string): Promise<Loaded | ReleasePayoutResult> {
 
 function checkPreconditions(loaded: Loaded): Eligible | ReleasePayoutResult {
   const { payout } = loaded;
-  if (payout.campaign.status !== "completed") {
-    return {
-      kind: "deferred",
-      payoutId: payout.id,
-      reason:
-        "Campaign must be marked as completed before payouts can be released",
-    };
-  }
   if (!payout.lineItem) {
     return {
       kind: "ineligible",
       payoutId: payout.id,
       reason: "Payout has no associated line item",
+    };
+  }
+  if (payout.lineItem.deliverable?.status !== "approved") {
+    return {
+      kind: "deferred",
+      payoutId: payout.id,
+      reason: "Deliverable must be approved before this payout can be released",
     };
   }
   if (!payout.lineItem.creator?.stripeAccountId) {
@@ -378,52 +376,14 @@ async function markIssuanceFailed(
 }
 
 /**
- * Auto-mode bulk trigger: releases every pending payout for the campaign whose creator is on `payoutMode: "auto"`.
- * Failures are logged but never thrown so one bad payout doesn't block the rest.
+ * Pretty-prints a `ReleasePayoutResult` to the logger. Lives next to the result
+ * type so the switch stays exhaustive in one place; shared by every auto-release
+ * caller (currently `reconcileCampaign`).
  */
-export async function releaseAutoPayoutsForCampaign(
+export function logReleaseResult(
+  result: ReleasePayoutResult,
   campaignId: string,
-): Promise<ReleasePayoutResult[]> {
-  const payouts = await getPendingPayoutsForAutoRelease(campaignId);
-
-  if (payouts.length === 0) {
-    logger.info({ campaignId }, "No pending payouts to auto-release");
-    return [];
-  }
-
-  const results: ReleasePayoutResult[] = [];
-  for (const payout of payouts) {
-    const creator = payout.lineItem?.creator;
-    if (!creator) {
-      logger.warn(
-        { payoutId: payout.id },
-        "Skipping payout: no creator on line item",
-      );
-      continue;
-    }
-    if (creator.payoutMode !== "auto") {
-      logger.info(
-        { payoutId: payout.id, creatorId: creator.id },
-        "Skipping payout: creator payoutMode is manual",
-      );
-      continue;
-    }
-
-    try {
-      const result = await releasePayout({ payoutId: payout.id });
-      results.push(result);
-      logAutoReleaseResult(result, campaignId);
-    } catch (error) {
-      logger.error(
-        { error, payoutId: payout.id, campaignId },
-        "Auto-release threw unexpectedly; continuing with remaining payouts",
-      );
-    }
-  }
-  return results;
-}
-
-function logAutoReleaseResult(result: ReleasePayoutResult, campaignId: string) {
+) {
   switch (result.kind) {
     case "released":
       logger.info(
