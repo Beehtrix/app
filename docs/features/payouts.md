@@ -146,7 +146,7 @@ Creators have no in-app view — they receive an email when a payout is released
 
 ## Stripe webhooks
 
-Two separate endpoints, each with its own signing secret. Both verify the `stripe-signature` header and reject any event type outside their allowlist with HTTP 400.
+Two separate endpoints, each with its own signing secret. Both verify the `stripe-signature` header; a verified event with no registered handler is acknowledged with HTTP 200 (not rejected). Stripe retries any non-2xx delivery for ~3 days, so the always-sent ping plus any subscribed-but-unhandled type would otherwise pile up as failed deliveries — and after signature verification the event is already authenticated, so a 400 buys no security. Non-2xx is reserved for cases where a retry can succeed later: bad/missing signature (400), missing secret (500), and a throwing handler (500).
 
 ### Platform-account endpoint
 
@@ -163,7 +163,9 @@ Configure in the Stripe dashboard as a normal (account) endpoint subscribed to: 
 
 `POST /api/stripe/webhook/connect` — signatures verified via `STRIPE_CONNECT_WEBHOOK_SECRET`.
 
-Creator accounts are v2 (`stripe.v2.core.accounts.*`), so this is a **v2 event destination** (verified with `parseEventNotification`), not a v1 Connect endpoint. Subscribe it to exactly the types below — the shared handler rejects any unlisted type with 400. Every handled type carries the account as `related_object`, and all route to `handleAccountUpdated`, which refetches the full account and re-derives `stripeVerified` plus the denormalized `currency`/`taxIdType`/`taxCountry` fields.
+Creator accounts are v2 (`stripe.v2.core.accounts.*`), so this is a **v2 event destination** (verified with `parseEventNotification`), not a v1 Connect endpoint. Subscribe it to exactly the types below — the shared handler acknowledges any other verified type (including the always-sent `v2.core.event_destination.ping`) with 200 without processing it. Every handled type carries the account as `related_object`, and all route to `handleAccountUpdated`, which refetches the full account and re-derives `stripeVerified` plus the denormalized `currency`/`taxIdType`/`taxCountry` fields.
+
+**Set the destination's events-from to `@self`** (the platform account), not `@accounts`. For v2 accounts the platform controls, capability/identity/requirements changes fire in the platform's own context (the event's `context` is `null`), so an `@accounts`-only destination silently receives none of them — only the manual ping arrives. `events_from` is immutable, so a destination created with the wrong value must be recreated (rotating its signing secret).
 
 | Event                                                                | Why it's subscribed                                                                 |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |

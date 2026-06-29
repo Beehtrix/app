@@ -85,7 +85,7 @@ describe("handleStripeWebhook", () => {
     await expect(res.json()).resolves.toEqual({ error: "Invalid signature" });
   });
 
-  it("returns 400 when the event type is not in the handlers map (implicit allowlist)", async () => {
+  it("acknowledges (200) an event type with no handler without processing it (avoids Stripe retries)", async () => {
     vi.mocked(stripe.webhooks.constructEvent).mockReturnValue(
       fakeEvent({ type: "charge.succeeded" }),
     );
@@ -94,7 +94,8 @@ describe("handleStripeWebhook", () => {
       secretEnvVar: ENV_VAR,
       handlers: { "invoice.paid": handler },
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ received: true });
     expect(handler).not.toHaveBeenCalled();
   });
 

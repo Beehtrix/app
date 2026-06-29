@@ -90,18 +90,17 @@ describe("handleStripeV2Webhook", () => {
     await expect(res.json()).resolves.toEqual({ error: "Invalid signature" });
   });
 
-  it("returns 400 when the event type is not in the handlers map (implicit allowlist)", async () => {
+  it("acknowledges (200) a verified type with no handler without processing it (avoids Stripe retries)", async () => {
     vi.mocked(stripe.parseEventNotification).mockReturnValue(
-      fakeNotification({
-        type: "v2.core.account[configuration.storer].capability_status_updated",
-      }),
+      fakeNotification({ type: "v2.core.event_destination.ping" }),
     );
     const handler = vi.fn();
     const res = await handleStripeV2Webhook(makeRequest({ signature: "ok" }), {
       secretEnvVar: ENV_VAR,
       handlers: { "v2.core.account.updated": handler },
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ received: true });
     expect(handler).not.toHaveBeenCalled();
   });
 

@@ -21,8 +21,10 @@ import { handleStripeV2Webhook } from "@/lib/stripe-v2-webhook";
  * included so a re-collection of requirements (which should flip the creator
  * back to unverified) also re-derives.
  *
- * The Stripe event destination must be subscribed to exactly these types — the
- * shared handler rejects any unlisted type with 400.
+ * The Stripe event destination should be subscribed to exactly these types; the
+ * shared handler acknowledges (200) any other verified type without processing
+ * — including the always-sent `v2.core.event_destination.ping` — so Stripe
+ * doesn't retry deliveries it can't act on.
  */
 const resyncAccount = (notification: Stripe.V2.Core.EventNotification) => {
   const accountId =

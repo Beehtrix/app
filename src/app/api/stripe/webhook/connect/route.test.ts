@@ -19,9 +19,9 @@ import { handleAccountUpdated } from "@/features/creators/webhooks";
 import { stripe } from "@/lib/stripe";
 import { POST } from "./route";
 
-// The Stripe event destination must be subscribed to exactly these types; the
-// handler 400s on anything else (repeated 400s can mark the destination
-// unhealthy), so this list is the operational contract under test.
+// The Stripe event destination should be subscribed to exactly these types;
+// any other verified type is acknowledged (200) without processing so Stripe
+// doesn't retry it. This list is the operational contract under test.
 const ALLOWED_TYPES = [
   "v2.core.account.updated",
   "v2.core.account[configuration.merchant].capability_status_updated",
@@ -81,14 +81,26 @@ describe("POST /api/stripe/webhook/connect", () => {
     expect(handleAccountUpdated).toHaveBeenCalledWith("acct_creator_42");
   });
 
-  it("rejects an unlisted event type with 400 and does not resync", async () => {
+  it("acknowledges the always-sent ping (200) without resyncing", async () => {
+    vi.mocked(stripe.parseEventNotification).mockReturnValue(
+      notificationOf("v2.core.event_destination.ping", null),
+    );
+
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ received: true });
+    expect(handleAccountUpdated).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges an unlisted event type (200) without resyncing", async () => {
     vi.mocked(stripe.parseEventNotification).mockReturnValue(
       notificationOf("v2.core.account.closed"),
     );
 
     const res = await POST(makeRequest());
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
     expect(handleAccountUpdated).not.toHaveBeenCalled();
   });
 

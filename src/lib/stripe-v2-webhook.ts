@@ -15,8 +15,15 @@ export type StripeV2WebhookHandler = (
  * dispatched on its `type`.
  *
  * Mirrors `handleStripeWebhook`: signature verification, secret lookup,
- * allowlist enforcement (any type not in `handlers` returns 400), structured
- * logging, and handler dispatch with error mapping.
+ * structured logging, and handler dispatch with error mapping.
+ *
+ * A verified notification whose type has no handler is acknowledged with 200
+ * (not rejected) — Stripe retries any non-2xx for ~3 days, and the
+ * always-sent `v2.core.event_destination.ping` (plus any subscribed-but-
+ * unhandled type) would otherwise pile up as failed deliveries. After
+ * signature verification the event is already authenticated, so a 400 here
+ * buys no security; we only return non-2xx where a retry can succeed later
+ * (bad/missing signature → 400, missing secret → 500, handler throws → 500).
  */
 export async function handleStripeV2Webhook(
   req: Request,
@@ -58,12 +65,9 @@ export async function handleStripeV2Webhook(
   if (!handler) {
     logger.warn(
       { type: notification.type, id: notification.id },
-      "Rejecting event type not allowed on this endpoint",
+      "No handler for event type; acknowledging without processing",
     );
-    return NextResponse.json(
-      { error: "Event type not allowed on this endpoint" },
-      { status: 400 },
-    );
+    return NextResponse.json({ received: true });
   }
 
   try {

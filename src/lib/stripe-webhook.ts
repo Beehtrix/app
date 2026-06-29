@@ -7,13 +7,17 @@ export type StripeWebhookHandler = (event: Stripe.Event) => Promise<void>;
 
 /**
  * Shared Stripe webhook entry point. Owns: signature verification, secret
- * lookup, allowlist enforcement (any event type not in `handlers` returns 400),
- * structured logging, and handler dispatch with error mapping.
+ * lookup, structured logging, and handler dispatch with error mapping.
  *
  * Each route supplies its own `secretEnvVar` and a map of `event.type` →
- * handler. Acknowledged-but-no-op events (e.g. Stripe Connect's
- * `capability.updated` which we re-derive from `account.updated`) belong in
- * the map as `async () => {}` so they don't fall through to 400.
+ * handler. A verified event whose type has no handler is acknowledged with 200
+ * (not rejected): Stripe retries any non-2xx for ~3 days, so a 400 here would
+ * pile up as failed deliveries for events we simply don't act on. After
+ * signature verification the event is already authenticated, so a 400 buys no
+ * security; we only return non-2xx where a retry can succeed later
+ * (bad/missing signature → 400, missing secret → 500, handler throws → 500).
+ * Intentional no-ops can still be registered as `async () => {}` to document
+ * that the type is known and deliberately ignored (and to skip the warn log).
  */
 export async function handleStripeWebhook(
   req: Request,
@@ -55,12 +59,9 @@ export async function handleStripeWebhook(
   if (!handler) {
     logger.warn(
       { type: event.type, id: event.id, account: event.account },
-      "Rejecting event type not allowed on this endpoint",
+      "No handler for event type; acknowledging without processing",
     );
-    return NextResponse.json(
-      { error: "Event type not allowed on this endpoint" },
-      { status: 400 },
-    );
+    return NextResponse.json({ received: true });
   }
 
   try {
