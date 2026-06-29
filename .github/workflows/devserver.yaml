@@ -82,7 +82,7 @@ jobs:
                       BETTER_AUTH_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/BETTER_AUTH_SECRET:latest
                       STRIPE_API_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SANDBOX_STRIPE_API_KEY:latest
                       STRIPE_PLATFORM_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/SANDBOX_STRIPE_WEBHOOK_SECRET:latest
-                      STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/SANDBOX_STRIPE_WEBHOOK_SECRET_CONNECT:latest
+                      STRIPE_CONNECT_WEBHOOK_SECRET=projects/${{ env.PROJECT_NUMBER }}/secrets/SANDBOX_STRIPE_CONNECT_WEBHOOK_SECRET:latest
                       SCW_ACCESS_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_ACCESS_KEY:latest
                       SCW_SECRET_KEY=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_SECRET_KEY:latest
                       SCW_DEFAULT_ORGANIZATION_ID=projects/${{ env.PROJECT_NUMBER }}/secrets/SCW_DEFAULT_ORGANIZATION_ID:latest
