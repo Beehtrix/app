@@ -1,17 +1,9 @@
 import { notFound } from "next/navigation";
-import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
-import { TabCount } from "@/components/shared/admin/shared/tab-count";
-import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
-import {
-  AnimatedTabs,
-  AnimatedTabsContent,
-} from "@/components/ui/animated-tabs";
-import { TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DeleteOrganizationSection } from "@/features/admins/components/delete-organization-section";
-import { PeopleDataTable } from "@/features/admins/components/people-data-table";
+import { OrganizationDetailTabs } from "@/features/admins/components/organization-detail-tabs";
 import { BrandOverviewForm } from "@/features/brands/components/admin/brand-overview-form";
 import { getBrandDetail, isBrandCurrencyLocked } from "@/features/brands/db";
 import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/campaigns-sub-data-table";
+import { NewCampaignButton } from "@/features/campaigns/components/admin/new-campaign-button";
 import { requireAdmin } from "@/lib/auth-helpers";
 
 export default async function BrandDetailPage({
@@ -31,85 +23,38 @@ export default async function BrandDetailPage({
 
   const brand = org.brand;
   const currencyLocked = await isBrandCurrencyLocked(brand.id);
-  const pendingInvitations = org.invitations.filter(
-    (i) => i.status === "pending",
-  ).length;
-  const peopleCount = org.members.length + pendingInvitations;
 
   return (
-    <div className="container mx-auto space-y-6">
-      <BreadcrumbOverride segment={id} label={org.name} />
-
-      <EntityHeader id={id} name={org.name} createdAt={org.createdAt} />
-
-      <AnimatedTabs
-        defaultValue="overview"
-        urlParam="tab"
-        tabs={["overview", "people", "campaigns", "danger"]}
-        className="w-full space-y-6"
-      >
-        <div className="border-b border-border/60">
-          <TabsList className="justify-start -mb-px" variant="line">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="people">
-              People
-              <TabCount>{peopleCount}</TabCount>
-            </TabsTrigger>
-            <TabsTrigger value="campaigns">
-              Campaigns
-              <TabCount>{brand.campaigns.length}</TabCount>
-            </TabsTrigger>
-            <TabsTrigger value="danger">Danger Zone</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <AnimatedTabsContent value="overview">
-          <BrandOverviewForm
-            organizationId={org.id}
-            name={org.name}
-            stripeCustomerId={brand.stripeCustomerId}
-            billingEmail={brand.billingEmail}
-            billingAddress={brand.billingAddress}
-            taxId={brand.taxId}
-            taxIdType={brand.taxIdType}
-            currency={brand.currency}
-            currencyLocked={currencyLocked}
-            paymentTerms={brand.paymentTerms}
-            autoFinalizeInvoices={brand.autoFinalizeInvoices}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="people">
-          <PeopleDataTable
-            members={org.members}
-            invitations={org.invitations}
-            organizationId={org.id}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="campaigns">
-          <CampaignsSubDataTable
-            campaigns={brand.campaigns.map((c) => ({
-              ...c,
-              lineItems: c.lineItems.map((li) => ({
-                creator: li.creator
-                  ? { name: li.creator.organization.name }
-                  : null,
-              })),
-            }))}
-            relatedLabel="Creator"
-            newCampaignBrandId={brand.id}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="danger">
-          <DeleteOrganizationSection
-            organizationId={org.id}
-            organizationName={org.name}
-            type="brand"
-          />
-        </AnimatedTabsContent>
-      </AnimatedTabs>
-    </div>
+    <OrganizationDetailTabs
+      organizationId={org.id}
+      name={org.name}
+      createdAt={org.createdAt}
+      type="brand"
+      members={org.members}
+      invitations={org.invitations}
+      campaignsCount={brand.campaigns.length}
+      overview={
+        <BrandOverviewForm
+          organizationId={org.id}
+          name={org.name}
+          stripeCustomerId={brand.stripeCustomerId}
+          billingEmail={brand.billingEmail}
+          billingAddress={brand.billingAddress}
+          taxId={brand.taxId}
+          taxIdType={brand.taxIdType}
+          currency={brand.currency}
+          currencyLocked={currencyLocked}
+          paymentTerms={brand.paymentTerms}
+          autoFinalizeInvoices={brand.autoFinalizeInvoices}
+        />
+      }
+      campaigns={
+        <CampaignsSubDataTable
+          campaigns={brand.campaigns}
+          relatedLabel="Creator"
+          toolbarActions={<NewCampaignButton brandId={brand.id} />}
+        />
+      }
+    />
   );
 }

@@ -107,13 +107,17 @@ export const getBrandsWithMembers = async () => {
 };
 
 export const getBrandDetail = async (organizationId: string) => {
-  return await db.organization.findFirst({
+  const org = await db.organization.findFirst({
     where: { id: organizationId, brand: { isNot: null } },
     include: {
       brand: {
         include: {
           campaigns: {
-            include: {
+            select: {
+              id: true,
+              name: true,
+              status: true,
+              createdAt: true,
               lineItems: {
                 select: {
                   creator: {
@@ -139,4 +143,22 @@ export const getBrandDetail = async (organizationId: string) => {
       },
     },
   });
+
+  if (!org?.brand) return null;
+
+  return {
+    ...org,
+    brand: {
+      ...org.brand,
+      campaigns: org.brand.campaigns.map((c) => ({
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        createdAt: c.createdAt,
+        lineItems: c.lineItems.map((li) => ({
+          creator: li.creator ? { name: li.creator.organization.name } : null,
+        })),
+      })),
+    },
+  };
 };

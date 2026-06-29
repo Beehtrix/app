@@ -2,9 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ExternalLink, Info } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
-import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -34,7 +32,7 @@ import { stripeDashboardUrl } from "@/config/stripe";
 import { adminUpdateOrganizationAction } from "@/features/admins/actions";
 import { adminSaveBillingInfoAction } from "@/features/brands/actions";
 import { isEuTaxCountry } from "@/features/brands/eu-tax";
-import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { useEditFormShell } from "@/hooks/use-edit-form-shell";
 import { cn } from "@/lib/utils";
 
 const schema = z
@@ -107,8 +105,6 @@ export function BrandOverviewForm({
   paymentTerms,
   autoFinalizeInvoices,
 }: BrandOverviewFormProps) {
-  const router = useRouter();
-
   const defaultValues: FormValues = {
     name,
     billingEmail: billingEmail ?? "",
@@ -142,25 +138,17 @@ export function BrandOverviewForm({
     },
   });
 
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const isDirty = form.formState.isDirty;
-  const isValid = form.formState.isValid;
-  const dirtyFields = form.formState.dirtyFields;
   const countryValue = form.watch("country");
   const taxRequired = isEuTaxCountry(countryValue);
 
-  useDirtyGuard(isDirty);
-
-  async function onSubmit(values: FormValues) {
-    if (!isDirty) return;
-    setIsSubmitting(true);
-    try {
-      const detailsDirty = Boolean(dirtyFields.name);
-      const billingDirty = Object.keys(dirtyFields).some((k) => k !== "name");
-
-      if (detailsDirty) {
+  const { handleSubmit, formShellProps } = useEditFormShell({
+    form,
+    defaultValues,
+    save: async (values, dirty) => {
+      if (dirty.name) {
         await updateOrg({ id: organizationId, name: values.name });
       }
+      const billingDirty = Object.keys(dirty).some((k) => k !== "name");
       if (billingDirty) {
         await saveBilling({
           organizationId,
@@ -180,16 +168,11 @@ export function BrandOverviewForm({
           autoFinalizeInvoices: values.autoFinalizeInvoices,
         });
       }
-      form.reset(values);
-      toast.success("Changes saved");
-      router.refresh();
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+    },
+  });
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pb-32">
+    <form onSubmit={handleSubmit} className="space-y-8 pb-32">
       <SectionShell title="Details" description="Update brand name.">
         <FieldSet>
           <FieldGroup>
@@ -410,19 +393,7 @@ export function BrandOverviewForm({
         </FieldSet>
       </SectionShell>
 
-      <FormShell
-        statusMessage={
-          isDirty ? "You have unsaved changes" : "No unsaved changes"
-        }
-        isDirty={isDirty}
-        discardTitle="Discard changes?"
-        discardDescription="Your changes haven't been saved. This will revert the form to the last saved state."
-        onDiscard={() => form.reset(defaultValues)}
-        discardDisabled={!isDirty || isSubmitting}
-        submitLabel="Save changes"
-        submitDisabled={!isDirty || !isValid || isSubmitting}
-        submitPending={isSubmitting}
-      />
+      <FormShell {...formShellProps} />
     </form>
   );
 }

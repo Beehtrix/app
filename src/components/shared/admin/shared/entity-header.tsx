@@ -3,7 +3,6 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface EntityHeaderProps {
-  id: string;
   name: string;
   type?: string;
   createdAt: Date | string;

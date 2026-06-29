@@ -1,28 +1,23 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { Button } from "@/components/ui/button";
 import { useDataTable } from "@/hooks/use-data-table";
 import { type CampaignRow, createColumns } from "./campaigns-sub-columns";
 
 interface CampaignsSubDataTableProps {
   campaigns: CampaignRow[];
   relatedLabel: "Brand" | "Creator";
-  /** When set, the "New Campaign" button pre-selects this brand. */
-  newCampaignBrandId?: string;
-  /** Hide the "New Campaign" button (e.g. on the creator detail page). */
-  showNewCampaignButton?: boolean;
+  /** Rendered in the toolbar (e.g. a "New Campaign" button). */
+  toolbarActions?: ReactNode;
 }
 
 export function CampaignsSubDataTable({
   campaigns,
   relatedLabel,
-  newCampaignBrandId,
-  showNewCampaignButton = true,
+  toolbarActions,
 }: CampaignsSubDataTableProps) {
   const router = useRouter();
   const columns = createColumns(relatedLabel);
@@ -43,22 +38,7 @@ export function CampaignsSubDataTable({
       table={table}
       onRowClick={(row) => router.push(`/admin/campaigns/${row.original.id}`)}
     >
-      <DataTableToolbar table={table}>
-        {showNewCampaignButton && (
-          <Button size="sm" asChild>
-            <Link
-              href={
-                newCampaignBrandId
-                  ? `/admin/campaigns/new?brandId=${newCampaignBrandId}`
-                  : "/admin/campaigns/new"
-              }
-            >
-              <Plus data-icon="inline-start" />
-              <span className="hidden sm:inline">New Campaign</span>
-            </Link>
-          </Button>
-        )}
-      </DataTableToolbar>
+      <DataTableToolbar table={table}>{toolbarActions}</DataTableToolbar>
     </DataTable>
   );
 }

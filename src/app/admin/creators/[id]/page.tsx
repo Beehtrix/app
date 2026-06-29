@@ -1,15 +1,5 @@
 import { notFound } from "next/navigation";
-import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
-import { TabCount } from "@/components/shared/admin/shared/tab-count";
-import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
-import {
-  AnimatedTabs,
-  AnimatedTabsContent,
-} from "@/components/ui/animated-tabs";
-import { TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DeleteOrganizationSection } from "@/features/admins/components/delete-organization-section";
-import { PeopleDataTable } from "@/features/admins/components/people-data-table";
-import { getAllBrands } from "@/features/brands/db";
+import { OrganizationDetailTabs } from "@/features/admins/components/organization-detail-tabs";
 import { CampaignsSubDataTable } from "@/features/campaigns/components/admin/campaigns-sub-data-table";
 import { CreatorOverviewForm } from "@/features/creators/components/admin/creator-overview-form";
 import { getCreatorDetail } from "@/features/creators/db";
@@ -32,7 +22,6 @@ export default async function CreatorDetailPage({
   }
 
   const creator = org.creator;
-  const _brands = await getAllBrands();
 
   let stripeStatus = null;
   if (creator.stripeAccountId) {
@@ -43,77 +32,29 @@ export default async function CreatorDetailPage({
     }
   }
 
-  const pendingInvitations = org.invitations.filter(
-    (i) => i.status === "pending",
-  ).length;
-  const peopleCount = org.members.length + pendingInvitations;
-
   return (
-    <div className="container mx-auto space-y-6">
-      <BreadcrumbOverride segment={id} label={org.name} />
-
-      <EntityHeader id={id} name={org.name} createdAt={org.createdAt} />
-
-      <AnimatedTabs
-        defaultValue="overview"
-        urlParam="tab"
-        tabs={["overview", "people", "campaigns", "danger"]}
-        className="w-full space-y-6"
-      >
-        <div className="border-b border-border/60">
-          <TabsList className="justify-start -mb-px" variant="line">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="people">
-              People
-              <TabCount>{peopleCount}</TabCount>
-            </TabsTrigger>
-            <TabsTrigger value="campaigns">
-              Campaigns
-              <TabCount>{org.campaigns.length}</TabCount>
-            </TabsTrigger>
-            <TabsTrigger value="danger">Danger Zone</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <AnimatedTabsContent value="overview">
-          <CreatorOverviewForm
-            organizationId={org.id}
-            creatorId={creator.id}
-            name={org.name}
-            payoutMode={creator.payoutMode}
-            stripeAccountId={creator.stripeAccountId}
-            stripeStatus={stripeStatus}
-            channels={creator.channels}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="people">
-          <PeopleDataTable
-            members={org.members}
-            invitations={org.invitations}
-            organizationId={org.id}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="campaigns">
-          <CampaignsSubDataTable
-            campaigns={org.campaigns.map((c) => ({
-              ...c,
-              brand: { name: c.brand.organization.name },
-            }))}
-            relatedLabel="Brand"
-            showNewCampaignButton={false}
-          />
-        </AnimatedTabsContent>
-
-        <AnimatedTabsContent value="danger">
-          <DeleteOrganizationSection
-            organizationId={org.id}
-            organizationName={org.name}
-            type="creator"
-          />
-        </AnimatedTabsContent>
-      </AnimatedTabs>
-    </div>
+    <OrganizationDetailTabs
+      organizationId={org.id}
+      name={org.name}
+      createdAt={org.createdAt}
+      type="creator"
+      members={org.members}
+      invitations={org.invitations}
+      campaignsCount={org.campaigns.length}
+      overview={
+        <CreatorOverviewForm
+          organizationId={org.id}
+          creatorId={creator.id}
+          name={org.name}
+          payoutMode={creator.payoutMode}
+          stripeAccountId={creator.stripeAccountId}
+          stripeStatus={stripeStatus}
+          channels={creator.channels}
+        />
+      }
+      campaigns={
+        <CampaignsSubDataTable campaigns={org.campaigns} relatedLabel="Brand" />
+      }
+    />
   );
 }

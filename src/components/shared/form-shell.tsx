@@ -19,15 +19,18 @@ import {
 } from "@/components/ui/sticky-footer";
 
 interface FormShellProps {
-  /** Status text shown at the left of the sticky footer. */
-  statusMessage: string;
+  /**
+   * Status text shown at the left of the sticky footer. Defaults to a
+   * dirty/clean message derived from `isDirty`.
+   */
+  statusMessage?: string;
   /**
    * Whether the form has unsaved changes. When dirty, Discard confirms via the
    * dialog first; when clean, it runs `onDiscard` immediately (no confirmation).
    */
   isDirty: boolean;
-  discardTitle: string;
-  discardDescription: string;
+  discardTitle?: string;
+  discardDescription?: string;
   /** Runs once discard is confirmed (or immediately when the form is clean). */
   onDiscard: () => void;
   /**
@@ -35,7 +38,7 @@ interface FormShellProps {
    * Create forms leave it enabled so a clean form can navigate away at once.
    */
   discardDisabled?: boolean;
-  submitLabel: string;
+  submitLabel?: string;
   submitDisabled: boolean;
   submitPending: boolean;
   /** Set when the footer renders outside the <form>; targets it by id. */
@@ -47,17 +50,20 @@ interface FormShellProps {
 export function FormShell({
   statusMessage,
   isDirty,
-  discardTitle,
-  discardDescription,
+  discardTitle = "Discard changes?",
+  discardDescription = "Your changes haven't been saved. This will revert the form to the last saved state.",
   onDiscard,
   discardDisabled,
-  submitLabel,
+  submitLabel = "Save changes",
   submitDisabled,
   submitPending,
   submitFormId,
   children,
 }: FormShellProps) {
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const resolvedStatus =
+    statusMessage ??
+    (isDirty ? "You have unsaved changes" : "No unsaved changes");
 
   function handleDiscardClick() {
     if (isDirty) {
@@ -75,7 +81,7 @@ export function FormShell({
   return (
     <>
       <StickyFooter>
-        <StickyFooterStatus message={statusMessage} />
+        <StickyFooterStatus message={resolvedStatus} />
         <div className="flex items-center gap-2">
           {children}
           <Button

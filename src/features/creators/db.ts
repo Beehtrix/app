@@ -202,11 +202,24 @@ export const getCreatorDetail = async (organizationId: string) => {
     where: {
       lineItems: { some: { creatorId: org.creator.id } },
     },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      createdAt: true,
       brand: { select: { organization: { select: { name: true } } } },
     },
     orderBy: { createdAt: "desc" },
   });
 
-  return { ...org, campaigns };
+  return {
+    ...org,
+    campaigns: campaigns.map((c) => ({
+      id: c.id,
+      name: c.name,
+      status: c.status,
+      createdAt: c.createdAt,
+      brand: { name: c.brand.organization.name },
+    })),
+  };
 };

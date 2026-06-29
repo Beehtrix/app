@@ -1,9 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
-import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -33,7 +31,7 @@ import {
 import { channelEntrySchema } from "@/features/creators/schema";
 import type { CreatorStripeAccount } from "@/features/creators/stripe-account";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
-import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { useEditFormShell } from "@/hooks/use-edit-form-shell";
 import { ChannelRowsEditor } from "./channel-rows-editor";
 import { StripeConnectSection } from "./stripe-connect-section";
 
@@ -71,12 +69,10 @@ export function CreatorOverviewForm({
   stripeStatus,
   channels,
 }: CreatorOverviewFormProps) {
-  const router = useRouter();
-
   const defaultValues: FormValues = {
     id: organizationId,
     name,
-    payoutMode: (payoutMode as "auto" | "manual") ?? "manual",
+    payoutMode: payoutMode === "auto" ? "auto" : "manual",
     channels: channels.map((c) => ({
       id: c.id,
       platform: c.platform,
@@ -113,49 +109,30 @@ export function CreatorOverviewForm({
     },
   );
 
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const isDirty = form.formState.isDirty;
-  const isValid = form.formState.isValid;
-  const dirtyFields = form.formState.dirtyFields;
-
-  useDirtyGuard(isDirty);
-
-  async function onSubmit(values: FormValues) {
-    if (!isDirty) return;
-    setIsSubmitting(true);
-    try {
-      const detailsDirty = Boolean(dirtyFields.name);
-      const channelsDirty = Boolean(dirtyFields.channels);
-      const payoutModeDirty = Boolean(dirtyFields.payoutMode);
-
-      if (detailsDirty) {
-        await updateOrg({
-          id: values.id,
-          name: values.name,
-        });
+  const { handleSubmit, formShellProps } = useEditFormShell({
+    form,
+    defaultValues,
+    save: async (values, dirty) => {
+      if (dirty.name) {
+        await updateOrg({ id: values.id, name: values.name });
       }
-      if (channelsDirty) {
+      if (dirty.channels) {
         await updateChannels({
           organizationId: values.id,
           channels: values.channels,
         });
       }
-      if (payoutModeDirty) {
+      if (dirty.payoutMode) {
         await updateSettings({
           organizationId: values.id,
           payoutMode: values.payoutMode,
         });
       }
-      form.reset(values);
-      toast.success("Changes saved");
-      router.refresh();
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+    },
+  });
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pb-32">
+    <form onSubmit={handleSubmit} className="space-y-8 pb-32">
       <SectionShell title="Details" description="Update creator name.">
         <FieldSet>
           <FieldGroup>
@@ -225,19 +202,7 @@ export function CreatorOverviewForm({
         stripeStatus={stripeStatus}
       />
 
-      <FormShell
-        statusMessage={
-          isDirty ? "You have unsaved changes" : "No unsaved changes"
-        }
-        isDirty={isDirty}
-        discardTitle="Discard changes?"
-        discardDescription="Your changes haven't been saved. This will revert the form to the last saved state."
-        onDiscard={() => form.reset(defaultValues)}
-        discardDisabled={!isDirty || isSubmitting}
-        submitLabel="Save changes"
-        submitDisabled={!isDirty || !isValid || isSubmitting}
-        submitPending={isSubmitting}
-      />
+      <FormShell {...formShellProps} />
     </form>
   );
 }
