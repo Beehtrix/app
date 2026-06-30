@@ -234,7 +234,7 @@ export function CampaignCreatePage({
       ).length;
       return `Resolve ${broken} line item issue${broken === 1 ? "" : "s"} to activate.`;
     }
-    return `Will issue a Stripe invoice to ${selectedBrand?.name ?? "—"} for ${formatCurrency(
+    return `Will create a draft Stripe invoice for ${selectedBrand?.name ?? "—"} for ${formatCurrency(
       toCents(total),
       currency,
     )}.`;

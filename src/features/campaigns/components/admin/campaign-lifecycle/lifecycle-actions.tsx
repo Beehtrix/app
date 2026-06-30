@@ -165,8 +165,9 @@ export function ActivateDialog({
         </AlertDialogHeader>
         <div className="space-y-4 text-sm">
           <p className="text-muted-foreground">
-            This will create a Stripe invoice for the brand and set up pending
-            payouts for each creator. This action cannot be undone.
+            This will create a draft Stripe invoice for the brand and set up
+            pending payouts for each creator. The invoice stays a draft until
+            you finalize and send it. This action cannot be undone.
           </p>
           <Separator />
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
@@ -213,7 +214,7 @@ export function ActivateDialog({
             disabled={isPending || !hasLineItems}
           >
             {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-            Activate &amp; Send Invoice
+            Activate
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -40,7 +40,10 @@ export async function createStripeInvoice({
       due_date: dueDate
         ? Math.floor(dueDate.getTime() / 1000)
         : Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
-      auto_advance: true,
+      // Keep Stripe from auto-finalizing/sending the draft on its own. We drive
+      // finalize + send explicitly below (and via finalizeAndSendStripeInvoice),
+      // so a draftOnly invoice must stay a draft until an admin acts on it.
+      auto_advance: false,
       ...(metadata && { metadata }),
     },
     reqOpts(),
