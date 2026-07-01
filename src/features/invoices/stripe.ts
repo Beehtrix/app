@@ -27,7 +27,7 @@ export async function createStripeInvoice({
   const trimmedReference = reference?.trim();
   const customFields: Stripe.InvoiceCreateParams.CustomField[] | undefined =
     trimmedReference
-      ? [{ name: "PO number", value: trimmedReference.slice(0, 140) }]
+      ? [{ name: "Reference Number", value: trimmedReference.slice(0, 140) }]
       : undefined;
   const reqOpts = (suffix?: string) =>
     idempotencyKey

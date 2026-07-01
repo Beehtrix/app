@@ -38,7 +38,7 @@ When an admin activates a campaign (draft → active), `maybeCreateCampaignInvoi
 1. Validates all creator-linked line items reference Stripe-verified creators.
 2. Creates a Stripe Invoice for the brand (single line item = total of all campaign line items + platform fee, in the campaign currency).
 3. Due date computed from `Brand.paymentTerms` (default 30 days).
-4. Campaign `referenceId` (when set) is shown on the invoice as a visible `custom_fields` entry labelled **"PO number"** — it renders on the hosted invoice page and PDF. Both activation and manual invoice creation use this; it is not written to invoice metadata.
+4. Campaign `referenceId` (when set) is shown on the invoice as a visible `custom_fields` entry labelled **"Reference Number"** — it renders on the hosted invoice page and PDF. Both activation and manual invoice creation use this; it is not written to invoice metadata.
 5. If `Brand.autoFinalizeInvoices` is true, the invoice is finalized and sent immediately. Otherwise it remains a Stripe draft for admin review.
 6. `Invoice` record persisted (thin mapping to Stripe).
 7. Pending `Payout` records created for each creator-linked line item — see [`payouts.md`](./payouts.md).
