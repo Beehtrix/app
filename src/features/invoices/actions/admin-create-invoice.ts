@@ -38,6 +38,7 @@ export const adminCreateInvoiceAction = adminActionClient
       currency: campaign.currency,
       description: invoiceDescription,
       dueDate,
+      reference: campaign.referenceId,
       idempotencyKey: stripeIdempotencyKey("campaign", campaignId, {
         step: "manual-invoice",
       }),

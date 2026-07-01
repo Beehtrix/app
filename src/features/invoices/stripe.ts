@@ -9,7 +9,7 @@ export async function createStripeInvoice({
   description,
   dueDate,
   draftOnly,
-  metadata,
+  reference,
   idempotencyKey,
 }: {
   stripeCustomerId: string;
@@ -19,10 +19,16 @@ export async function createStripeInvoice({
   description: string;
   dueDate?: Date;
   draftOnly?: boolean;
-  metadata?: Record<string, string>;
+  /** Purchase order / reference shown on the invoice as a visible custom field */
+  reference?: string | null;
   idempotencyKey?: string;
 }) {
   const stripeCurrency = currency.toLowerCase();
+  const trimmedReference = reference?.trim();
+  const customFields: Stripe.InvoiceCreateParams.CustomField[] | undefined =
+    trimmedReference
+      ? [{ name: "PO number", value: trimmedReference.slice(0, 140) }]
+      : undefined;
   const reqOpts = (suffix?: string) =>
     idempotencyKey
       ? {
@@ -44,7 +50,7 @@ export async function createStripeInvoice({
       // finalize + send explicitly below (and via finalizeAndSendStripeInvoice),
       // so a draftOnly invoice must stay a draft until an admin acts on it.
       auto_advance: false,
-      ...(metadata && { metadata }),
+      ...(customFields && { custom_fields: customFields }),
     },
     reqOpts(),
   );

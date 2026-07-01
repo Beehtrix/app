@@ -60,9 +60,7 @@ export async function activateCampaign(
     description: campaign.name,
     dueDate: opts.dueDate,
     draftOnly: !opts.autoFinalize,
-    ...(campaign.referenceId
-      ? { metadata: { referenceId: campaign.referenceId } }
-      : {}),
+    reference: campaign.referenceId,
     idempotencyKey: stripeIdempotencyKey("campaign", campaignId, {
       step: "activation-invoice",
     }),
