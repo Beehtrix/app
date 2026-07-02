@@ -127,7 +127,7 @@ const TABLE_HEAD = (
   <thead className="border-b font-[family-name:var(--font-sans)] text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
     <tr>
       <th className="px-3 py-2 text-left font-semibold">CREATOR</th>
-      <th className="px-3 py-2 text-left font-semibold">DESCRIPTION</th>
+      <th className="px-3 py-2 text-left font-semibold">DELIVERABLE</th>
       <th className="px-3 py-2 text-left font-semibold">PRIMARY CHANNEL</th>
       <th className="px-3 py-2 text-right font-semibold">PAYOUT</th>
       <th className="px-3 py-2 text-right font-semibold">EST. PAYOUT</th>

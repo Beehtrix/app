@@ -105,9 +105,12 @@ export const flipCampaignStatus = async (
   fromStatus: CampaignStatus,
   toStatus: CampaignStatus,
 ) => {
+  const data: Prisma.CampaignUpdateManyMutationInput = { status: toStatus };
+  if (toStatus === "active") data.activatedAt = new Date();
+  if (toStatus === "completed") data.completedAt = new Date();
   const result = await db.campaign.updateMany({
     where: { id, status: fromStatus },
-    data: { status: toStatus },
+    data,
   });
   return result.count;
 };
@@ -159,7 +162,12 @@ export const getAdminCampaignWithRelations = async (id: string) => {
         include: {
           creator: { include: { organization: true } },
           deliverable: {
-            select: { id: true, status: true, description: true },
+            select: {
+              id: true,
+              status: true,
+              description: true,
+              updatedAt: true,
+            },
           },
         },
         orderBy: { createdAt: "asc" },
