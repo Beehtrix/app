@@ -1,3 +1,4 @@
+import { DeliverableStatus } from "@/features/deliverables/status";
 import type { SettlementRow } from "./types";
 
 export type RowAction =
@@ -5,6 +6,17 @@ export type RowAction =
   | { kind: "approve"; deliverableId: string; autoRelease: boolean }
   | { kind: "release"; payoutId: string }
   | { kind: "undo"; deliverableId: string };
+
+/**
+ * Approving this row fires the Stripe transfer immediately: the creator is on
+ * auto-payout and the brand invoice is already paid, so `reconcileCampaign`
+ * releases the instant both gates hold.
+ */
+export function willAutoRelease(
+  row: Pick<SettlementRow, "payoutMode" | "invoicePaid">,
+): boolean {
+  return row.payoutMode === "auto" && row.invoicePaid;
+}
 
 /**
  * A failed self-billed invoice always needs attention first, even on an
@@ -22,7 +34,7 @@ export function deriveRowAction(
     return {
       kind: "approve",
       deliverableId: row.deliverable.id,
-      autoRelease: row.payoutMode === "auto" && row.invoicePaid,
+      autoRelease: willAutoRelease(row),
     };
   }
   if (row.eligible && row.payout) {
@@ -32,4 +44,14 @@ export function deriveRowAction(
     return { kind: "undo", deliverableId: row.deliverable.id };
   }
   return null;
+}
+
+export function deriveOptimisticStatus(
+  status: DeliverableStatus | null,
+  { approving, reverting }: { approving: boolean; reverting: boolean },
+): DeliverableStatus | null {
+  if (status === null) return null;
+  if (approving) return DeliverableStatus.approved;
+  if (reverting) return DeliverableStatus.pending;
+  return status;
 }

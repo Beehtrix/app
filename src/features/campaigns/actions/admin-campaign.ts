@@ -11,7 +11,6 @@ import {
   deleteCampaign,
   deleteCampaignById,
   getAdminCampaignById,
-  getCampaignStatus,
   getCampaignWithBrand,
   updateCampaign,
 } from "@/features/campaigns/db";
@@ -67,41 +66,27 @@ export const adminUpdateCampaignAction = adminActionClient
   .inputSchema(
     z.object({
       id: z.string(),
-      organizationId: z.string(),
+      brandId: z.string(),
       data: updateCampaignSchema,
     }),
   )
   .action(async ({ parsedInput }) => {
-    const { data } = parsedInput;
-
-    // Non-draft campaigns are locked: brand has already been invoiced, so any
-    // mutation that affects the invoice (line items, platform fee, reference
-    // ID) must be blocked.
-    const touchesLockedFields =
-      data.referenceId !== undefined ||
-      data.lineItems !== undefined ||
-      data.platformFeeAmount !== undefined;
-
-    if (touchesLockedFields) {
-      const existing = await getCampaignStatus(parsedInput.id);
-      if (existing && existing.status !== "draft") {
-        throw new ActionError(
-          "Campaign is locked. Void the invoice to edit line items, fees, or reference ID.",
-        );
-      }
-    }
-
-    const campaign = await updateCampaign(
+    const result = await updateCampaign(
       parsedInput.id,
-      parsedInput.organizationId,
-      data,
+      parsedInput.brandId,
+      parsedInput.data,
     );
 
-    if (!campaign) {
+    if (result.kind === "not_found") {
       throw new ActionError("Campaign not found");
     }
+    if (result.kind === "locked") {
+      throw new ActionError(
+        "Campaign is locked. Void the invoice to edit line items, fees, or reference ID.",
+      );
+    }
 
-    return campaign;
+    return result.campaign;
   });
 
 export const adminDeleteCampaignAction = adminActionClient
@@ -129,7 +114,6 @@ export const adminDeleteCampaignAction = adminActionClient
     if (!campaign) {
       throw new ActionError("Campaign not found");
     }
-
     return campaign;
   });
 
@@ -166,7 +150,6 @@ export const adminTransitionCampaignStatusAction = adminActionClient
       if (result.kind === "failed") {
         throw new ActionError(result.reason);
       }
-
       return result.campaign;
     }
 

@@ -7,7 +7,6 @@ export type InvoiceSummary = {
   stripeInvoicePaidAt: Date | null;
   stripeInvoiceDueDate: Date | null;
   stripeInvoiceAmountDue: number | null;
-  stripeInvoiceHostedUrl: string | null;
   stripeDashboardUrl: string;
   currency: string;
   createdAt: Date;
@@ -21,6 +20,8 @@ export type SettlementRow = {
   amountCents: number;
   /** Estimate in creator currency; null when same currency or rate unavailable. */
   estimatedCents: number | null;
+  /** Organization id — admin creator detail routes are keyed by it. */
+  creatorOrganizationId: string;
   creatorName: string;
   creatorCurrency: string;
   payoutMode: "auto" | "manual";

@@ -22,21 +22,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { adminTransitionCampaignStatusAction } from "@/features/campaigns/actions";
-import { useRefreshTransition } from "@/hooks/use-refresh-transition";
 
 export function CampaignHeaderActions({ campaignId }: { campaignId: string }) {
   const [cancelOpen, setCancelOpen] = useState(false);
-  const { refresh, isRefreshing } = useRefreshTransition();
 
   const transition = useAction(adminTransitionCampaignStatusAction, {
-    onSuccess: () => {
-      toast.success("Campaign cancelled");
-      refresh();
-    },
+    onSuccess: () => toast.success("Campaign cancelled"),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to cancel campaign"),
   });
-  const pending = transition.isPending || isRefreshing;
 
   return (
     <>
@@ -67,12 +61,12 @@ export function CampaignHeaderActions({ campaignId }: { campaignId: string }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>
+            <AlertDialogCancel disabled={transition.isPending}>
               Keep campaign
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={pending}
+              disabled={transition.isPending}
               onClick={() =>
                 transition.execute({ campaignId, newStatus: "cancelled" })
               }

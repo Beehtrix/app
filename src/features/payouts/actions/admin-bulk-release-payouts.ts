@@ -78,7 +78,6 @@ export const adminBulkReleasePayoutsAction = adminActionClient
       },
       "Bulk release complete",
     );
-
     return {
       attempted: ids.length,
       succeeded,

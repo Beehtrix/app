@@ -1,11 +1,14 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DetailHeader } from "@/components/shared/admin/shared/detail-header";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { getAllBrands } from "@/features/brands/db";
 import { buildCampaignActivity } from "@/features/campaigns/components/admin/campaign-settlement/activity";
 import { ActivityLog } from "@/features/campaigns/components/admin/campaign-settlement/activity-log";
+import { BulkSettlementProvider } from "@/features/campaigns/components/admin/campaign-settlement/bulk-settlement-provider";
+import { CampaignHeader } from "@/features/campaigns/components/admin/campaign-settlement/campaign-header";
 import { CampaignHeaderActions } from "@/features/campaigns/components/admin/campaign-settlement/campaign-header-actions";
+import { CampaignNotes } from "@/features/campaigns/components/admin/campaign-settlement/campaign-notes";
 import { MoneyStrip } from "@/features/campaigns/components/admin/campaign-settlement/money-strip";
 import { NextActionCard } from "@/features/campaigns/components/admin/campaign-settlement/next-action-card";
 import { SettlementTable } from "@/features/campaigns/components/admin/campaign-settlement/settlement-table";
@@ -48,8 +51,8 @@ export default async function CampaignDetailPage({
   }
 
   const isDraft = campaign.status === "draft";
-  const brandName = campaign.brand?.organization.name ?? "No brand";
-  const paymentTerms = campaign.brand?.paymentTerms ?? 30;
+  const brandName = campaign.brand.organization.name;
+  const paymentTerms = campaign.brand.paymentTerms ?? 30;
 
   const campaignSummary = {
     id: campaign.id,
@@ -61,13 +64,20 @@ export default async function CampaignDetailPage({
   };
 
   const header = (
-    <DetailHeader
+    <CampaignHeader
+      campaignId={campaign.id}
+      brandId={campaign.brandId}
       name={campaign.name}
       status={campaign.status}
-      showAvatar={false}
+      canRename={!isDraft}
       subtitle={
         <>
-          <span>{brandName}</span>
+          <Link
+            href={`/admin/brands/${campaign.brand.organizationId}`}
+            className="underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {brandName}
+          </Link>
           {campaign.referenceId && (
             <>
               <span className="text-muted-foreground">·</span>
@@ -99,6 +109,7 @@ export default async function CampaignDetailPage({
       brief: li.description,
       amountCents: li.amount,
       estimatedCents: null,
+      creatorOrganizationId: li.creator.organizationId,
       creatorName: li.creator.organization.name,
       creatorCurrency: li.creator.currency,
       payoutMode: li.creator.payoutMode === "auto" ? "auto" : "manual",
@@ -126,6 +137,11 @@ export default async function CampaignDetailPage({
           subtotal={draftTotals.subtotal}
           invoiceTotal={draftTotals.invoiceTotal}
           rows={draftRows}
+        />
+        <CampaignNotes
+          campaignId={campaign.id}
+          brandId={campaign.brandId}
+          notes={campaign.internalNotes}
         />
         <EditCampaignForm
           initialData={campaign}
@@ -183,6 +199,7 @@ export default async function CampaignDetailPage({
       brief: li.deliverable?.description ?? li.description,
       amountCents: li.amount,
       estimatedCents,
+      creatorOrganizationId: li.creator.organizationId,
       creatorName: li.creator.organization.name,
       creatorCurrency: li.creator.currency,
       payoutMode: li.creator.payoutMode === "auto" ? "auto" : "manual",
@@ -248,20 +265,27 @@ export default async function CampaignDetailPage({
         invoiceTotal={invoiceTotal}
         campaignStatus={campaign.status}
       />
-      <NextActionCard
-        campaign={campaignSummary}
-        brandName={brandName}
-        paymentTerms={paymentTerms}
-        invoice={invoice}
-        subtotal={subtotal}
-        invoiceTotal={invoiceTotal}
-        rows={rows}
-      />
-      <SettlementTable
-        rows={rows}
-        subtotal={subtotal}
-        campaignStatus={campaign.status}
-        currency={campaign.currency}
+      <BulkSettlementProvider>
+        <NextActionCard
+          campaign={campaignSummary}
+          brandName={brandName}
+          paymentTerms={paymentTerms}
+          invoice={invoice}
+          subtotal={subtotal}
+          invoiceTotal={invoiceTotal}
+          rows={rows}
+        />
+        <SettlementTable
+          rows={rows}
+          subtotal={subtotal}
+          campaignStatus={campaign.status}
+          currency={campaign.currency}
+        />
+      </BulkSettlementProvider>
+      <CampaignNotes
+        campaignId={campaign.id}
+        brandId={campaign.brandId}
+        notes={campaign.internalNotes}
       />
       <ActivityLog events={events} />
     </div>

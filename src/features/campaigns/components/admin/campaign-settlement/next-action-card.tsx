@@ -10,19 +10,16 @@ import {
   adminDeleteCampaignAction,
   adminTransitionCampaignStatusAction,
 } from "@/features/campaigns/actions";
-import { adminBulkApproveDeliverablesAction } from "@/features/deliverables/actions";
 import {
   adminFinalizeInvoiceAction,
   adminRetryCampaignInvoiceAction,
 } from "@/features/invoices/actions";
-import { adminBulkReleasePayoutsAction } from "@/features/payouts/actions";
 import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
-import { useRefreshTransition } from "@/hooks/use-refresh-transition";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useBulkSettlement } from "./bulk-settlement-provider";
 import { deriveNextAction } from "./derive-next-action";
 import type { CampaignSummary, InvoiceSummary, SettlementRow } from "./types";
-import { useBulkSettlementAction } from "./use-bulk-settlement-action";
 
 interface NextActionCardProps {
   campaign: CampaignSummary;
@@ -266,7 +263,7 @@ function renderContent(
         cta: (
           <ApproveDeliverablesButton
             deliverableIds={action.deliverableIds}
-            awaitingPayment={action.awaitingPayment}
+            autoRelease={action.autoRelease}
           />
         ),
       };
@@ -313,13 +310,9 @@ function DraftCampaignControls({
   currency: string;
 }) {
   const router = useRouter();
-  const { refresh, isRefreshing } = useRefreshTransition();
 
   const transition = useAction(adminTransitionCampaignStatusAction, {
-    onSuccess: () => {
-      toast.success("Campaign activated");
-      refresh();
-    },
+    onSuccess: () => toast.success("Campaign activated"),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to update campaign status"),
   });
@@ -331,7 +324,7 @@ function DraftCampaignControls({
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to delete campaign"),
   });
-  const pending = transition.isPending || isRefreshing;
+  const pending = transition.isPending;
 
   return (
     <div className="flex items-center gap-2">
@@ -380,16 +373,12 @@ function DraftCampaignControls({
 }
 
 function RetryInvoiceCreationButton({ campaignId }: { campaignId: string }) {
-  const { refresh, isRefreshing } = useRefreshTransition();
   const retryInvoice = useAction(adminRetryCampaignInvoiceAction, {
-    onSuccess: () => {
-      toast.success("Invoice created on Stripe");
-      refresh();
-    },
+    onSuccess: () => toast.success("Invoice created on Stripe"),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to create invoice"),
   });
-  const pending = retryInvoice.isPending || isRefreshing;
+  const pending = retryInvoice.isPending;
 
   return (
     <ConfirmDialog
@@ -413,16 +402,12 @@ function RetryInvoiceCreationButton({ campaignId }: { campaignId: string }) {
 }
 
 function FinalizeInvoiceButton({ invoiceId }: { invoiceId: string }) {
-  const { refresh, isRefreshing } = useRefreshTransition();
   const finalize = useAction(adminFinalizeInvoiceAction, {
-    onSuccess: () => {
-      toast.success("Invoice finalized and sent to brand");
-      refresh();
-    },
+    onSuccess: () => toast.success("Invoice finalized and sent to brand"),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to finalize invoice"),
   });
-  const pending = finalize.isPending || isRefreshing;
+  const pending = finalize.isPending;
 
   return (
     <ConfirmDialog
@@ -450,69 +435,40 @@ function ReleasePayoutsButton({
   creatorNames: string[];
   sumLabel: string;
 }) {
-  const bulkRelease = useBulkSettlementAction(adminBulkReleasePayoutsAction, {
-    verb: "Released",
-    noun: "payout",
-    errorMessage: "Failed to release payouts",
-  });
-  const pending = bulkRelease.isPending;
+  const { confirmRelease, releasePending } = useBulkSettlement();
 
   return (
-    <ConfirmDialog
-      title={`Release ${payoutIds.length} payout${payoutIds.length === 1 ? "" : "s"}?`}
-      description={`This transfers ${sumLabel} to ${creatorNames.join(", ")} via Stripe. This action cannot be undone.`}
-      confirmLabel="Release now"
-      onConfirm={() => bulkRelease.execute({ payoutIds })}
-      isPending={pending}
-      trigger={
-        <Button disabled={pending}>
-          {pending && <Loader2 className="size-4 animate-spin" />}
-          Release {sumLabel}
-        </Button>
-      }
-    />
+    <Button
+      disabled={releasePending}
+      onClick={() => confirmRelease({ payoutIds, creatorNames, sumLabel })}
+    >
+      {releasePending && <Loader2 className="size-4 animate-spin" />}
+      Release {sumLabel}
+    </Button>
   );
 }
 
 function ApproveDeliverablesButton({
   deliverableIds,
-  awaitingPayment,
+  autoRelease,
 }: {
   deliverableIds: string[];
-  awaitingPayment: boolean;
+  autoRelease: boolean;
 }) {
-  const bulkApprove = useBulkSettlementAction(
-    adminBulkApproveDeliverablesAction,
-    {
-      verb: "Approved",
-      noun: "deliverable",
-      errorMessage: "Failed to approve deliverables",
-    },
-  );
-  const pending = bulkApprove.isPending;
-  const count = deliverableIds.length;
+  const { confirmApprove, approvePending } = useBulkSettlement();
 
   return (
-    <ConfirmDialog
-      title="Approve all pending deliverables?"
-      description={
-        awaitingPayment
-          ? "This signs off every pending deliverable. You can undo each until its payout transfer fires."
-          : "This signs off every pending deliverable. Creators on auto-payout are released immediately, and a fired transfer can't be undone."
-      }
-      confirmLabel={`Approve ${count}`}
-      onConfirm={() => bulkApprove.execute({ deliverableIds })}
-      isPending={pending}
-      trigger={
-        <Button variant="outline">
-          {pending ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Check className="size-3.5" />
-          )}
-          Approve all
-        </Button>
-      }
-    />
+    <Button
+      variant="outline"
+      disabled={approvePending}
+      onClick={() => confirmApprove({ deliverableIds, autoRelease })}
+    >
+      {approvePending ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : (
+        <Check className="size-3.5" />
+      )}
+      Approve all
+    </Button>
   );
 }

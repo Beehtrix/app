@@ -4,24 +4,17 @@ import {
   ArrowUpRight,
   Check,
   ChevronDown,
-  Loader2,
-  Pencil,
   RotateCcw,
   Undo2,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useAction } from "next-safe-action/hooks";
+import Link from "next/link";
+import { useAction, useOptimisticAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Textarea } from "@/components/ui/textarea";
 import type { CampaignStatus } from "@/features/campaigns/status";
 import {
   adminApproveDeliverableAction,
@@ -30,10 +23,14 @@ import {
 } from "@/features/deliverables/actions";
 import { adminReleaseSinglePayoutAction } from "@/features/payouts/actions";
 import { adminRetrySelfBilledInvoiceAction } from "@/features/self-billed-invoices/actions";
-import { useRefreshTransition } from "@/hooks/use-refresh-transition";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { deriveRowAction, type RowAction } from "./derive-row-action";
+import {
+  deriveOptimisticStatus,
+  deriveRowAction,
+  type RowAction,
+} from "./derive-row-action";
+import { InlineEditPopover } from "./inline-edit-popover";
 import { Pipeline } from "./pipeline";
 import type { SettlementRow } from "./types";
 
@@ -48,6 +45,7 @@ const rowVariants = {
 
 export function CreatorRow({
   row,
+  bulkApproving,
   currency,
   campaignStatus,
   interactive,
@@ -57,6 +55,7 @@ export function CreatorRow({
   onToggleExpand,
 }: {
   row: SettlementRow;
+  bulkApproving: boolean;
   currency: string;
   campaignStatus: CampaignStatus;
   interactive: boolean;
@@ -65,57 +64,70 @@ export function CreatorRow({
   expanded: boolean;
   onToggleExpand: () => void;
 }) {
-  const { refresh, isRefreshing } = useRefreshTransition();
   const [flash, setFlash] = useState(false);
+
+  const deliverableId = row.deliverable?.id ?? null;
+  const deliverableStatus = row.deliverable?.status ?? null;
 
   const release = useAction(adminReleaseSinglePayoutAction, {
     onSuccess: () => {
       toast.success(`Released payout to ${row.creatorName}`);
       setFlash(true);
       setTimeout(() => setFlash(false), 1600);
-      refresh();
     },
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to release payout"),
   });
   const approve = useAction(adminApproveDeliverableAction, {
-    onSuccess: () => {
-      toast.success(`Approved ${row.creatorName}'s deliverable`);
-      refresh();
-    },
+    onSuccess: () => toast.success(`Approved ${row.creatorName}'s deliverable`),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to approve deliverable"),
   });
   const unapprove = useAction(adminUnapproveDeliverableAction, {
-    onSuccess: () => {
-      toast.success(`Reverted ${row.creatorName}'s deliverable to pending`);
-      refresh();
-    },
+    onSuccess: () =>
+      toast.success(`Reverted ${row.creatorName}'s deliverable to pending`),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to un-approve deliverable"),
   });
+  const editBrief = useOptimisticAction(adminEditDeliverableBriefAction, {
+    currentState: { brief: row.brief },
+    updateFn: (_state, input) => ({ brief: input.description }),
+    onSuccess: () => toast.success("Deliverable brief updated"),
+    onError: ({ error }) =>
+      toast.error(error.serverError ?? "Failed to update brief"),
+  });
   const retrySelfBilled = useAction(adminRetrySelfBilledInvoiceAction, {
-    onSuccess: () => {
-      toast.success("Self-billed invoice issued");
-      refresh();
-    },
+    onSuccess: () => toast.success("Self-billed invoice issued"),
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Failed to retry self-billed invoice"),
   });
 
+  const optimisticStatus = deriveOptimisticStatus(deliverableStatus, {
+    approving: approve.isPending || bulkApproving,
+    reverting: unapprove.isPending,
+  });
+  const optimisticRow: SettlementRow = {
+    ...row,
+    brief: editBrief.optimisticState.brief,
+    deliverable:
+      row.deliverable && optimisticStatus
+        ? { ...row.deliverable, status: optimisticStatus }
+        : row.deliverable,
+  };
+
   const active = campaignStatus === "active";
-  const approved = row.deliverable?.status === "approved";
+  const approved = optimisticStatus === "approved";
   const eligible = row.eligible;
-  const releasing = release.isPending || (release.hasSucceeded && isRefreshing);
+  const releasing = release.isPending;
   const rowPending =
     releasing ||
+    bulkApproving ||
     approve.isPending ||
     unapprove.isPending ||
-    retrySelfBilled.isPending ||
-    isRefreshing;
+    retrySelfBilled.isPending;
   const canEditBrief = active && row.deliverable && !approved;
   const amountLabel = formatCurrency(row.amountCents, currency);
-  const rowAction = releasing ? null : deriveRowAction(row, active);
+  const rowAction = releasing ? null : deriveRowAction(optimisticRow, active);
 
   return (
     <motion.li variants={rowVariants} className="relative overflow-hidden">
@@ -140,24 +152,33 @@ export function CreatorRow({
           className="shrink-0"
         />
         <div className="w-40 min-w-0">
-          <p className="truncate text-sm font-medium">{row.creatorName}</p>
+          <Link
+            href={`/admin/creators/${row.creatorOrganizationId}`}
+            className="block truncate text-sm font-medium underline-offset-4 hover:underline"
+          >
+            {row.creatorName}
+          </Link>
           <p className="truncate text-xs text-muted-foreground">
             {row.payoutMode === "auto" ? "Auto payout" : "Manual payout"}
           </p>
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <p className="truncate text-sm">{row.brief}</p>
-          {canEditBrief && row.deliverable && (
-            <EditBriefPopover
-              deliverableId={row.deliverable.id}
-              creatorName={row.creatorName}
-              brief={row.brief}
+          <p className="truncate text-sm">{optimisticRow.brief}</p>
+          {canEditBrief && deliverableId && (
+            <InlineEditPopover
+              title="Edit deliverable brief"
+              ariaLabel={`Edit ${row.creatorName}'s deliverable brief`}
+              value={optimisticRow.brief}
+              multiline
+              onSave={(description) =>
+                editBrief.execute({ deliverableId, description })
+              }
             />
           )}
         </div>
         <div className="flex w-56 justify-center">
           <Pipeline
-            row={row}
+            row={optimisticRow}
             campaignStatus={campaignStatus}
             releasing={releasing}
             eligible={eligible}
@@ -237,7 +258,7 @@ function RowActionSlot({
       return (
         <Button
           size="sm"
-          variant="ghost"
+          variant="outline"
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           disabled={rowPending}
           onClick={() => onRetry(action.payoutId)}
@@ -263,7 +284,7 @@ function RowActionSlot({
           onConfirm={() => onApprove(action.deliverableId)}
           isPending={rowPending}
           trigger={
-            <Button size="sm" variant="ghost" disabled={rowPending}>
+            <Button size="sm" variant="outline" disabled={rowPending}>
               <Check className="size-3.5" />
               Approve
             </Button>
@@ -279,7 +300,7 @@ function RowActionSlot({
           onConfirm={() => onRelease(action.payoutId)}
           isPending={rowPending}
           trigger={
-            <Button size="sm" variant="ghost" disabled={rowPending}>
+            <Button size="sm" variant="outline" disabled={rowPending}>
               Release
             </Button>
           }
@@ -288,7 +309,7 @@ function RowActionSlot({
     case "undo":
       return (
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           disabled={rowPending}
           onClick={() => onUndo(action.deliverableId)}
@@ -400,74 +421,5 @@ function Meta({
       </p>
       <div className="mt-1 text-sm">{children}</div>
     </div>
-  );
-}
-
-function EditBriefPopover({
-  deliverableId,
-  creatorName,
-  brief,
-}: {
-  deliverableId: string;
-  creatorName: string;
-  brief: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(brief);
-  const { refresh, isRefreshing } = useRefreshTransition();
-
-  const edit = useAction(adminEditDeliverableBriefAction, {
-    onSuccess: () => {
-      toast.success("Deliverable brief updated");
-      setOpen(false);
-      refresh();
-    },
-    onError: ({ error }) =>
-      toast.error(error.serverError ?? "Failed to update brief"),
-  });
-  const pending = edit.isPending || isRefreshing;
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setValue(brief);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Edit ${creatorName}'s deliverable brief`}
-          className="shrink-0 text-muted-foreground/60 hover:text-foreground"
-        >
-          <Pencil className="size-3" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 space-y-2" align="start">
-        <p className="text-xs font-medium text-muted-foreground">
-          Edit deliverable brief
-        </p>
-        <Textarea
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          rows={3}
-        />
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            disabled={pending || value.trim() === ""}
-            onClick={() => edit.execute({ deliverableId, description: value })}
-          >
-            {pending && <Loader2 className="size-3.5 animate-spin" />}
-            Save
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }

@@ -54,7 +54,6 @@ export const adminApproveDeliverableAction = adminActionClient
         "reconcileCampaign after deliverable approval threw; the invoice.paid webhook will retry",
       );
     }
-
     return { deliverableId: parsedInput.deliverableId, status: "approved" };
   });
 
@@ -74,7 +73,6 @@ export const adminUnapproveDeliverableAction = adminActionClient
 
     const count = await unapproveDeliverable(parsedInput.deliverableId);
     if (count === 0) throw new ActionError(RACE_MESSAGE);
-
     return { deliverableId: parsedInput.deliverableId, status: "pending" };
   });
 
@@ -94,7 +92,6 @@ export const adminEditDeliverableBriefAction = adminActionClient
       parsedInput.description,
     );
     if (count === 0) throw new ActionError(RACE_MESSAGE);
-
     return {
       deliverableId: parsedInput.deliverableId,
       description: parsedInput.description,

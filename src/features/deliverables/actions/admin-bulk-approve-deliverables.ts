@@ -98,7 +98,6 @@ export const adminBulkApproveDeliverablesAction = adminActionClient
       },
       "Bulk approve complete",
     );
-
     return {
       attempted: ids.length,
       succeeded,

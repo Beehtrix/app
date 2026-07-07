@@ -13,14 +13,13 @@ import {
 } from "@/components/ui/action-bar";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { CampaignStatus } from "@/features/campaigns/status";
-import { adminBulkApproveDeliverablesAction } from "@/features/deliverables/actions";
-import { adminBulkReleasePayoutsAction } from "@/features/payouts/actions";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useBulkSettlement } from "./bulk-settlement-provider";
 import { CreatorRow } from "./creator-row";
+import { willAutoRelease } from "./derive-row-action";
 import { SectionLabel } from "./section-label";
 import type { SettlementRow } from "./types";
-import { useBulkSettlementAction } from "./use-bulk-settlement-action";
 
 interface SettlementTableProps {
   rows: SettlementRow[];
@@ -28,6 +27,13 @@ interface SettlementTableProps {
   campaignStatus: CampaignStatus;
   currency: string;
 }
+
+type ApprovableRow = SettlementRow & {
+  deliverable: NonNullable<SettlementRow["deliverable"]>;
+};
+type ReleasableRow = SettlementRow & {
+  payout: NonNullable<SettlementRow["payout"]>;
+};
 
 const listVariants = {
   hidden: {},
@@ -43,34 +49,18 @@ export function SettlementTable({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const bulkApprove = useBulkSettlementAction(
-    adminBulkApproveDeliverablesAction,
-    {
-      verb: "Approved",
-      noun: "deliverable",
-      errorMessage: "Failed to approve deliverables",
-    },
-  );
-  const bulkRelease = useBulkSettlementAction(adminBulkReleasePayoutsAction, {
-    verb: "Released",
-    noun: "payout",
-    errorMessage: "Failed to release payouts",
-  });
+  const bulk = useBulkSettlement();
 
   const interactive = campaignStatus === "active";
   const selectedRows = rows.filter((r) => selected.has(r.lineItemId));
   const approvable = selectedRows.filter(
-    (
-      r,
-    ): r is SettlementRow & {
-      deliverable: NonNullable<SettlementRow["deliverable"]>;
-    } => r.deliverable != null && r.deliverable.status !== "approved",
+    (r): r is ApprovableRow =>
+      r.deliverable != null &&
+      r.deliverable.status !== "approved" &&
+      !bulk.approvingIds.has(r.deliverable.id),
   );
   const releasable = selectedRows.filter(
-    (
-      r,
-    ): r is SettlementRow & { payout: NonNullable<SettlementRow["payout"]> } =>
-      r.eligible && r.payout != null,
+    (r): r is ReleasableRow => r.eligible && r.payout != null,
   );
   const releasableSum = releasable.reduce((sum, r) => sum + r.amountCents, 0);
   const allSelected = rows.length > 0 && selected.size === rows.length;
@@ -129,6 +119,10 @@ export function SettlementTable({
               <CreatorRow
                 key={row.lineItemId}
                 row={row}
+                bulkApproving={
+                  row.deliverable != null &&
+                  bulk.approvingIds.has(row.deliverable.id)
+                }
                 currency={currency}
                 campaignStatus={campaignStatus}
                 interactive={interactive}
@@ -159,14 +153,21 @@ export function SettlementTable({
             </ActionBarClose>
           </ActionBarSelection>
           <ActionBarGroup>
+            {approvable.length === 0 && releasable.length === 0 && (
+              <span className="px-1 text-xs text-muted-foreground">
+                Nothing to approve or release in this selection
+              </span>
+            )}
             {approvable.length > 0 && (
               <ActionBarItem
-                disabled={bulkApprove.isPending}
-                onSelect={() => {
-                  bulkApprove.execute({
+                disabled={bulk.approvePending}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  bulk.confirmApprove({
                     deliverableIds: approvable.map((r) => r.deliverable.id),
+                    autoRelease: approvable.some(willAutoRelease),
+                    onConfirmed: clearSelection,
                   });
-                  clearSelection();
                 }}
               >
                 Approve {approvable.length} deliverable
@@ -176,12 +177,15 @@ export function SettlementTable({
             {releasable.length > 0 && (
               <ActionBarItem
                 variant="default"
-                disabled={bulkRelease.isPending}
-                onSelect={() => {
-                  bulkRelease.execute({
+                disabled={bulk.releasePending}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  bulk.confirmRelease({
                     payoutIds: releasable.map((r) => r.payout.id),
+                    creatorNames: releasable.map((r) => r.creatorName),
+                    sumLabel: formatCurrency(releasableSum, currency),
+                    onConfirmed: clearSelection,
                   });
-                  clearSelection();
                 }}
               >
                 Release {releasable.length} payout

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
 import {
@@ -74,8 +73,6 @@ export function EditCampaignForm({
   lineItems,
   fxRates,
 }: EditCampaignFormProps) {
-  const router = useRouter();
-
   const defaultValues: FormValues = React.useMemo(
     () => ({
       id: initialData.id,
@@ -109,7 +106,6 @@ export function EditCampaignForm({
     onSuccess: () => {
       form.reset(form.getValues());
       toast.success("Campaign updated successfully");
-      router.refresh();
     },
     onError: ({ error }) => {
       toast.error(error.serverError ?? "Failed to update campaign");
@@ -120,7 +116,7 @@ export function EditCampaignForm({
     const { id, brandId, ...data } = values;
     execute({
       id,
-      organizationId: brandId,
+      brandId,
       data,
     });
   }
