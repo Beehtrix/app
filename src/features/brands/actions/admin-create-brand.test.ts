@@ -1,0 +1,274 @@
+import { APIError } from "better-auth/api";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/safe-action");
+vi.mock("@/lib/prisma");
+vi.mock("@/lib/stripe");
+
+vi.mock("@/lib/auth", () => ({
+  auth: { api: { createUser: vi.fn(), createOrganization: vi.fn() } },
+}));
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Headers({ cookie: "session=1" })),
+}));
+
+vi.mock("@/lib/logger");
+
+import { adminCreateBrandAction } from "@/features/brands/actions/admin-create-brand";
+import { auth } from "@/lib/auth";
+import { logger } from "@/lib/logger";
+import { db } from "@/lib/prisma";
+import { stripe } from "@/lib/stripe";
+import { setActor } from "@/test/actor";
+import { resolve } from "@/test/helpers";
+
+const VALID_INPUT = {
+  name: "Acme Studios",
+  ownerEmail: "owner@acme.test",
+  ownerName: "Owner Person",
+  billingEmail: "billing@acme.test",
+  currency: "EUR",
+  billingAddress: {
+    line1: "1 Main St",
+    city: "Amsterdam",
+    postalCode: "1011AB",
+    country: "NL",
+  },
+  paymentTerms: 30,
+};
+
+describe("adminCreateBrandAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resolve(db.organization.findUnique, null);
+    resolve(auth.api.createUser, {
+      user: { id: "usr_1", email: "owner@acme.test" },
+    });
+    resolve(auth.api.createOrganization, {
+      id: "org_1",
+      slug: "acme-studios",
+    });
+    resolve(stripe.customers.create, {
+      id: "cus_1",
+    });
+    resolve(db.brand.create, { id: "brd_1" });
+  });
+
+  it("creates the user, organization, Stripe customer and brand in order", async () => {
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ data: { success: true, orgId: "org_1" } });
+    const userOrder = vi.mocked(auth.api.createUser).mock
+      .invocationCallOrder[0];
+    const orgOrder = vi.mocked(auth.api.createOrganization).mock
+      .invocationCallOrder[0];
+    const stripeOrder = vi.mocked(stripe.customers.create).mock
+      .invocationCallOrder[0];
+    const brandOrder = vi.mocked(db.brand.create).mock.invocationCallOrder[0];
+    expect(userOrder).toBeLessThan(orgOrder);
+    expect(orgOrder).toBeLessThan(stripeOrder);
+    expect(stripeOrder).toBeLessThan(brandOrder);
+  });
+
+  it("creates the owner as a plain user, never an admin", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+
+    expect(auth.api.createUser).toHaveBeenCalledWith({
+      body: {
+        email: "owner@acme.test",
+        name: "Owner Person",
+        role: "user",
+      },
+      headers: expect.any(Headers),
+    });
+  });
+
+  it("uses the plain slug when it is free", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+
+    expect(db.organization.findUnique).toHaveBeenCalledWith({
+      where: { slug: "acme-studios" },
+    });
+    expect(auth.api.createOrganization).toHaveBeenCalledWith({
+      body: { name: "Acme Studios", slug: "acme-studios", userId: "usr_1" },
+    });
+  });
+
+  it("suffixes the slug until it is unique", async () => {
+    vi.mocked(db.organization.findUnique)
+      .mockResolvedValueOnce({ id: "org_a" } as never)
+      .mockResolvedValueOnce({ id: "org_b" } as never)
+      .mockResolvedValueOnce(null);
+
+    await adminCreateBrandAction(VALID_INPUT);
+
+    expect(auth.api.createOrganization).toHaveBeenCalledWith({
+      body: {
+        name: "Acme Studios",
+        slug: "acme-studios-3",
+        userId: "usr_1",
+      },
+    });
+  });
+
+  it("creates the Stripe customer from the billing email and address", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+
+    expect(stripe.customers.create).toHaveBeenCalledWith({
+      email: "billing@acme.test",
+      name: "Acme Studios",
+      address: {
+        line1: "1 Main St",
+        line2: undefined,
+        city: "Amsterdam",
+        state: undefined,
+        postal_code: "1011AB",
+        country: "NL",
+      },
+      metadata: { currency: "EUR" },
+    });
+  });
+
+  it("persists the Stripe customer id on the brand", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+
+    expect(db.brand.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        organizationId: "org_1",
+        stripeCustomerId: "cus_1",
+        currency: "EUR",
+        paymentTerms: 30,
+        billingEmail: "billing@acme.test",
+        taxId: null,
+        taxIdType: null,
+        billingAddress: {
+          line1: "1 Main St",
+          line2: null,
+          city: "Amsterdam",
+          state: null,
+          postalCode: "1011AB",
+          country: "NL",
+        },
+      }),
+    });
+  });
+
+  it("normalizes an empty taxIdType to null and keeps a provided taxId", async () => {
+    await adminCreateBrandAction({
+      ...VALID_INPUT,
+      taxId: "NL123456789B01",
+      taxIdType: "",
+    });
+
+    expect(db.brand.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        taxId: "NL123456789B01",
+        taxIdType: null,
+      }),
+    });
+  });
+
+  it("still creates the brand with a null Stripe customer when Stripe fails", async () => {
+    vi.mocked(stripe.customers.create).mockRejectedValue(
+      new Error("Stripe is down"),
+    );
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ data: { success: true, orgId: "org_1" } });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: "org_1" }),
+      "Failed to create Stripe customer for brand",
+    );
+    expect(db.brand.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ stripeCustomerId: null }),
+    });
+  });
+
+  it("maps a duplicate-user API error to a friendly message", async () => {
+    vi.mocked(auth.api.createUser).mockRejectedValue(
+      new APIError("BAD_REQUEST", { message: "User already exists" }),
+    );
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({
+      serverError: 'A user with email "owner@acme.test" already exists',
+    });
+    expect(auth.api.createOrganization).not.toHaveBeenCalled();
+    expect(db.brand.create).not.toHaveBeenCalled();
+  });
+
+  it("surfaces any other API error message verbatim", async () => {
+    vi.mocked(auth.api.createUser).mockRejectedValue(
+      new APIError("BAD_REQUEST", { message: "Password too weak" }),
+    );
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ serverError: "Password too weak" });
+  });
+
+  it("falls back to a generic message for a non-API error", async () => {
+    vi.mocked(auth.api.createUser).mockRejectedValue(
+      new Error("socket hangup"),
+    );
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ serverError: "Failed to create user" });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerEmail: "owner@acme.test" }),
+      "Failed to create user",
+    );
+  });
+
+  it("errors when the auth API returns no user", async () => {
+    resolve(auth.api.createUser, {});
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ serverError: "Failed to create user" });
+    expect(auth.api.createOrganization).not.toHaveBeenCalled();
+  });
+
+  it("errors when organization creation returns nothing", async () => {
+    resolve(auth.api.createOrganization, null);
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ serverError: "Failed to create organization" });
+    expect(stripe.customers.create).not.toHaveBeenCalled();
+    expect(db.brand.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid currency before any side effect", async () => {
+    const result = await adminCreateBrandAction({
+      ...VALID_INPUT,
+      currency: "eur",
+    });
+
+    expect(result).toHaveProperty("validationErrors");
+    expect(auth.api.createUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid owner email before any side effect", async () => {
+    const result = await adminCreateBrandAction({
+      ...VALID_INPUT,
+      ownerEmail: "not-an-email",
+    });
+
+    expect(result).toHaveProperty("validationErrors");
+    expect(auth.api.createUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-admin actors", async () => {
+    setActor({ role: "user" });
+
+    const result = await adminCreateBrandAction(VALID_INPUT);
+
+    expect(result).toEqual({ serverError: "Unauthorized" });
+    expect(auth.api.createUser).not.toHaveBeenCalled();
+  });
+});

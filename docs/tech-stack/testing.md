@@ -1,0 +1,126 @@
+# Testing
+
+Two layers: fast Vitest unit tests colocated with source, and a fully sandboxed Playwright end-to-end suite that boots the real production build against an in-memory database.
+
+```bash
+pnpm test          # Vitest, single run
+pnpm test:watch    # Vitest in watch mode
+pnpm test:e2e      # Playwright (boots the whole sandbox)
+pnpm test:e2e:ui   # Playwright UI mode
+```
+
+CI ([`.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml)) runs two parallel jobs on every pull request and on pushes to `main`: `quality` (lint, typecheck, unit tests) and `e2e` (the full Playwright suite). Playwright browsers and MongoDB binaries are cached, so only the first run on a fresh cache pays the download cost.
+
+## Unit tests (Vitest)
+
+**Config:** [`vitest.config.ts`](../../vitest.config.ts). Node environment, `vite-tsconfig-paths` for the `@/*` aliases, and tests are colocated: `src/**/*.test.ts` next to the module under test. `pnpm test` also picks up `tests/fakes/**/*.test.ts`: the fake Stripe server ([`tests/fakes/fake-stripe.test.ts`](../../tests/fakes/fake-stripe.test.ts)) is itself unit-tested, because e2e assertions are only as trustworthy as the fake they run against.
+
+Unit tests never touch a database, Stripe, or the network. They cover pure modules directly and everything else through hoisted mocks at the `src/lib` seam.
+
+### Pure modules
+
+Mappers, schemas, formatters and config are tested by calling them directly, e.g. [`src/features/invoices/db.test.ts`](../../src/features/invoices/db.test.ts) exercises the `toEnrichedInvoice` row mapper with fabricated Prisma rows and [`src/features/invoices/stripe.test.ts`](../../src/features/invoices/stripe.test.ts) does the same for the Stripe field extractor.
+
+### Mocking at the lib seam
+
+Modules that call infrastructure are tested with hoisted `vi.mock` calls for `@/lib/prisma`, `@/lib/stripe` and `@/lib/logger`, each resolving to a shared mock made of `vi.fn()`s, so the real feature code (`db.ts`, `stripe.ts`, `webhooks.ts`) executes against the mocks and assertions can pin down the exact queries and API calls it makes. See [`src/features/brands/db.test.ts`](../../src/features/brands/db.test.ts): it asserts the literal `where`/`select` shape passed to `db.invoice.findFirst`, not just the return value.
+
+House rules visible across the suite:
+
+- **Shared mocks live in [`src/lib/__mocks__/`](../../src/lib/__mocks__).** `vi.mock("@/lib/prisma")`, `vi.mock("@/lib/stripe")`, `vi.mock("@/lib/logger")` and `vi.mock("@/lib/safe-action")` take **no factory**; Vitest resolves each to the adjacent `__mocks__` module. The prisma and stripe mocks are auto-vivifying proxies, so `db.<model>.<method>` and `stripe.<resource>.<method>` mint a `vi.fn()` on first access and the shared files never need editing when a test reaches a new model or endpoint. The stripe mock re-exports the **real** `stripeEpochToDate` through `vi.importActual`, so no test re-implements it.
+- **`resolve()` over raw `mockResolvedValue`.** [`src/test/helpers.ts`](../../src/test/helpers.ts) exports `resolve(db.invoice.findUnique, {...})` and a `reject(fn, error)` twin. The fixture is typed as a deep partial of the real return type, so a typo in a field name is caught instead of erased by a cast.
+- **`as never` casts** where a fixture has to satisfy a concrete external interface (`Stripe.Invoice` and friends), or where a deliberately invalid input is pushed through a typed signature.
+- **Fake timers for date logic.** Tests that depend on "now" use `vi.useFakeTimers({ now })` (e.g. [`src/features/invoices/actions/admin-create-invoice.test.ts`](../../src/features/invoices/actions/admin-create-invoice.test.ts)) so due-date arithmetic is deterministic.
+- **Exact-call assertions.** Calls to Stripe are asserted with full argument lists, including idempotency keys (`{ idempotencyKey: "invoice-inv_1-admin-finalize-finalize" }`), because those keys are behaviour: they are what makes a retried action safe.
+- **Ordering matters.** Where sequencing is the point (Stripe first, DB mirror second), tests compare `mock.invocationCallOrder` rather than just call counts.
+
+### Server action tests
+
+Every action test starts with `vi.mock("@/lib/safe-action")`, which swaps the three next-safe-action clients for the stubs in [`src/lib/__mocks__/safe-action.ts`](../../src/lib/__mocks__/safe-action.ts) (see [`src/features/invoices/actions/admin-finalize-invoice.test.ts`](../../src/features/invoices/actions/admin-finalize-invoice.test.ts)). The clients stay **distinguishable**, and each one:
+
+- applies its real guard first: `sessionActionClient` returns `{ serverError: "Unauthorized" }` for a signed-out actor, `adminActionClient` also for a non-admin one, `actionClient` guards nothing
+- runs the **real Zod schema** via `schema.parse`, returning `{ validationErrors }` on failure, so the validation boundary is tested for free
+- runs the **real handler** with the `ctx` its client would build (`user` + `session`, plus `platform` for the admin client)
+- mimics the next-safe-action result envelope: `{ data }` on success, `{ serverError: message }` when the handler throws `ActionError`
+- **rethrows anything that is not an `ActionError`**, deliberately: unexpected exceptions must fail the test loudly instead of being swallowed into an envelope
+
+The actor those guards read is mutable module state in [`src/test/actor.ts`](../../src/test/actor.ts). It defaults to a signed-in admin, so happy-path tests need no setup, and `setActor({ role: "user" })` / `setActor({ signedIn: false })` drives the rejection cases. The safe-action mock registers its own `beforeEach(resetActor)`, so an actor never leaks into the next test.
+
+[`src/features/action-clients.test.ts`](../../src/features/action-clients.test.ts) backstops the guards themselves: it reads every `src/features/*/actions/*.ts` and asserts which client the file mounts on against an explicit table, so mounting an admin action on the public `actionClient` fails the suite.
+
+## End-to-end tests (Playwright)
+
+**Config:** [`playwright.config.ts`](../../playwright.config.ts). `pnpm test:e2e` is the whole story: no local MongoDB, no Stripe account, no env file needed.
+
+### Layout
+
+| Path               | Purpose                                                            |
+| ------------------ | ------------------------------------------------------------------ |
+| `tests/setup/`     | Sandbox provisioning: env, server bootstrap, admin seed            |
+| `tests/fixtures.ts`| The `test`/`expect` every browser spec imports (worker-scoped login, auto `stripe` fixture) |
+| `tests/helpers/`   | Spec-side utilities: login, Prisma handle, seeding, UI recipes, webhook delivery |
+| `tests/e2e/`       | Browser specs (`browser` project, Desktop Chrome)                  |
+| `tests/api/`       | HTTP-level specs via Playwright's `request` fixture (`api` project, no browser) |
+| `tests/fakes/`     | Fake external services (Stripe), served on the fake-services port  |
+
+### Sandbox architecture
+
+[`tests/setup/sandbox.ts`](../../tests/setup/sandbox.ts) is the single source of truth for the sandbox: ports, database URL, admin credentials, and the dummy env the app boots with. Both the Playwright process and the web-server wrapper import it, which is why the ports are fixed rather than random: the connection string must be derivable in both processes without passing state between them.
+
+| Port  | What                                        | Override        |
+| ----- | ------------------------------------------- | --------------- |
+| 27031 | In-memory MongoDB (not 27017, so a local `mongod` is never touched) | `E2E_MONGO_PORT` |
+| 3110  | App under test (`next start`)               | `E2E_APP_PORT`  |
+| 3112  | Fake external services (Stripe)             | `E2E_FAKE_PORT` |
+
+Playwright's `webServer.command` runs [`tests/setup/server.ts`](../../tests/setup/server.ts), which provisions everything in strict order:
+
+1. Boot an in-memory **MongoDB single-node replica set** (`mongodb-memory-server`, replica set `rs0`, db `eggflame_e2e`). A replica set is required because Prisma's MongoDB connector uses transactions.
+2. `prisma db push --skip-generate` so every index from the schema exists.
+3. Seed the admin via [`tests/setup/seed-admin.ts`](../../tests/setup/seed-admin.ts): `admin@eggflame.com` / `HelloWorld123!`, plus the Eggflame organization and `Platform` row. The seed marks the user `emailVerified` directly in the DB because sign-in enforces verification and the sandbox has no verification flow.
+4. `next build`, then `next start` on port 3110.
+
+There is **no `globalSetup`**: Playwright starts and awaits `webServer` before global setup runs, and the app needs its database to boot, so the wrapper owns the whole sandbox. `reuseExistingServer` is on outside CI, so a warm sandbox is reused across runs; the webServer timeout is generous (10 minutes) to cover the first MongoDB binary download plus a cold `next build`.
+
+**Serial on purpose:** `workers: 1` and `fullyParallel: false`. All specs share one app and one database, and the fake-services server keeps global state, so parallel workers would bleed into each other.
+
+### No external services
+
+Everything runs with dummy secrets from `sandboxEnv`:
+
+- **Stripe:** `STRIPE_API_BASE_URL` points the real Stripe SDK at the fake-services port (3112). `src/lib/stripe.ts` applies the override as SDK `host`/`port`/`protocol` options and guards production by **key prefix, not `NODE_ENV`**: the sandbox runs a real `next build` + `next start`, both of which force `NODE_ENV=production`, so the only reliable tripwire is refusing the override when `STRIPE_API_KEY` starts with `sk_live_`. `tests/setup/server.ts` starts the fake before the app, so the override is live for every request the app ever makes.
+- **Email:** all `SCW_*` variables stay unset, so `src/lib/email.ts` falls back to the logger provider and no mail leaves the machine.
+- **Rate limiting:** Better Auth's limiter is left **on**, so the suite proves the real production configuration. Sign-in must stay inside the 5-per-minute rule for `/sign-in/email`: [`tests/fixtures.ts`](../../tests/fixtures.ts) logs in once per worker and only [`tests/e2e/auth.spec.ts`](../../tests/e2e/auth.spec.ts) signs in again. A new spec that logs in per test will start seeing 429s.
+
+### Fixtures
+
+Browser specs import `test` / `expect` from [`tests/fixtures.ts`](../../tests/fixtures.ts), never from `@playwright/test` directly. It provides:
+
+- **`adminCookies`, worker-scoped.** Sign-in happens once per worker and the cookies are applied to every browser context, which is what keeps the suite inside Better Auth's sign-in rate limit.
+- **`stripe`, an auto fixture.** Every test gets a `FakeStripeClient` and the fake's recorded traffic *and* armed faults are cleared before the test body runs. That is why specs can assert on `lastRequest` / `requestCount` without filtering by payload, and why an unconsumed fault cannot leak into the next test. It is `clearTraffic()`, not `reset()`: seeded Stripe records survive the whole run, matching the shared database.
+
+### Spec-side helpers
+
+- [`tests/helpers/auth.ts`](../../tests/helpers/auth.ts): `signInAsAdmin()` logs in over plain HTTP against `/api/auth/sign-in/email` and returns the session cookies; nothing from `@/lib/auth` is imported into the Playwright process. Because the app is a production build, the cookie is `__Secure-`-prefixed; Chromium treats `127.0.0.1` as trustworthy, so Secure cookies still flow over http. `applySessionCookies()` installs them on a browser context, `cookieHeader()` serializes them for `request`-fixture specs.
+- [`tests/helpers/db.ts`](../../tests/helpers/db.ts): a dedicated `PrismaClient` pointed at the sandbox `DATABASE_URL`. Specs seed and inspect data through this client instead of `@/lib/prisma`, which would drag the app's env-parsing side effects into the Playwright process.
+- [`tests/helpers/seed.ts`](../../tests/helpers/seed.ts): **all** database seeding. `uniqueSuffix()` for collision-free names, `seedBrand` / `seedCreator` / `seedCreatorWithVerifiedConnect` / `seedCampaign` for building blocks, and two composites worth reaching for before hand-rolling anything: `seedBillableCampaign()` (a *draft* campaign whose brand has a Stripe customer and whose creator is verified on Connect, the exact precondition `activateCampaign` demands, so specs drive activation through the UI and keep it under test) and `seedPayoutScenario()` (a pending payout on an active campaign with its brand invoice, written straight to the DB; `activatedAt` is always set because no production path can produce an active campaign without it).
+- [`tests/helpers/ui.ts`](../../tests/helpers/ui.ts): the selector conventions below, as functions.
+- [`tests/helpers/webhooks.ts`](../../tests/helpers/webhooks.ts): Stripe webhook delivery. The sandbox owns both signing secrets, so a spec signs a payload itself and posts it exactly as Stripe would: no tunnel, and delivery semantics (duplicates, replays, tampered or missing signatures, expired timestamps) become plain arguments. `stripeEvent()` + `deliverPlatformWebhook()` for classic v1 events on `/api/stripe/webhook`; `connectAccountNotification()` + `deliverConnectWebhook()` for v2 thin notifications on `/api/stripe/webhook/connect`, where the handler re-fetches the account from the fake, so the notification only names it.
+
+## Conventions for new tests
+
+- **Uniqueness over cleanup.** The database lives for the whole run and specs share it. Seed rows with unique identifiers (slugs, emails) per spec instead of truncating between tests; assertions should scope to what the spec created.
+- **No time mocking in e2e.** Fake timers stop at the unit layer. When a spec needs "an invoice from last month", backdate the row through the test-side Prisma client rather than bending the app's clock.
+- **Tests never hit external services.** Unit tests mock the `src/lib` seam; e2e specs go through the fakes on port 3112. If a new integration is added, it gets a fake or a logger fallback before it gets a spec.
+
+### Selector conventions (browser specs)
+
+Hard-won rules from flake-hunting. [`tests/helpers/ui.ts`](../../tests/helpers/ui.ts) already encodes them, so reach for it before writing a raw locator, and add to it rather than re-deriving a convention per spec file.
+
+- **Scope page-content assertions to `getByRole("main")`.** During hydration the page briefly contains two copies of its content: the server-rendered copy (later removed, and living outside `<main>`) and the client copy. An unscoped `getByText` can resolve to 2 elements and trip strict mode depending on timing. `statusBadge(page)` is the `DetailHeader` badge scoped this way.
+- **`tabPanel(page, tab)` for anything inside a tab.** Radix ids differ between the server pass (`radix-_R_..._`) and the client pass (`radix-_r_..._`), and CSS id matching is case-sensitive, so matching the lowercase prefix both scopes to the requested tab and waits for the client component to mount.
+- **`expectToast(page, text)` for success/error toasts.** Sonner portals each toast as `[data-sonner-toast]`; scoping to it is what lets a spec assert "Campaign activated" without colliding with the activity feed entry of the same name.
+- **`confirm(page, { trigger, title, confirm })` for destructive actions**, which runs the trigger → alertdialog → confirm dance in one call.
+- **`selectComboboxOption(page, placeholder, query, optionName)` for comboboxes.** The listbox is portalled out of any scope, so only the input honours it. Anchor the option pattern: `/United States/` matches three countries, `/United States \(US\)/` matches one.
+- **Blur before asserting submit state.** Edit forms validate `onBlur` and gate the submit button on `isValid`. Playwright's `fill()` never blurs, so call `.blur()` on the last filled input before expecting the submit button to be enabled.
+- **Injected Stripe faults are consumed one per SDK call.** The fake replies with `stripe-should-retry: false`, so the SDK does not retry an injected failure, and `failNext(route, { times: n })` arms exactly `n` failing calls.

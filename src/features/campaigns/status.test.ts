@@ -1,5 +1,57 @@
 import { describe, expect, it } from "vitest";
-import { invoiceableCampaigns, isCampaignComplete } from "./status";
+import {
+  CampaignStatus,
+  canTransition,
+  getNextStatuses,
+  invoiceableCampaigns,
+  isCampaignComplete,
+} from "./status";
+
+const ALL_STATUSES = Object.values(CampaignStatus);
+
+describe("canTransition", () => {
+  it.each<[CampaignStatus, CampaignStatus, boolean]>([
+    ["draft", "draft", false],
+    ["draft", "active", true],
+    ["draft", "completed", false],
+    ["draft", "cancelled", false],
+    ["active", "draft", false],
+    ["active", "active", false],
+    ["active", "completed", false],
+    ["active", "cancelled", true],
+    ["completed", "draft", false],
+    ["completed", "active", false],
+    ["completed", "completed", false],
+    ["completed", "cancelled", false],
+    ["cancelled", "draft", false],
+    ["cancelled", "active", false],
+    ["cancelled", "completed", false],
+    ["cancelled", "cancelled", false],
+  ])("%s -> %s is %s", (from, to, expected) => {
+    expect(canTransition(from, to)).toBe(expected);
+  });
+});
+
+describe("getNextStatuses", () => {
+  it.each<[CampaignStatus, CampaignStatus[]]>([
+    ["draft", ["active"]],
+    ["active", ["cancelled"]],
+    ["completed", []],
+    ["cancelled", []],
+  ])("returns %s -> %j", (status, expected) => {
+    expect(getNextStatuses(status)).toEqual(expected);
+  });
+
+  it("agrees with canTransition for every pair", () => {
+    for (const from of ALL_STATUSES) {
+      for (const to of ALL_STATUSES) {
+        expect(getNextStatuses(from).includes(to)).toBe(
+          canTransition(from, to),
+        );
+      }
+    }
+  });
+});
 
 describe("invoiceableCampaigns", () => {
   it.each([

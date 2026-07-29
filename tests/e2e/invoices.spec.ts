@@ -1,0 +1,154 @@
+import type { Page } from "@playwright/test";
+import { type FakeStripeClient, STRIPE_ROUTES } from "../fakes";
+import { expect, test } from "../fixtures";
+import { prisma } from "../helpers/db";
+import { seedBillableCampaign } from "../helpers/seed";
+import { confirm, expectToast, statusBadge } from "../helpers/ui";
+import { deliverPlatformWebhook, stripeEvent } from "../helpers/webhooks";
+
+/** Activation runs through the UI so the invoice under test is the real one. */
+async function seedActivatedCampaign(
+  page: Page,
+  stripe: FakeStripeClient,
+  amountCents: number,
+) {
+  const seeded = await seedBillableCampaign(stripe, { amounts: [amountCents] });
+
+  await page.goto(`/admin/campaigns/${seeded.campaign.campaignId}`);
+  await confirm(page, {
+    trigger: page.getByRole("button", { name: "Activate campaign" }),
+    confirm: "Activate",
+    exact: true,
+  });
+  await expectToast(page, "Campaign activated");
+
+  const invoice = await prisma.invoice.findFirstOrThrow({
+    where: { campaignId: seeded.campaign.campaignId },
+  });
+  return { ...seeded, invoice };
+}
+
+test.describe("brand invoices", () => {
+  test("shows the draft invoice after activation and finalizes it from the invoice page", async ({
+    page,
+    stripe,
+  }) => {
+    const { campaign, invoice } = await seedActivatedCampaign(
+      page,
+      stripe,
+      75_000,
+    );
+
+    await page.goto(`/admin/invoices/${invoice.id}`);
+    await expect(statusBadge(page)).toHaveText("draft");
+    await expect(
+      page.getByRole("main").getByText("Pending finalization"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText(/Expected: .*750/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText("Draft, not yet sent to the brand."),
+    ).toBeVisible();
+
+    await confirm(page, {
+      trigger: page.getByRole("button", { name: "Finalize & send" }),
+      confirm: "Finalize",
+      exact: true,
+    });
+    await expectToast(page, "Invoice finalized");
+
+    await page.goto(`/admin/invoices/${invoice.id}`);
+    await expect(
+      page.getByRole("main").getByText("Awaiting payment").first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(/750[.,]00/)
+        .first(),
+    ).toBeVisible();
+
+    const open = await prisma.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+    });
+    expect(open.stripeInvoiceStatus).toBe("open");
+    expect(open.stripeInvoiceAmountDue).toBe(75_000);
+    expect(open.stripeInvoiceCurrency).toBe("eur");
+    expect(open.stripeInvoiceHostedUrl).toContain(invoice.stripeInvoiceId);
+
+    expect(
+      await stripe.lastRequest(STRIPE_ROUTES.finalizeInvoice),
+    ).toMatchObject({
+      path: `/v1/invoices/${invoice.stripeInvoiceId}/finalize`,
+    });
+    expect(await stripe.lastRequest(STRIPE_ROUTES.sendInvoice)).toMatchObject({
+      path: `/v1/invoices/${invoice.stripeInvoiceId}/send`,
+    });
+
+    const campaignAfterFinalize = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaign.campaignId },
+    });
+    expect(campaignAfterFinalize.status).toBe("active");
+  });
+
+  test("invoice.paid webhook marks the invoice paid and completes the campaign", async ({
+    page,
+    request,
+    stripe,
+  }) => {
+    const { campaign, invoice } = await seedActivatedCampaign(
+      page,
+      stripe,
+      50_000,
+    );
+
+    await prisma.deliverable.updateMany({
+      where: { lineItemId: { in: campaign.lineItemIds } },
+      data: { status: "approved" },
+    });
+
+    const refs = await stripe.payInvoice(invoice.stripeInvoiceId);
+    expect(refs.chargeId).toMatch(/^ch/);
+
+    const paidAt = Math.floor(Date.now() / 1000);
+    const response = await deliverPlatformWebhook(
+      request,
+      stripeEvent("invoice.paid", {
+        id: invoice.stripeInvoiceId,
+        object: "invoice",
+        status: "paid",
+        currency: "eur",
+        amount_due: 50_000,
+        amount_paid: 50_000,
+        due_date: paidAt + 30 * 24 * 60 * 60,
+        hosted_invoice_url: `https://fake.stripe.local/invoices/${invoice.stripeInvoiceId}`,
+        invoice_pdf: `https://fake.stripe.local/invoices/${invoice.stripeInvoiceId}.pdf`,
+        status_transitions: { paid_at: paidAt },
+        lines: { data: [{ description: campaign.name }] },
+      }),
+    );
+    expect(response.status()).toBe(200);
+
+    const paid = await prisma.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+    });
+    expect(paid.stripeInvoiceStatus).toBe("paid");
+    expect(paid.stripeInvoiceAmountPaid).toBe(50_000);
+    expect(paid.stripeInvoicePaidAt).not.toBeNull();
+
+    const completed = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaign.campaignId },
+    });
+    expect(completed.status).toBe("completed");
+
+    await page.goto(`/admin/campaigns/${campaign.campaignId}`);
+    await expect(statusBadge(page)).toHaveText("completed");
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(/Invoice paid/)
+        .first(),
+    ).toBeVisible();
+  });
+});

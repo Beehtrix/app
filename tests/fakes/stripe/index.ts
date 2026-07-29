@@ -1,0 +1,79 @@
+import type { FakeReply, FakeRequest, RouteHandlers } from "../service";
+import { bearerToken } from "../service";
+import { accountRoutes } from "./accounts";
+import { customerRoutes } from "./customers";
+import { invoiceRoutes } from "./invoices";
+import { paymentRoutes } from "./payments";
+import { stripeError } from "./shared";
+import { createStore, type StripeStore } from "./store";
+import { transferRoutes } from "./transfers";
+
+export {
+  ACCOUNT_SECTIONS,
+  type AccountSection,
+  type ConnectAccountSeed,
+  seedAccount,
+  setAccountVerified,
+} from "./accounts";
+export { type StripeCustomerSeed, seedCustomer } from "./customers";
+export {
+  finalizeDraft,
+  type PaidInvoiceRefs,
+  type PayInvoiceOptions,
+  settleInvoice,
+} from "./invoices";
+export { type BalanceAmount, setBalance } from "./payments";
+export type { StripeStore } from "./store";
+
+/**
+ * The Stripe fake: its route table, its authentication rule, its error shape
+ * and the store behind them. Seeding and the other state changes tests drive
+ * are plain functions over `store`, called by the control plane in
+ * `control.ts`, so this class forwards nothing.
+ */
+export class StripeFake {
+  readonly routes: RouteHandlers;
+  readonly store: StripeStore;
+
+  private readonly apiKey: string;
+
+  constructor(apiKey = "sk_test_sandbox") {
+    this.apiKey = apiKey;
+    this.store = createStore();
+    this.routes = {
+      ...customerRoutes(this.store),
+      ...invoiceRoutes(this.store),
+      ...paymentRoutes(this.store),
+      ...transferRoutes(this.store),
+      ...accountRoutes(this.store),
+    };
+  }
+
+  /** The reply for an unauthenticated request, or null to let it through. */
+  authenticate(request: FakeRequest): FakeReply | null {
+    if (bearerToken(request) !== this.apiKey) {
+      return stripeError(
+        401,
+        "invalid_request_error",
+        "Invalid API Key provided.",
+      );
+    }
+    return null;
+  }
+
+  /**
+   * The fake's error shape, so the server can answer for it without knowing
+   * which client is going to parse the result.
+   */
+  errorEnvelope(status: number, message: string): FakeReply {
+    return stripeError(
+      status,
+      status >= 500 ? "api_error" : "invalid_request_error",
+      message,
+    );
+  }
+
+  reset(): void {
+    this.store.clear();
+  }
+}

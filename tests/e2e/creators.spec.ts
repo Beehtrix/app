@@ -1,0 +1,86 @@
+import { STRIPE_ROUTES } from "../fakes";
+import { expect, test } from "../fixtures";
+import { prisma } from "../helpers/db";
+import { seedCreator, uniqueSuffix } from "../helpers/seed";
+import { selectComboboxOption } from "../helpers/ui";
+
+test.describe("creator creation and onboarding", () => {
+  test("creates a creator with a channel and a v2 core account", async ({
+    page,
+    stripe,
+  }) => {
+    const suffix = uniqueSuffix();
+    const name = `E2E Creator ${suffix}`;
+    const ownerEmail = `creator-owner-${suffix}@example.com`;
+    const handle = `@handle-${suffix}`;
+
+    await page.goto("/admin/creators/new");
+
+    await page.getByLabel("Creator name").fill(name);
+    await page.getByLabel("Owner name").fill("E2E Creator Owner");
+    await page.getByLabel("Owner email").fill(ownerEmail);
+    await selectComboboxOption(page, "Country", "Germany", /Germany/);
+    await page.getByPlaceholder("@handle").fill(handle);
+
+    const submit = page.getByRole("button", { name: "Create creator" });
+    await expect(submit).toBeEnabled();
+    await submit.click();
+
+    await expect(page).toHaveURL(/\/admin\/creators\/[0-9a-f]{24}$/, {
+      timeout: 30_000,
+    });
+
+    const organization = await prisma.organization.findFirstOrThrow({
+      where: { name },
+    });
+    const creator = await prisma.creator.findUniqueOrThrow({
+      where: { organizationId: organization.id },
+      include: { channels: true },
+    });
+    expect(creator.stripeAccountId).toMatch(/^acct/);
+    expect(creator.taxCountry).toBe("DE");
+    expect(creator.channels).toHaveLength(1);
+    expect(creator.channels[0]).toMatchObject({
+      platform: "youtube",
+      handle,
+    });
+
+    expect(await stripe.lastRequest(STRIPE_ROUTES.createAccount)).toMatchObject(
+      {
+        json: {
+          contact_email: ownerEmail,
+          display_name: name,
+          identity: { country: "de" },
+          metadata: { organizationId: organization.id },
+        },
+      },
+    );
+  });
+
+  test("generates an onboarding link that opens the onboarding page", async ({
+    page,
+    stripe,
+  }) => {
+    const accountId = await stripe.seedConnectAccount();
+    const creator = await seedCreator({ stripeAccountId: accountId });
+
+    await page.goto(`/admin/creators/${creator.organizationId}`);
+
+    await page.getByRole("button", { name: "Get onboarding link" }).click();
+
+    const linkInput = page.locator("input[readonly]");
+    await expect(linkInput).toBeVisible();
+    const url = await linkInput.inputValue();
+    expect(url).toContain("/stripe/onboarding/");
+
+    await page.goto(url);
+    await expect(
+      page.getByRole("button", { name: "Set up your payment account" }),
+    ).toBeVisible();
+
+    await page.goto(`${url}tampered`);
+    await expect(
+      page.getByRole("main").getByText("This link isn't valid"),
+    ).toBeVisible();
+  });
+});

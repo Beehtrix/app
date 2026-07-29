@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({
-  db: {
-    campaign: { findUnique: vi.fn(), updateMany: vi.fn() },
-    payout: { create: vi.fn() },
-  },
-}));
+vi.mock("@/lib/prisma");
 
 vi.mock("@/features/creators/stripe-account", () => ({
   getCreatorStripeAccount: vi.fn(),
@@ -28,18 +23,47 @@ vi.mock("@/features/invoices/stripe", () => ({
   })),
 }));
 
-vi.mock("@/lib/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+vi.mock("@/lib/logger");
 
-import { activateCampaign } from "@/features/campaigns/activate";
+import {
+  activateCampaign,
+  type CampaignWithRelations,
+  checkPreconditions,
+} from "@/features/campaigns/activate";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { ensureDeliverablesForCampaign } from "@/features/deliverables/db";
 import { createInvoiceRecord } from "@/features/invoices/db";
 import { createStripeInvoice } from "@/features/invoices/stripe";
 import { db } from "@/lib/prisma";
+import { resolve } from "@/test/helpers";
 
-function buildCampaign(overrides: Record<string, unknown> = {}) {
+function buildBrand(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "br_1",
+    stripeCustomerId: "cus_1",
+    paymentTerms: 30,
+    autoFinalizeInvoices: false,
+    organization: { name: "Acme" },
+    ...overrides,
+  };
+}
+
+function buildLineItem(amount = 50_000, id = "li_x") {
+  return {
+    id,
+    amount,
+    creatorId: "cr_1",
+    creator: {
+      id: "cr_1",
+      stripeAccountId: "acct_1",
+      organization: { name: "Cool Creator" },
+    },
+  };
+}
+
+function buildCampaign(
+  overrides: Record<string, unknown> = {},
+): CampaignWithRelations {
   return {
     id: "cmp_1",
     brandId: "br_1",
@@ -48,48 +72,31 @@ function buildCampaign(overrides: Record<string, unknown> = {}) {
     currency: "EUR",
     status: "draft",
     platformFeeAmount: 0,
-    brand: {
-      id: "br_1",
-      stripeCustomerId: "cus_1",
-      paymentTerms: 30,
-      autoFinalizeInvoices: false,
-      organization: { name: "Acme" },
-    },
-    lineItems: [
-      {
-        id: "li_1",
-        amount: 50_000,
-        creatorId: "cr_1",
-        creator: {
-          id: "cr_1",
-          stripeAccountId: "acct_1",
-          organization: { name: "Cool Creator" },
-        },
-      },
-    ],
+    brand: buildBrand(),
+    lineItems: [buildLineItem(50_000, "li_1")],
     ...overrides,
-  };
+  } as unknown as CampaignWithRelations;
 }
 
 function happyPath() {
-  vi.mocked(getCreatorStripeAccount).mockResolvedValue({
+  resolve(getCreatorStripeAccount, {
     isVerified: true,
     isMerchantActive: true,
     isRecipientActive: true,
     isDetailsSubmitted: true,
     currentlyDue: [],
   });
-  vi.mocked(createStripeInvoice).mockResolvedValue({
+  resolve(createStripeInvoice, {
     id: "in_1",
     status: "draft",
-  } as never);
-  vi.mocked(createInvoiceRecord).mockResolvedValue({
+  });
+  resolve(createInvoiceRecord, {
     id: "inv_1",
     stripeInvoiceId: "in_1",
-  } as never);
-  vi.mocked(db.campaign.updateMany).mockResolvedValue({ count: 1 } as never);
-  vi.mocked(db.payout.create).mockResolvedValue({} as never);
-  vi.mocked(ensureDeliverablesForCampaign).mockResolvedValue(0);
+  });
+  resolve(db.campaign.updateMany, { count: 1 });
+  resolve(db.payout.create, {});
+  resolve(ensureDeliverablesForCampaign, 0);
 }
 
 const opts = { autoFinalize: false, dueDate: new Date("2026-06-20") };
@@ -100,16 +107,14 @@ describe("activateCampaign", () => {
   });
 
   it("fails when the campaign does not exist", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(null);
+    resolve(db.campaign.findUnique, null);
     const result = await activateCampaign("missing", opts);
     expect(result).toEqual({ kind: "failed", reason: "Campaign not found" });
     expect(createStripeInvoice).not.toHaveBeenCalled();
   });
 
   it("fails when the campaign is not in draft status", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(
-      buildCampaign({ status: "active" }) as never,
-    );
+    resolve(db.campaign.findUnique, buildCampaign({ status: "active" }));
     const result = await activateCampaign("cmp_1", opts);
     expect(result).toMatchObject({
       kind: "failed",
@@ -119,9 +124,7 @@ describe("activateCampaign", () => {
   });
 
   it("fails when no line items are attached", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(
-      buildCampaign({ lineItems: [] }) as never,
-    );
+    resolve(db.campaign.findUnique, buildCampaign({ lineItems: [] }));
     const result = await activateCampaign("cmp_1", opts);
     expect(result).toMatchObject({ kind: "failed" });
     if (result.kind === "failed") {
@@ -130,10 +133,11 @@ describe("activateCampaign", () => {
   });
 
   it("fails when the brand has no Stripe customer set up", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(
+    resolve(
+      db.campaign.findUnique,
       buildCampaign({
-        brand: { ...buildCampaign().brand, stripeCustomerId: null },
-      }) as never,
+        brand: buildBrand({ stripeCustomerId: null }),
+      }),
     );
     const result = await activateCampaign("cmp_1", opts);
     expect(result).toMatchObject({ kind: "failed" });
@@ -143,10 +147,8 @@ describe("activateCampaign", () => {
   });
 
   it("fails when a creator is not Stripe-verified", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(
-      buildCampaign() as never,
-    );
-    vi.mocked(getCreatorStripeAccount).mockResolvedValue({
+    resolve(db.campaign.findUnique, buildCampaign());
+    resolve(getCreatorStripeAccount, {
       isVerified: false,
       isMerchantActive: false,
       isRecipientActive: false,
@@ -190,7 +192,7 @@ describe("activateCampaign", () => {
       .mockResolvedValueOnce(buildCampaign() as never)
       .mockResolvedValueOnce(buildCampaign({ status: "active" }) as never);
     happyPath();
-    vi.mocked(ensureDeliverablesForCampaign).mockResolvedValue(1);
+    resolve(ensureDeliverablesForCampaign, 1);
 
     const result = await activateCampaign("cmp_1", opts);
 
@@ -204,11 +206,9 @@ describe("activateCampaign", () => {
   });
 
   it("fails when the atomic flip loses the race (another request activated first)", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(
-      buildCampaign() as never,
-    );
+    resolve(db.campaign.findUnique, buildCampaign());
     happyPath();
-    vi.mocked(db.campaign.updateMany).mockResolvedValue({ count: 0 } as never);
+    resolve(db.campaign.updateMany, { count: 0 });
 
     const result = await activateCampaign("cmp_1", opts);
     expect(result).toMatchObject({
@@ -218,13 +218,122 @@ describe("activateCampaign", () => {
   });
 
   it("throws when the Stripe invoice succeeded but the DB record persist fails", async () => {
-    vi.mocked(db.campaign.findUnique).mockResolvedValue(
-      buildCampaign() as never,
-    );
+    resolve(db.campaign.findUnique, buildCampaign());
     happyPath();
     vi.mocked(createInvoiceRecord).mockRejectedValue(new Error("DB down"));
 
     await expect(activateCampaign("cmp_1", opts)).rejects.toThrow("DB down");
     expect(db.campaign.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkPreconditions", () => {
+  it("passes with one line item, a Stripe customer, and a positive total", () => {
+    expect(checkPreconditions(buildCampaign())).toEqual({
+      kind: "continue",
+      totalAmountCents: 50_000,
+      stripeCustomerId: "cus_1",
+    });
+  });
+
+  it("requires at least one line item", () => {
+    expect(checkPreconditions(buildCampaign({ lineItems: [] }))).toEqual({
+      kind: "failed",
+      reason: "Campaign needs at least one creator line item before activation",
+    });
+  });
+
+  it("checks the line item count before the Stripe customer", () => {
+    const result = checkPreconditions(
+      buildCampaign({
+        lineItems: [],
+        brand: buildBrand({ stripeCustomerId: null }),
+      }),
+    );
+    expect(result).toMatchObject({
+      reason: expect.stringContaining("line item"),
+    });
+  });
+
+  it("requires the brand to have a Stripe customer", () => {
+    expect(
+      checkPreconditions(
+        buildCampaign({
+          brand: buildBrand({ stripeCustomerId: null }),
+        }),
+      ),
+    ).toEqual({
+      kind: "failed",
+      reason: "Brand does not have a Stripe customer set up",
+    });
+  });
+
+  it("treats an empty-string Stripe customer id as missing", () => {
+    expect(
+      checkPreconditions(
+        buildCampaign({ brand: buildBrand({ stripeCustomerId: "" }) }),
+      ),
+    ).toMatchObject({
+      kind: "failed",
+      reason: "Brand does not have a Stripe customer set up",
+    });
+  });
+
+  it("sums every line item and adds the platform fee", () => {
+    expect(
+      checkPreconditions(
+        buildCampaign({
+          lineItems: [
+            buildLineItem(50_000, "li_1"),
+            buildLineItem(25_000, "li_2"),
+          ],
+          platformFeeAmount: 7_500,
+        }),
+      ),
+    ).toEqual({
+      kind: "continue",
+      totalAmountCents: 82_500,
+      stripeCustomerId: "cus_1",
+    });
+  });
+
+  it("counts the platform fee towards the positive-total check", () => {
+    expect(
+      checkPreconditions(
+        buildCampaign({
+          lineItems: [buildLineItem(0)],
+          platformFeeAmount: 1_000,
+        }),
+      ),
+    ).toEqual({
+      kind: "continue",
+      totalAmountCents: 1_000,
+      stripeCustomerId: "cus_1",
+    });
+  });
+
+  it("rejects a zero total", () => {
+    expect(
+      checkPreconditions(
+        buildCampaign({ lineItems: [buildLineItem(0)], platformFeeAmount: 0 }),
+      ),
+    ).toEqual({
+      kind: "failed",
+      reason: "Total amount must be greater than 0",
+    });
+  });
+
+  it("rejects a negative total even with a positive fee", () => {
+    expect(
+      checkPreconditions(
+        buildCampaign({
+          lineItems: [buildLineItem(-5_000)],
+          platformFeeAmount: 1_000,
+        }),
+      ),
+    ).toEqual({
+      kind: "failed",
+      reason: "Total amount must be greater than 0",
+    });
   });
 });

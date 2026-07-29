@@ -1,0 +1,480 @@
+import {
+  asArray,
+  asNumber,
+  asRecord,
+  asString,
+  asStringRecord,
+} from "../encoding";
+import { STRIPE_ROUTES } from "../routes";
+import type { FakeReply, FakeRequest, RouteHandlers } from "../service";
+import { recordCharge } from "./payments";
+import {
+  expandsTo,
+  invalidRequest,
+  list,
+  nowInSeconds,
+  ok,
+  withRecord,
+} from "./shared";
+import type { StripeStore } from "./store";
+
+/**
+ * Invoices, their items and their payments.
+ *
+ * Two creation flows exist in the app: brand invoices create the invoice first
+ * and attach items via `invoiceItems.create({ invoice })`; self-billed creator
+ * invoices create pending items first and pull them in with
+ * `pending_invoice_items_behavior: "include"` at invoice creation.
+ */
+
+export interface InvoiceItemRecord {
+  id: string;
+  customer: string;
+  invoice: string | null;
+  amount: number;
+  currency: string;
+  description: string | null;
+  created: number;
+}
+
+export interface CustomFieldRecord {
+  name: string;
+  value: string;
+}
+
+export interface InvoicePaymentRecord {
+  id: string;
+  paymentIntent: string;
+  charge: string;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  customer: string;
+  currency: string;
+  status: "draft" | "open" | "paid" | "void";
+  number: string | null;
+  metadata: Record<string, string>;
+  collection_method: string;
+  due_date: number | null;
+  auto_advance: boolean;
+  custom_fields: CustomFieldRecord[];
+  footer: string | null;
+  amount_paid: number;
+  paid_out_of_band: boolean;
+  payments: InvoicePaymentRecord[];
+  created: number;
+  finalized_at: number | null;
+  sent_at: number | null;
+  paid_at: number | null;
+  voided_at: number | null;
+}
+
+export interface PayInvoiceOptions {
+  /** `payment_method_details.type` on the charge; "card" enables `source_transaction` pinning. */
+  paymentMethodType?: string;
+  /** What landed on the platform balance, when Stripe converted the currency. */
+  settledAmountCents?: number;
+  settledCurrency?: string;
+  exchangeRate?: number;
+}
+
+export interface PaidInvoiceRefs {
+  chargeId: string;
+  paymentIntentId: string;
+  balanceTransactionId: string;
+}
+
+type InvoiceRoutes = RouteHandlers<
+  | typeof STRIPE_ROUTES.createInvoice
+  | typeof STRIPE_ROUTES.getInvoice
+  | typeof STRIPE_ROUTES.deleteInvoice
+  | typeof STRIPE_ROUTES.finalizeInvoice
+  | typeof STRIPE_ROUTES.sendInvoice
+  | typeof STRIPE_ROUTES.voidInvoice
+  | typeof STRIPE_ROUTES.payInvoice
+  | typeof STRIPE_ROUTES.createInvoiceItem
+>;
+
+export function itemsFor(
+  store: StripeStore,
+  invoiceId: string,
+): InvoiceItemRecord[] {
+  return [...store.invoiceItems.values()].filter(
+    (item) => item.invoice === invoiceId,
+  );
+}
+
+function invoiceTotal(store: StripeStore, invoice: InvoiceRecord): number {
+  return itemsFor(store, invoice.id).reduce(
+    (sum, item) => sum + item.amount,
+    0,
+  );
+}
+
+/** The draft-to-open transition, which assigns the number and the URLs. */
+export function finalizeDraft(invoice: InvoiceRecord): void {
+  invoice.status = "open";
+  invoice.finalized_at = nowInSeconds();
+  invoice.number = `FAKE-${invoice.id.replace("in_", "")}`;
+}
+
+function serializeLine(item: InvoiceItemRecord): Record<string, unknown> {
+  return {
+    id: item.id,
+    object: "line_item",
+    amount: item.amount,
+    currency: item.currency,
+    description: item.description,
+    quantity: 1,
+    invoice: item.invoice,
+    livemode: false,
+    metadata: {},
+    discountable: true,
+    taxes: [],
+    pricing: null,
+  };
+}
+
+function serializePayment(
+  invoice: InvoiceRecord,
+  payment: InvoicePaymentRecord,
+  options: { expandPaymentIntent: boolean },
+): Record<string, unknown> {
+  return {
+    id: payment.id,
+    object: "invoice_payment",
+    invoice: invoice.id,
+    is_default: true,
+    livemode: false,
+    status: "paid",
+    amount_paid: invoice.amount_paid,
+    currency: invoice.currency,
+    payment: {
+      type: "payment_intent",
+      payment_intent: options.expandPaymentIntent
+        ? {
+            id: payment.paymentIntent,
+            object: "payment_intent",
+            status: "succeeded",
+            latest_charge: payment.charge,
+            livemode: false,
+          }
+        : payment.paymentIntent,
+    },
+  };
+}
+
+export function serializeInvoice(
+  store: StripeStore,
+  invoice: InvoiceRecord,
+  request?: FakeRequest,
+): Record<string, unknown> {
+  const total = invoiceTotal(store, invoice);
+  const expandPaymentIntent =
+    request !== undefined && expandsTo(request, "payment_intent");
+
+  return {
+    id: invoice.id,
+    object: "invoice",
+    created: invoice.created,
+    customer: invoice.customer,
+    currency: invoice.currency,
+    status: invoice.status,
+    number: invoice.number,
+    metadata: invoice.metadata,
+    collection_method: invoice.collection_method,
+    due_date: invoice.due_date,
+    auto_advance: invoice.auto_advance,
+    custom_fields: invoice.custom_fields.length ? invoice.custom_fields : null,
+    footer: invoice.footer,
+    subtotal: total,
+    subtotal_excluding_tax: total,
+    total,
+    total_excluding_tax: total,
+    total_taxes: [],
+    amount_due: total,
+    amount_paid: invoice.amount_paid,
+    amount_remaining: invoice.status === "paid" ? 0 : total,
+    paid_out_of_band: invoice.paid_out_of_band,
+    attempted: invoice.payments.length > 0,
+    livemode: false,
+    hosted_invoice_url:
+      invoice.status === "draft"
+        ? null
+        : `https://fake.stripe.local/invoices/${invoice.id}`,
+    invoice_pdf:
+      invoice.status === "draft"
+        ? null
+        : `https://fake.stripe.local/invoices/${invoice.id}.pdf`,
+    status_transitions: {
+      finalized_at: invoice.finalized_at,
+      marked_uncollectible_at: null,
+      paid_at: invoice.paid_at,
+      voided_at: invoice.voided_at,
+    },
+    lines: list(
+      itemsFor(store, invoice.id).map(serializeLine),
+      `/v1/invoices/${invoice.id}/lines`,
+    ),
+    payments: list(
+      invoice.payments.map((payment) =>
+        serializePayment(invoice, payment, { expandPaymentIntent }),
+      ),
+      `/v1/invoices/${invoice.id}/payments`,
+    ),
+  };
+}
+
+/**
+ * Marks an open invoice paid the way a card payment would: a PaymentIntent, a
+ * Charge (with `payment_method_details` and a BalanceTransaction) and an
+ * InvoicePayment entry, so the settlement reader in
+ * `src/features/payouts/settlement.ts` can walk
+ * payments -> payment_intent -> latest_charge -> balance_transaction.
+ *
+ * Status is the caller's business: the route handler rejects anything that is
+ * not open, the control plane finalizes a draft first.
+ */
+export function settleInvoice(
+  store: StripeStore,
+  invoice: InvoiceRecord,
+  options: PayInvoiceOptions = {},
+): PaidInvoiceRefs {
+  const total = invoiceTotal(store, invoice);
+  const { chargeId, balanceTransactionId } = recordCharge(store, {
+    idPrefix: "ch",
+    amount: total,
+    currency: invoice.currency,
+    paymentMethodType: options.paymentMethodType ?? "card",
+    transactionType: "charge",
+    settledAmount: options.settledAmountCents,
+    settledCurrency: options.settledCurrency,
+    exchangeRate: options.exchangeRate,
+  });
+  const paymentIntentId = store.nextId("pi");
+
+  invoice.status = "paid";
+  invoice.amount_paid = total;
+  invoice.paid_at = nowInSeconds();
+  invoice.payments.push({
+    id: store.nextId("inpay"),
+    paymentIntent: paymentIntentId,
+    charge: chargeId,
+  });
+
+  return { chargeId, paymentIntentId, balanceTransactionId };
+}
+
+/**
+ * The settlement options the control plane sets are also readable off the wire,
+ * so a spec paying through the SDK can express a converted settlement without
+ * reaching for the control plane. Real Stripe ignores these parameters.
+ */
+function payOptions(request: FakeRequest): PayInvoiceOptions {
+  return {
+    paymentMethodType: asString(request.input.payment_method_type),
+    settledAmountCents: asNumber(request.input.settled_amount),
+    settledCurrency: asString(request.input.settled_currency),
+    exchangeRate: asNumber(request.input.exchange_rate),
+  };
+}
+
+function withInvoice(
+  store: StripeStore,
+  id: string,
+  handle: (invoice: InvoiceRecord) => FakeReply,
+): FakeReply {
+  return withRecord(store.invoices, id, "invoice", handle);
+}
+
+export function invoiceRoutes(store: StripeStore): InvoiceRoutes {
+  return {
+    [STRIPE_ROUTES.createInvoice]: (request) => {
+      const customerId = asString(request.input.customer);
+
+      if (!customerId) {
+        return invalidRequest("Missing required param: customer.");
+      }
+
+      return withRecord(store.customers, customerId, "customer", (customer) => {
+        const created = nowInSeconds();
+        const daysUntilDue = asNumber(request.input.days_until_due);
+        const invoice: InvoiceRecord = {
+          id: store.nextId("in"),
+          customer: customer.id,
+          currency: (asString(request.input.currency) ?? "eur").toLowerCase(),
+          status: "draft",
+          number: null,
+          metadata: asStringRecord(request.input.metadata),
+          collection_method:
+            asString(request.input.collection_method) ?? "charge_automatically",
+          due_date:
+            asNumber(request.input.due_date) ??
+            (daysUntilDue !== undefined
+              ? created + daysUntilDue * 24 * 60 * 60
+              : null),
+          auto_advance: request.input.auto_advance === "true",
+          custom_fields: asArray(request.input.custom_fields).flatMap(
+            (field) => {
+              const record = asRecord(field);
+              const name = asString(record.name);
+              const value = asString(record.value);
+              return name && value ? [{ name, value }] : [];
+            },
+          ),
+          footer: asString(request.input.footer) ?? null,
+          amount_paid: 0,
+          paid_out_of_band: false,
+          payments: [],
+          created,
+          finalized_at: null,
+          sent_at: null,
+          paid_at: null,
+          voided_at: null,
+        };
+        store.invoices.set(invoice.id, invoice);
+
+        if (request.input.pending_invoice_items_behavior === "include") {
+          for (const item of store.invoiceItems.values()) {
+            if (item.customer === customer.id && item.invoice === null) {
+              item.invoice = invoice.id;
+            }
+          }
+        }
+
+        return ok(serializeInvoice(store, invoice, request));
+      });
+    },
+
+    [STRIPE_ROUTES.getInvoice]: (request) =>
+      withInvoice(store, request.params.id, (invoice) =>
+        ok(serializeInvoice(store, invoice, request)),
+      ),
+
+    [STRIPE_ROUTES.deleteInvoice]: (request) =>
+      withInvoice(store, request.params.id, (invoice) => {
+        if (invoice.status !== "draft") {
+          return invalidRequest(
+            `You can only delete draft invoices. Invoice ${invoice.id} is ${invoice.status}.`,
+          );
+        }
+
+        for (const item of itemsFor(store, invoice.id)) {
+          store.invoiceItems.delete(item.id);
+        }
+        store.invoices.delete(invoice.id);
+
+        return ok({ id: invoice.id, object: "invoice", deleted: true });
+      }),
+
+    [STRIPE_ROUTES.finalizeInvoice]: (request) =>
+      withInvoice(store, request.params.id, (invoice) => {
+        if (invoice.status !== "draft") {
+          return invalidRequest(`Invoice ${invoice.id} is already finalized.`);
+        }
+
+        finalizeDraft(invoice);
+
+        return ok(serializeInvoice(store, invoice, request));
+      }),
+
+    [STRIPE_ROUTES.sendInvoice]: (request) =>
+      withInvoice(store, request.params.id, (invoice) => {
+        if (invoice.status === "draft") {
+          finalizeDraft(invoice);
+        }
+
+        invoice.sent_at = nowInSeconds();
+
+        return ok(serializeInvoice(store, invoice, request));
+      }),
+
+    [STRIPE_ROUTES.voidInvoice]: (request) =>
+      withInvoice(store, request.params.id, (invoice) => {
+        if (invoice.status !== "open") {
+          return invalidRequest(
+            `You can only void open invoices. Invoice ${invoice.id} is ${invoice.status}.`,
+          );
+        }
+
+        invoice.status = "void";
+        invoice.voided_at = nowInSeconds();
+
+        return ok(serializeInvoice(store, invoice, request));
+      }),
+
+    [STRIPE_ROUTES.payInvoice]: (request) =>
+      withInvoice(store, request.params.id, (invoice) => {
+        if (invoice.status !== "open") {
+          return invalidRequest(
+            `Invoice ${invoice.id} cannot be paid: its status is ${invoice.status}.`,
+          );
+        }
+
+        if (request.input.paid_out_of_band === "true") {
+          invoice.status = "paid";
+          invoice.paid_out_of_band = true;
+          invoice.paid_at = nowInSeconds();
+        } else {
+          settleInvoice(store, invoice, payOptions(request));
+        }
+
+        return ok(serializeInvoice(store, invoice, request));
+      }),
+
+    [STRIPE_ROUTES.createInvoiceItem]: (request) => {
+      const customerId = asString(request.input.customer);
+      const amount = asNumber(request.input.amount);
+      const currency = asString(request.input.currency);
+
+      if (!customerId) {
+        return invalidRequest("Missing required param: customer.");
+      }
+      if (amount === undefined || !currency) {
+        return invalidRequest("Missing required param: amount or currency.");
+      }
+
+      return withRecord(store.customers, customerId, "customer", (customer) => {
+        const invoiceId = asString(request.input.invoice) ?? null;
+
+        if (invoiceId !== null) {
+          const invoice = store.invoices.get(invoiceId);
+          if (!invoice) {
+            return invalidRequest(`No such invoice: '${invoiceId}'`);
+          }
+          if (invoice.status !== "draft") {
+            return invalidRequest(
+              `Invoice ${invoiceId} is no longer a draft and cannot be modified.`,
+            );
+          }
+        }
+
+        const item: InvoiceItemRecord = {
+          id: store.nextId("ii"),
+          customer: customer.id,
+          invoice: invoiceId,
+          amount,
+          currency: currency.toLowerCase(),
+          description: asString(request.input.description) ?? null,
+          created: nowInSeconds(),
+        };
+        store.invoiceItems.set(item.id, item);
+
+        return ok({
+          id: item.id,
+          object: "invoiceitem",
+          customer: item.customer,
+          invoice: item.invoice,
+          amount: item.amount,
+          currency: item.currency,
+          description: item.description,
+          created: item.created,
+          livemode: false,
+          metadata: {},
+          quantity: 1,
+        });
+      });
+    },
+  };
+}
