@@ -1,0 +1,96 @@
+# Billing
+
+Two independent halves that share no entities and no money, linked only by `campaignId`:
+
+- **Invoices** (brand pays Eggflame): a thin mapping to a Stripe Invoice on the platform account.
+- **Payouts** (Eggflame pays creators): a thin mapping to Stripe Transfers, plus a creator-side self-billed invoice (see [`./self-billed-invoices.md`](./self-billed-invoices.md)).
+
+A campaign produces one `Invoice` and N `Payout` rows (one per creator-linked line item). The brand paying does not automatically move money to creators - release is gated separately. See [`./campaigns.md`](./campaigns.md) for the campaign status lifecycle.
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    actor Brand
+    participant App as Eggflame
+    participant Stripe
+
+    Admin->>App: Activate campaign
+    App->>Stripe: Create Invoice (draft or auto-finalized)
+    App->>App: Store Invoice + pending Payout rows
+
+    note over Admin,Stripe: Gate 1 (deliverable approved) + Gate 2 (invoice paid), either order
+
+    Admin->>App: Approve deliverable(s)
+    Brand->>Stripe: Pay hosted invoice
+    Stripe->>App: webhook: invoice.paid
+
+    note over App: reconcileCampaign re-reads state, releases ready auto-mode payouts
+
+    App->>Stripe: Transfer to creator + self-billed invoice
+    App->>App: Complete campaign once all deliverables approved + invoice paid
+```
+
+## Release gates
+
+A payout is releasable only when **both** hold, in either order:
+
+1. Deliverable approved (see [`./campaigns.md`](./campaigns.md)) - unapproval is forbidden once a payout transfer has fired for that line item; money moving freezes sign-off.
+2. Brand invoice paid.
+
+Completion is not a separate gate - `isCampaignComplete` is the rollup of these two facts across every line item. A campaign with no deliverables never auto-completes. `releasePayout` returns a `deferred` result (not an error) when a gate isn't met yet, so a premature trigger is a no-op that a later trigger retries safely.
+
+### `reconcileCampaign` coordinator
+
+Because the two gates can land in either order, `reconcileCampaign` (`src/features/campaigns/reconcile.ts`) is invoked on both triggers (deliverable approval, `invoice.paid` webhook) and re-reads campaign/deliverable/invoice state fresh on every call rather than trusting the event that fired it. This is what makes approve-then-pay and pay-then-approve converge to the same end state. It skips any payout that already has a `stripeTransferId`, so redelivery of a webhook or a re-approval never double-pays.
+
+## Brand currency
+
+- `Brand.currency` is the negotiation source of truth. Stripe's `Customer.currency` is read-only downstream and locks automatically the first time an invoice in that currency is finalized.
+- We write the negotiated currency to the Stripe Customer's `metadata.currency` at creation so it round-trips to the Stripe dashboard (no reverse webhook sync exists for this).
+- `Brand.currency` stays editable until any of the brand's invoices is finalized; enforced server-side (`isBrandCurrencyLocked` in `src/features/brands/db.ts`), not just a disabled form field.
+- Campaign `referenceId`, when set, is rendered as a visible Stripe `custom_fields` entry labelled "Reference Number" on the hosted invoice page and PDF (`src/features/invoices/stripe.ts`). It is not written to invoice metadata.
+
+## Invoice finalization
+
+`Brand.autoFinalizeInvoices` defaults to `false`: invoices land as Stripe drafts for admin review before anything is sent to the brand. There is no in-app pay-invoice surface - brands pay through the Stripe-hosted invoice page (`invoice.hosted_invoice_url`).
+
+## Settlement math
+
+The platform balance holds funds in whatever settlement currencies Stripe supports for the account (today EUR and USD). When the brand invoice currency matches a held settlement currency, funds settle without conversion and the creator Transfer is created in that **same currency** - no platform-side FX hop. For an unmatched currency (e.g. GBP), Stripe converts to EUR on the platform balance and the Transfer is created in EUR; the realised conversion is read back from the platform-side `BalanceTransaction`, never recomputed locally.
+
+There is **no rate lock**: the estimate shown to the creator at campaign-creation time is display-only and non-binding, and the creator's landed amount floats with Stripe's spot conversion at transfer time.
+
+The platform fee (`Campaign.platformFeeAmount`) is a flat cents amount with no rate field. At release time the received amount is split proportionally against the **full brand-invoice total** (line items + platform fee), so the fee's share of any conversion loss/gain stays with Eggflame rather than the creator: `round(received * lineItemBrandAmount / brandInvoiceTotal)`. Under matched-currency settlement `received == brandInvoiceTotal`, so this degenerates to the exact line amount.
+
+The math lives in [`../src/features/payouts/settlement.ts`](../../src/features/payouts/settlement.ts) (denominator/currency resolution, `resolveBrandSideSettlement`) and [`../src/features/payouts/transfer-math.ts`](../../src/features/payouts/transfer-math.ts) (the proportional split itself).
+
+## Release flow
+
+`releasePayout({ payoutId })` (`src/features/payouts/release-payout.ts`) is the single entry point for both manual and automatic release - same gates, same FX/Transfer/self-billed-invoice sequence, same idempotency keys. It returns a tagged result (`released` / `already_released` / `deferred` / `ineligible` / `issuance_failed`); manual callers map that to an action return value or error, `reconcileCampaign` just moves on to the next payout.
+
+- `source_transaction` is set on the Stripe Transfer only for card-paid brand invoices; ACH/SEPA-paid invoices settle later, so it's left unset and reconciled via webhook.
+- If the brand-invoice `BalanceTransaction` isn't available yet, release defers rather than guessing at the conversion.
+- Idempotency key is `payout-{payoutId}`, reused across every Stripe call in the flow so retries after a partial failure are safe.
+- `readCreatorSettlement` is the one place that inspects Stripe's post-conversion shape (expanded `destination_payment` + connected-account `BalanceTransaction`). Keeping that knowledge isolated there means a future locked-rate strategy slots in without touching the rest of the release flow.
+
+## FX display estimates
+
+The admin UI shows an estimated creator-currency payout using ECB mid-market rates from frankfurter.app, cached in the `FxRate` collection and lazily refreshed once per day on first access (`src/lib/fx.ts`, `convertCents`). This is display-only and never touches a money path - actual amounts always come back from Stripe. `convertCents` returns `null` on failure and the UI must hide the estimate rather than show a misleading value.
+
+## Payout mode
+
+`Creator.payoutMode` defaults to `"manual"`: releasable via admin action (per-payout, per-invoice, bulk) but never auto-released even once both gates pass. `"auto"` mode goes through the same `releasePayout`, but is driven by `reconcileCampaign` instead of an admin click.
+
+Payout status (`released` / `pending` / `awaiting_payment`) is derived at render time from `stripeTransferId` and invoice-paid state - it is never stored as its own field.
+
+## Webhooks
+
+Two endpoints (platform account, Connect), each independently signature-verified. A verified event with no registered handler is acknowledged `200`, not rejected: once the signature checks out the event is authenticated, so a `400` buys no security, and Stripe retries any non-2xx delivery for ~3 days - rejecting unhandled-but-verified types would just pile up failed deliveries for nothing. Non-2xx is reserved for cases where a retry could actually succeed (bad/missing signature, missing webhook secret, a throwing handler).
+
+Endpoint setup, subscribed event lists, and the Connect v2-vs-v1 rationale live in [`./stripe-connect.md`](./stripe-connect.md).
+
+## Related docs
+
+- [`./campaigns.md`](./campaigns.md) - status lifecycle, activation
+- [`./self-billed-invoices.md`](./self-billed-invoices.md) - creator-side proof of expense issued per released payout
+- [`./stripe-connect.md`](./stripe-connect.md) - Connect onboarding, webhook endpoint configuration

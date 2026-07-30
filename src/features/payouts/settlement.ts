@@ -1,4 +1,4 @@
-// See docs/features/payouts.md § Settlement math
+// See docs/domain/billing.md § Settlement math
 import type Stripe from "stripe";
 import {
   getCampaignPlatformFee,

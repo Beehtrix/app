@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *
  * No database column or collection backs this — verification is purely
  * recomputing the signature and checking `exp`. This is a deliberately
- * disposable bridge mechanism (see docs/features/payouts.md): once creators
+ * disposable bridge mechanism (see docs/domain/stripe-connect.md): once creators
  * have authenticated dashboards, this module is deleted as pure code.
  */
 

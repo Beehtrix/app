@@ -1,4 +1,4 @@
-// See docs/features/self-billed-invoices.md
+// See docs/domain/self-billed-invoices.md
 import { logger } from "@/lib/logger";
 import { stripeEpochToDate } from "@/lib/stripe";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";

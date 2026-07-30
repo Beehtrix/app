@@ -1,4 +1,4 @@
-// See docs/features/self-billed-invoices.md
+// See docs/domain/self-billed-invoices.md
 import { ensurePlatformBuyerCustomer } from "@/features/creators/buyer-customer";
 import {
   getPayoutForIssuance,

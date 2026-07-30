@@ -1,4 +1,4 @@
-// See docs/features/self-billed-invoices.md
+// See docs/domain/self-billed-invoices.md
 import { db } from "@/lib/prisma";
 
 export function findSelfBilledInvoiceByPayoutId(payoutId: string) {

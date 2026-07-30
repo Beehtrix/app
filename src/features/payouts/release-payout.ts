@@ -19,7 +19,7 @@ import { describeStripeFailureOrRef, isStripeError } from "@/lib/action-errors";
 import { logger } from "@/lib/logger";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
-// See docs/features/payouts.md and docs/features/self-billed-invoices.md
+// See docs/domain/billing.md and docs/domain/self-billed-invoices.md
 
 /**
  * `released` means the Stripe Transfer succeeded. Issuance is best-effort:

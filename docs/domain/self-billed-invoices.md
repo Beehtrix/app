@@ -1,0 +1,62 @@
+# Self-Billed Creator Invoices
+
+Related: [`billing.md`](./billing.md) (release flow that triggers issuance), [`stripe-connect.md`](./stripe-connect.md) (the connected account this issues against).
+
+Each released creator payout issues a self-billed invoice via the Stripe Invoicing API on the creator's connected account. The creator is the supplier of record (issuer on Stripe); the customer is Eggflame's legal entity, sourced from the `Platform` row. Stripe assigns the invoice number per connected account and hosts the PDF.
+
+This is deliberately decoupled from the brand-side `Invoice` model (how a brand pays the platform). The two have independent lifecycles, recipients, and field sets - a self-billed invoice is proof-of-expense for one payout, not a bill anyone sends to a brand.
+
+## Failure recovery
+
+When the Stripe Transfer succeeds but the invoice step fails, `Payout.selfBillingStatus` flips to `failed` and a `self_billing_failed` admin notification is emitted. The retry action (`src/features/self-billed-invoices/actions/admin-retry.ts`):
+
+1. Asserts `selfBillingStatus === "failed"` AND `stripeTransferId` is set, so the Transfer is never re-run.
+2. Delegates to `issueForPayout` (`src/features/self-billed-invoices/issue-for-payout.ts`). This is double-click safe: idempotency keys are derived from `payoutId` (issuance steps) and `creatorId` (buyer customer), so a repeated call replays cached Stripe successes and resumes at the first step that never reached Stripe, rather than re-executing everything.
+
+Code comments in `admin-retry.ts` link back to this heading by name - keep it exactly "Failure recovery" if this file moves again.
+
+## Stripe API gotchas
+
+These are the parts that aren't obvious from reading the Stripe docs in isolation:
+
+- `issuer: { type: "self" }` on `invoices.create` sets the self-billing posture.
+- `paid_out_of_band: true` on the pay step, since the money already moved via the platform-to-creator Transfer, not through this invoice.
+- **Do not set `on_behalf_of`.** The call already runs with the `Stripe-Account` header set to the connected account. Setting `on_behalf_of` to that same account makes Stripe reject the request: "The 'on_behalf_of' param cannot be set to your own account."
+- **`pending_invoice_items_behavior: "include"` is required** on `invoices.create`. Recent Stripe API versions default standalone (non-subscription) invoices to `exclude`, which silently produces an empty, zero-amount invoice - and Stripe auto-marks zero-amount invoices `paid` on finalize, masking the bug.
+- The pay step is skipped when the finalized invoice is already `paid` (Stripe's own behavior for zero-amount invoices), to avoid a hard "Invoice is already paid" error.
+- The invoice is issued in the creator's settlement currency: whatever actually landed on the connected account per the Transfer's expanded `destination_payment`, not the campaign or brand currency.
+
+See `src/features/self-billed-invoices/stripe.ts` for the wrapper calls this all lives in.
+
+## VAT footer
+
+`selfBilledInvoiceFooter` picks the footer text:
+
+- **EU VAT-registered creators** (creator has a `taxId` and `taxCountry` is an EU member state): the legal "Self-billing" mention plus reverse-charge text citing Article 196 of Council Directive 2006/112/EC.
+- **Everyone else** (non-EU, or no tax id): "Outside scope of EU VAT".
+
+The line item description is prefixed with the campaign's `referenceId`, falling back to the campaign id when no reference is set, so the bracket prefix (`[<ref>] <description>`) is never empty.
+
+## Idempotency design
+
+- Issuance calls (`invoiceItems.create`, `invoices.create`, `finalizeInvoice`, `pay`) are keyed `payout-<id>-<step>`.
+- The buyer-customer create is keyed `creator-<id>-buyer-customer` (per-creator, not per-payout, since the buyer customer is shared across a creator's payouts).
+- A retry with the same `payoutId` replays cached successes step-by-step and resumes at the first step that never reached Stripe. Stripe does not cache transient failures (5xx, network errors) - those re-execute naturally on retry.
+- The one hostile case is a cached 4xx from before the underlying data was fixed. This is defused two ways: `ensurePlatformBuyerCustomer` refreshes the cached customer's email on every call, and `issueForPayout`'s precondition checks reject missing platform/creator data before any Stripe call runs.
+- Persistence-layer idempotency comes from the unique `SelfBilledInvoice.payoutId` - one row per payout, guaranteed at the database level.
+
+## Buyer customer
+
+`ensurePlatformBuyerCustomer` (`src/features/creators/buyer-customer.ts`) lazily creates the connected-account Stripe `Customer` representing Eggflame-the-platform as the buyer, using the platform's legal name, address, and tax id from the `Platform` row. The result is cached on `Creator.stripeBuyerCustomerId`. On every subsequent call it refreshes the customer's email, since cached customers may pre-date the `contactEmail` requirement below.
+
+**Prerequisite:** `Platform.contactEmail` must be set. Stripe rejects `invoices.create` with `collection_method: send_invoice` if the buyer customer has no email. Configure it in Admin -> Settings.
+
+## What you'll see on the connected account in Stripe
+
+Under the connected account's Payments tab, after a successful issuance:
+
+- A **Succeeded** row tagged "Paid out of band" (`Out of band payment for invoice <number>`) - this is the invoice's ledger entry. No real money moves here; it only proves the invoice is marked paid.
+- A separate **Succeeded** row with the platform's `acct_…` and a `py_…` reference - this is the actual Transfer that moved real money, produced by the payout-release step, not the invoicing step.
+- Occasionally a **Canceled** row - cosmetic residue from a prior issuance attempt that failed mid-flow. No money moved; safe to ignore.
+
+Under the Invoices tab there's one paid invoice per payout, numbered sequentially per connected account.

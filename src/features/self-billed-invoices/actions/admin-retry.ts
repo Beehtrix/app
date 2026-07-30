@@ -6,7 +6,7 @@ import { retrySelfBilledInvoiceSchema } from "@/features/self-billed-invoices/sc
 import { logger } from "@/lib/logger";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 
-// See docs/features/self-billed-invoices.md § Failure recovery
+// See docs/domain/self-billed-invoices.md § Failure recovery
 
 /**
  * Retry self-billed invoice issuance for a payout whose Transfer succeeded but
