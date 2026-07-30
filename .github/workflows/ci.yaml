@@ -12,6 +12,8 @@ on:
             - env.example
             - Dockerfile
             - docker-compose.yml
+            - .github/workflows/devserver.yaml
+            - .github/workflows/production.yaml
     pull_request:
         paths-ignore:
             - "**.md"
@@ -22,6 +24,8 @@ on:
             - env.example
             - Dockerfile
             - docker-compose.yml
+            - .github/workflows/devserver.yaml
+            - .github/workflows/production.yaml
 
 concurrency:
     group: ci-${{ github.ref }}

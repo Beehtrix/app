@@ -3,6 +3,21 @@ name: Eggflame - Devserver Deployment
 on:
     push:
         branches: ["main"]
+        paths-ignore:
+            - "**.md"
+            - "**/*.test.ts"
+            - "**/*.test.tsx"
+            - docs/**
+            - tests/**
+            - .vscode/**
+            - .gitignore
+            - env.example
+            - docker-compose.yml
+            - biome.json
+            - playwright.config.ts
+            - vitest.config.ts
+            - .github/workflows/ci.yaml
+            - .github/workflows/production.yaml
 
 env:
     PROJECT_ID: eggflame
