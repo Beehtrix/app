@@ -3,7 +3,25 @@ name: Eggflame - CI
 on:
     push:
         branches: [main]
+        paths-ignore:
+            - "**.md"
+            - docs/**
+            - .vscode/**
+            - .gitignore
+            - .dockerignore
+            - env.example
+            - Dockerfile
+            - docker-compose.yml
     pull_request:
+        paths-ignore:
+            - "**.md"
+            - docs/**
+            - .vscode/**
+            - .gitignore
+            - .dockerignore
+            - env.example
+            - Dockerfile
+            - docker-compose.yml
 
 concurrency:
     group: ci-${{ github.ref }}
