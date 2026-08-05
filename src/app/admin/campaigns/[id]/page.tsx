@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RichTextContent } from "@/components/rich-text/rich-text-content";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { getAllBrands } from "@/features/brands/db";
@@ -142,6 +143,7 @@ export default async function CampaignDetailPage({
           campaignId={campaign.id}
           brandId={campaign.brandId}
           notes={campaign.internalNotes}
+          updatedAt={campaign.updatedAt.getTime()}
         />
         <EditCampaignForm
           initialData={campaign}
@@ -252,9 +254,9 @@ export default async function CampaignDetailPage({
       <BreadcrumbOverride segment={id} label={campaign.name} />
       {header}
       {campaign.brief && (
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          {campaign.brief}
-        </p>
+        <div className="max-w-3xl text-sm text-muted-foreground">
+          <RichTextContent markdown={campaign.brief} />
+        </div>
       )}
       <MoneyStrip
         rows={rows}
@@ -286,6 +288,7 @@ export default async function CampaignDetailPage({
         campaignId={campaign.id}
         brandId={campaign.brandId}
         notes={campaign.internalNotes}
+        updatedAt={campaign.updatedAt.getTime()}
       />
       <ActivityLog events={events} />
     </div>

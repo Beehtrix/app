@@ -10,6 +10,11 @@ import * as React from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { draftStorageKey } from "@/components/rich-text/draft-store";
+import {
+  clearRichTextDraft,
+  RichTextEditor,
+} from "@/components/rich-text/rich-text-editor";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { FormShell } from "@/components/shared/form-shell";
 import {
@@ -36,10 +41,10 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldOptional,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { adminCreateCampaignAction } from "@/features/campaigns/actions";
 import {
   CampaignLineItemsTableEditable,
@@ -52,6 +57,8 @@ import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { formatCurrency } from "@/lib/format";
 import { toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
+
+const BRIEF_DRAFT_KEY = draftStorageKey("campaign", "new", "brief");
 
 type Address = {
   line1: string;
@@ -189,6 +196,7 @@ export function CampaignCreatePage({
     {
       onSuccess: ({ data }) => {
         hasSubmittedRef.current = true;
+        clearRichTextDraft(BRIEF_DRAFT_KEY);
         toast.success(
           status === "active"
             ? "Campaign created and activated"
@@ -332,17 +340,15 @@ export function CampaignCreatePage({
               name="brief"
               render={({ field }) => (
                 <Field>
-                  <FieldLabel htmlFor="brief">
+                  <FieldLabel>
                     Brief
-                    <span className="ml-1.5 text-[11px] font-normal text-muted-foreground/70">
-                      (optional)
-                    </span>
+                    <FieldOptional />
                   </FieldLabel>
-                  <Textarea
-                    id="brief"
-                    {...field}
+                  <RichTextEditor
+                    defaultMarkdown={field.value ?? ""}
+                    onMarkdownChange={field.onChange}
+                    draftKey={BRIEF_DRAFT_KEY}
                     placeholder="What is this campaign about?"
-                    className="min-h-[80px]"
                   />
                 </Field>
               )}
@@ -354,9 +360,7 @@ export function CampaignCreatePage({
                 <Field>
                   <FieldLabel htmlFor="referenceId">
                     Reference
-                    <span className="ml-1.5 text-[11px] font-normal text-muted-foreground/70">
-                      (optional)
-                    </span>
+                    <FieldOptional />
                   </FieldLabel>
                   <Input
                     id="referenceId"
