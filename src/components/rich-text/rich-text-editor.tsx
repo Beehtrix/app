@@ -37,13 +37,17 @@ const BaseKit = [
   ...RichTextSlashKit,
 ];
 
-const FixedToolbarPlugin = createPlatePlugin({
-  key: "rich-text-fixed-toolbar",
+const FocusToolbarPlugin = createPlatePlugin({
+  key: "rich-text-focus-toolbar",
   render: {
     beforeEditable: () => (
-      <FixedToolbar>
-        <EditorFixedToolbarButtons />
-      </FixedToolbar>
+      <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-focus-within/rich-text:grid-rows-[1fr]">
+        <div className="min-h-0 overflow-hidden">
+          <FixedToolbar>
+            <EditorFixedToolbarButtons />
+          </FixedToolbar>
+        </div>
+      </div>
     ),
   },
 });
@@ -84,7 +88,7 @@ export function RichTextEditor({
   placeholder?: string;
 }) {
   const editor = usePlateEditor({
-    plugins: [...BaseKit, FixedToolbarPlugin],
+    plugins: [...BaseKit, FocusToolbarPlugin],
     value: () => resolveValue(defaultMarkdown),
   });
 
@@ -170,7 +174,9 @@ export function RichTextEditor({
         </div>
       )}
       <Plate editor={editor} onChange={handleChange}>
-        <EditorContainer className={cn(FRAME_CLASS, containerClassName)}>
+        <EditorContainer
+          className={cn(FRAME_CLASS, "group/rich-text", containerClassName)}
+        >
           <Editor
             autoFocus={autoFocus}
             className={cn(

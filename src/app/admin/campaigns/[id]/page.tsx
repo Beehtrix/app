@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { RichTextContent } from "@/components/rich-text/rich-text-content";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { getAllBrands } from "@/features/brands/db";
 import { buildCampaignActivity } from "@/features/campaigns/components/admin/campaign-settlement/activity";
 import { ActivityLog } from "@/features/campaigns/components/admin/campaign-settlement/activity-log";
 import { BulkSettlementProvider } from "@/features/campaigns/components/admin/campaign-settlement/bulk-settlement-provider";
+import { CampaignBriefNotesForm } from "@/features/campaigns/components/admin/campaign-settlement/campaign-brief-notes-form";
 import { CampaignHeader } from "@/features/campaigns/components/admin/campaign-settlement/campaign-header";
 import { CampaignHeaderActions } from "@/features/campaigns/components/admin/campaign-settlement/campaign-header-actions";
-import { CampaignNotes } from "@/features/campaigns/components/admin/campaign-settlement/campaign-notes";
 import { MoneyStrip } from "@/features/campaigns/components/admin/campaign-settlement/money-strip";
 import { NextActionCard } from "@/features/campaigns/components/admin/campaign-settlement/next-action-card";
 import { SettlementTable } from "@/features/campaigns/components/admin/campaign-settlement/settlement-table";
@@ -139,12 +138,6 @@ export default async function CampaignDetailPage({
           invoiceTotal={draftTotals.invoiceTotal}
           rows={draftRows}
         />
-        <CampaignNotes
-          campaignId={campaign.id}
-          brandId={campaign.brandId}
-          notes={campaign.internalNotes}
-          updatedAt={campaign.updatedAt.getTime()}
-        />
         <EditCampaignForm
           initialData={campaign}
           brands={brands}
@@ -253,11 +246,6 @@ export default async function CampaignDetailPage({
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={campaign.name} />
       {header}
-      {campaign.brief && (
-        <div className="max-w-3xl text-sm text-muted-foreground">
-          <RichTextContent markdown={campaign.brief} />
-        </div>
-      )}
       <MoneyStrip
         rows={rows}
         subtotal={subtotal}
@@ -284,10 +272,11 @@ export default async function CampaignDetailPage({
           currency={campaign.currency}
         />
       </BulkSettlementProvider>
-      <CampaignNotes
+      <CampaignBriefNotesForm
         campaignId={campaign.id}
         brandId={campaign.brandId}
-        notes={campaign.internalNotes}
+        brief={campaign.brief}
+        internalNotes={campaign.internalNotes}
         updatedAt={campaign.updatedAt.getTime()}
       />
       <ActivityLog events={events} />

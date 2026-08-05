@@ -83,6 +83,7 @@ export function EditCampaignForm({
       brandId: initialData.brandId,
       name: initialData.name,
       brief: initialData.brief || "",
+      internalNotes: initialData.internalNotes || "",
       referenceId: initialData.referenceId || "",
       platformFeeAmount: toMajor(initialData.platformFeeAmount),
       lineItems: lineItems.map((li) => ({
@@ -107,13 +108,19 @@ export function EditCampaignForm({
   });
 
   const briefDraftKey = draftStorageKey("campaign", initialData.id, "brief");
-  const briefDraftBaseline = initialData.updatedAt.getTime();
-  const [briefResetKey, setBriefResetKey] = React.useState(0);
+  const notesDraftKey = draftStorageKey(
+    "campaign",
+    initialData.id,
+    "internalNotes",
+  );
+  const draftBaseline = initialData.updatedAt.getTime();
+  const [editorResetKey, setEditorResetKey] = React.useState(0);
 
   const { execute, status } = useAction(adminUpdateCampaignAction, {
     onSuccess: () => {
       form.reset(form.getValues());
       clearRichTextDraft(briefDraftKey);
+      clearRichTextDraft(notesDraftKey);
       toast.success("Campaign updated successfully");
     },
     onError: ({ error }) => {
@@ -195,11 +202,11 @@ export function EditCampaignForm({
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel>Brief</FieldLabel>
                     <RichTextEditor
-                      key={briefResetKey}
+                      key={editorResetKey}
                       defaultMarkdown={field.value ?? ""}
                       onMarkdownChange={field.onChange}
                       draftKey={briefDraftKey}
-                      draftBaseline={briefDraftBaseline}
+                      draftBaseline={draftBaseline}
                     />
                     <FieldError errors={[fieldState.error]} />
                   </Field>
@@ -239,6 +246,33 @@ export function EditCampaignForm({
             fxRates={fxRates}
           />
         </SectionShell>
+
+        <SectionShell
+          title="Internal notes"
+          description="Optional. Only visible to admins."
+        >
+          <FieldSet>
+            <FieldGroup>
+              <Controller
+                control={form.control}
+                name="internalNotes"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <RichTextEditor
+                      key={editorResetKey}
+                      defaultMarkdown={field.value ?? ""}
+                      onMarkdownChange={field.onChange}
+                      draftKey={notesDraftKey}
+                      draftBaseline={draftBaseline}
+                      placeholder="Add a note"
+                    />
+                    <FieldError errors={[fieldState.error]} />
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+          </FieldSet>
+        </SectionShell>
       </form>
 
       <FormShell
@@ -250,8 +284,9 @@ export function EditCampaignForm({
         discardDescription="Your changes haven't been saved. This will revert the form to the last saved state."
         onDiscard={() => {
           clearRichTextDraft(briefDraftKey);
+          clearRichTextDraft(notesDraftKey);
           form.reset(defaultValues);
-          setBriefResetKey((key) => key + 1);
+          setEditorResetKey((key) => key + 1);
         }}
         discardDisabled={!isDirty || isSubmitting}
         submitLabel="Save changes"

@@ -6,7 +6,7 @@ import type { PlateElementProps } from "platejs/react";
 import { PlateElement } from "platejs/react";
 
 const headingVariants = cva(
-  "relative mb-1 data-[nav-target=true]:rounded-md data-[nav-target=true]:bg-(--color-highlight)",
+  "relative mb-1 first:mt-0 data-[nav-target=true]:rounded-md data-[nav-target=true]:bg-(--color-highlight)",
   {
     variants: {
       variant: {

@@ -187,6 +187,7 @@ export const createCampaign = async (
     data: {
       name: campaignData.name,
       brief: campaignData.brief,
+      internalNotes: campaignData.internalNotes,
       referenceId: campaignData.referenceId,
       status: campaignData.status ?? "draft",
       currency: brand.currency,

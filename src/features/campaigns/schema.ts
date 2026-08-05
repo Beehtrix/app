@@ -31,6 +31,7 @@ export type CampaignSchemaOptions = z.infer<typeof getCampaignsSchema>;
 export const createCampaignSchema = z.object({
   name: z.string().min(1, "Name is required"),
   brief: z.string().max(50_000).optional(),
+  internalNotes: z.string().max(50_000).optional(),
   referenceId: z.string().optional(),
   status: campaignStatusSchema.optional(),
   lineItems: z.array(createLineItemSchema).optional(),

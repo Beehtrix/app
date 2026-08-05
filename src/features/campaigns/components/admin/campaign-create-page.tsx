@@ -59,6 +59,7 @@ import { toCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const BRIEF_DRAFT_KEY = draftStorageKey("campaign", "new", "brief");
+const NOTES_DRAFT_KEY = draftStorageKey("campaign", "new", "internalNotes");
 
 type Address = {
   line1: string;
@@ -94,6 +95,7 @@ export interface CampaignCreateCreator {
 const formSchema = createCampaignSchema.extend({
   brandId: z.string().min(1, "Brand is required"),
   brief: z.string(),
+  internalNotes: z.string(),
   referenceId: z.string(),
   status: z.enum(["draft", "active"]),
   platformFeeAmount: z.number().min(0),
@@ -112,6 +114,7 @@ function emptyDefaults(): FormValues {
   return {
     name: "",
     brief: "",
+    internalNotes: "",
     referenceId: "",
     brandId: "",
     status: "draft",
@@ -197,6 +200,7 @@ export function CampaignCreatePage({
       onSuccess: ({ data }) => {
         hasSubmittedRef.current = true;
         clearRichTextDraft(BRIEF_DRAFT_KEY);
+        clearRichTextDraft(NOTES_DRAFT_KEY);
         toast.success(
           status === "active"
             ? "Campaign created and activated"
@@ -253,6 +257,7 @@ export function CampaignCreatePage({
       brandId: values.brandId,
       name: values.name,
       brief: values.brief || undefined,
+      internalNotes: values.internalNotes || undefined,
       referenceId: values.referenceId || undefined,
       status: values.status,
       platformFeeAmount: values.platformFeeAmount,
@@ -528,6 +533,26 @@ export function CampaignCreatePage({
               fxRates={fxRates}
             />
           )}
+        </SectionShell>
+
+        <SectionShell
+          title="Internal notes"
+          description="Optional. Only visible to admins."
+        >
+          <Controller
+            control={form.control}
+            name="internalNotes"
+            render={({ field }) => (
+              <Field>
+                <RichTextEditor
+                  defaultMarkdown={field.value ?? ""}
+                  onMarkdownChange={field.onChange}
+                  draftKey={NOTES_DRAFT_KEY}
+                  placeholder="Add a note"
+                />
+              </Field>
+            )}
+          />
         </SectionShell>
 
         <FormShell
