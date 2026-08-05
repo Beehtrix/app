@@ -1,12 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
+import type { FakeStripeClient } from "../fakes";
 import { expect, test } from "../fixtures";
 import { prisma } from "../helpers/db";
-import {
-  seedBrand,
-  seedCampaign,
-  seedCreator,
-  uniqueSuffix,
-} from "../helpers/seed";
+import { seedBrand, seedPayoutScenario, uniqueSuffix } from "../helpers/seed";
 import { expectToast, selectComboboxOption } from "../helpers/ui";
 
 /**
@@ -22,12 +18,20 @@ function fieldEditor(page: Page, label: string): Locator {
     .locator("[data-slate-editor]");
 }
 
+/**
+ * On the active campaign page, Brief and Internal notes are two editors in
+ * one combined form section with a shared Save/Cancel row, so the notes
+ * editor is found via the wrapper that holds the "Internal notes" label.
+ */
 function notesSection(page: Page): Locator {
   return page.locator("section").filter({ hasText: "Internal notes" });
 }
 
 function notesEditor(page: Page): Locator {
-  return notesSection(page).locator("[data-slate-editor]");
+  return notesSection(page)
+    .locator("div")
+    .filter({ has: page.getByRole("heading", { name: "Internal notes" }) })
+    .locator("[data-slate-editor]");
 }
 
 /**
@@ -42,19 +46,21 @@ function draftBanner(page: Page): Locator {
 }
 
 /**
- * Seeds with a non-empty brief. The campaign detail page renders the Brief
- * editor and the Internal notes editor at once, and when both start out
- * empty they resolve to the exact same shared placeholder value object
- * (see codec.ts's module-level EMPTY_VALUE), which corrupts Slate's
- * internal node/path bookkeeping and crashes the page. Giving the campaign
- * a brief keeps that unrelated crash out of these notes-focused tests.
+ * An *active* campaign, because the combined brief/notes form only exists on
+ * the active campaign page (drafts edit notes through the main edit form).
+ * Seeded with a non-empty brief: when both editors start out empty they
+ * resolve to the exact same shared placeholder value object (see codec.ts's
+ * module-level EMPTY_VALUE), which corrupts Slate's internal node/path
+ * bookkeeping and crashes the page. Giving the campaign a brief keeps that
+ * unrelated crash out of these notes-focused tests.
  */
-async function seedNotesCampaign() {
-  const brand = await seedBrand();
-  const creator = await seedCreator();
-  return seedCampaign(brand.brandId, [{ creatorId: creator.creatorId }], {
-    brief: "Existing campaign brief.",
+async function seedNotesCampaign(stripe: FakeStripeClient) {
+  const scenario = await seedPayoutScenario(stripe);
+  await prisma.campaign.update({
+    where: { id: scenario.campaign.campaignId },
+    data: { brief: "Existing campaign brief." },
   });
+  return scenario.campaign;
 }
 
 test.describe("rich text editor", () => {
@@ -97,8 +103,9 @@ test.describe("rich text editor", () => {
   test.describe("internal notes", () => {
     test("shows Save/Cancel only while dirty and persists the note on save", async ({
       page,
+      stripe,
     }) => {
-      const campaign = await seedNotesCampaign();
+      const campaign = await seedNotesCampaign(stripe);
       await page.goto(`/admin/campaigns/${campaign.campaignId}`);
       await expect(
         page.getByRole("heading", { name: "Internal notes" }),
@@ -122,7 +129,7 @@ test.describe("rich text editor", () => {
       await expect(cancelButton).toBeVisible();
 
       await saveButton.click();
-      await expectToast(page, "Internal notes saved");
+      await expectToast(page, "Campaign updated");
 
       const updated = await prisma.campaign.findUniqueOrThrow({
         where: { id: campaign.campaignId },
@@ -134,7 +141,10 @@ test.describe("rich text editor", () => {
         page.getByRole("heading", { name: "Internal notes" }),
       ).toBeVisible();
       const reloaded = notesSection(page);
-      await expect(reloaded.getByText(noteText)).toBeVisible();
+      // Scoped to the editor with toContainText: right after reload,
+      // hydration briefly leaves two copies of the slate content in the
+      // DOM, and a getByText assertion trips strict mode on the duplicate.
+      await expect(notesEditor(page)).toContainText(noteText);
       await expect(
         reloaded.getByRole("button", { name: "Save", exact: true }),
       ).toBeHidden();
@@ -145,8 +155,9 @@ test.describe("rich text editor", () => {
 
     test("cancel resets the editor to the last saved content", async ({
       page,
+      stripe,
     }) => {
-      const campaign = await seedNotesCampaign();
+      const campaign = await seedNotesCampaign(stripe);
       await page.goto(`/admin/campaigns/${campaign.campaignId}`);
       await expect(
         page.getByRole("heading", { name: "Internal notes" }),
