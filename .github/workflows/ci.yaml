@@ -47,6 +47,25 @@ jobs:
             - run: pnpm typecheck
             - run: pnpm test
 
+    redirect-service:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        defaults:
+            run:
+                working-directory: services/redirect
+        steps:
+            - uses: actions/checkout@v6
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 22
+                  cache: pnpm
+                  cache-dependency-path: services/redirect/pnpm-lock.yaml
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm typecheck
+            - run: pnpm test
+            - run: docker build -t eggflame-redirect .
+
     e2e:
         runs-on: ubuntu-latest
         timeout-minutes: 30

@@ -9,8 +9,11 @@
  *   2. `prisma db push` so every index from the schema exists
  *   3. seed the admin user the specs log in as
  *   4. start the fake external services (Stripe) on the fake-services port
- *   5. `next build` (the app under test is always a production build)
- *   6. `next start`
+ *   5. install and start the redirect service on the short-link port, reading
+ *      the same database (`services/redirect` is a standalone package with its
+ *      own lockfile, so its dependencies are not in the root install)
+ *   6. `next build` (the app under test is always a production build)
+ *   7. `next start`
  *
  * Everything runs against dummy secrets from `tests/setup/sandbox.ts`; no
  * external service is contacted. Playwright terminates this process when the
@@ -18,6 +21,7 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { type FakeServices, startFakeServices } from "../fakes";
 import {
@@ -26,19 +30,31 @@ import {
   MONGO_DB_NAME,
   MONGO_PORT,
   MONGO_REPLICA_SET,
+  SHORT_LINK_BASE_URL,
+  SHORT_LINK_PORT,
   sandboxEnv,
 } from "./sandbox";
 
 const env = { ...process.env, ...sandboxEnv };
 
+const REDIRECT_SERVICE_DIR = "services/redirect";
+
+const redirectEnv = {
+  ...env,
+  MONGODB_URL: DATABASE_URL,
+  MONGODB_DB: MONGO_DB_NAME,
+  PORT: String(SHORT_LINK_PORT),
+};
+
 let replSet: MongoMemoryReplSet | undefined;
 let fakes: FakeServices | undefined;
+let redirect: ChildProcess | undefined;
 let app: ChildProcess | undefined;
 let shuttingDown = false;
 
-const run = (command: string, args: string[]) =>
+const run = (command: string, args: string[], cwd?: string) =>
   new Promise<void>((resolve, reject) => {
-    const child = spawn(command, args, { env, stdio: "inherit" });
+    const child = spawn(command, args, { cwd, env, stdio: "inherit" });
 
     child.on("error", reject);
     child.on("exit", (code) =>
@@ -48,11 +64,28 @@ const run = (command: string, args: string[]) =>
     );
   });
 
+const waitForRedirectService = async () => {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch(`${SHORT_LINK_BASE_URL}/health`);
+      if (response.ok) return;
+    } catch {
+      // still binding
+    }
+    await delay(250);
+  }
+
+  throw new Error(
+    `the redirect service never answered on ${SHORT_LINK_BASE_URL}/health`,
+  );
+};
+
 const shutdown = async (code: number) => {
   if (shuttingDown) return;
   shuttingDown = true;
 
   app?.kill("SIGTERM");
+  redirect?.kill("SIGTERM");
   await fakes?.stop();
   await replSet?.stop();
 
@@ -74,6 +107,22 @@ const main = async () => {
 
   console.log(`[e2e] starting fake external services on port ${FAKE_PORT}`);
   fakes = await startFakeServices(FAKE_PORT);
+
+  console.log("[e2e] installing the redirect service");
+  await run(
+    "pnpm",
+    ["install", "--frozen-lockfile", "--prod"],
+    REDIRECT_SERVICE_DIR,
+  );
+
+  console.log(`[e2e] starting the redirect service on port ${SHORT_LINK_PORT}`);
+  redirect = spawn(
+    "node",
+    ["--experimental-strip-types", `${REDIRECT_SERVICE_DIR}/src/server.ts`],
+    { env: redirectEnv, stdio: "inherit" },
+  );
+  redirect.on("exit", (code) => shutdown(code ?? 0));
+  await waitForRedirectService();
 
   console.log("[e2e] building the app");
   await run("pnpm", ["exec", "next", "build"]);
