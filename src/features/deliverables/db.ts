@@ -85,6 +85,7 @@ export const getAdminDeliverableDetail = async (deliverableId: string) => {
     where: { id: deliverableId },
     include: {
       trackedLink: true,
+      channel: { select: { platform: true, handle: true } },
       lineItem: {
         include: {
           campaign: {
@@ -96,6 +97,10 @@ export const getAdminDeliverableDetail = async (deliverableId: string) => {
               currency: true,
               payoutMode: true,
               organization: { select: { name: true } },
+              channels: {
+                select: { id: true, platform: true, handle: true },
+                orderBy: { createdAt: "asc" },
+              },
             },
           },
           payouts: {
@@ -112,6 +117,46 @@ export const getAdminDeliverableDetail = async (deliverableId: string) => {
       },
     },
   });
+};
+
+export const getDeliverablePublicationContext = async (
+  deliverableId: string,
+) => {
+  const deliverable = await db.deliverable.findUnique({
+    where: { id: deliverableId },
+    select: {
+      channelId: true,
+      publishedAt: true,
+      lineItem: {
+        select: { creatorId: true, campaign: { select: { status: true } } },
+      },
+    },
+  });
+  if (!deliverable) return null;
+  return {
+    channelId: deliverable.channelId,
+    publishedAt: deliverable.publishedAt,
+    creatorId: deliverable.lineItem.creatorId,
+    campaignStatus: deliverable.lineItem.campaign.status,
+  };
+};
+
+export const creatorOwnsChannel = async (
+  channelId: string,
+  creatorId: string,
+) => {
+  const channel = await db.channel.findFirst({
+    where: { id: channelId, creatorId },
+    select: { id: true },
+  });
+  return channel !== null;
+};
+
+export const markDeliverablePublished = async (
+  deliverableId: string,
+  data: { publishedUrl: string; publishedAt: Date; channelId: string },
+) => {
+  await db.deliverable.update({ where: { id: deliverableId }, data });
 };
 
 export const updateDeliverableDescription = async (
