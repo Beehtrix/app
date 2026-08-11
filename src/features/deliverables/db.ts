@@ -1,3 +1,5 @@
+import { generateTrackedLinkSlug } from "@/features/deliverables/tracked-link";
+import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 
 /** Idempotent create-if-missing safety net. Returns the number created. */
@@ -47,7 +49,7 @@ export const getDeliverableLegalityContext = async (deliverableId: string) => {
 export const approveDeliverable = async (deliverableId: string) => {
   const result = await db.deliverable.updateMany({
     where: { id: deliverableId, status: "pending" },
-    data: { status: "approved" },
+    data: { status: "approved", approvedAt: new Date() },
   });
   return result.count;
 };
@@ -73,9 +75,43 @@ export const unapproveDeliverable = async (deliverableId: string) => {
 
   const result = await db.deliverable.updateMany({
     where: { id: deliverableId, status: "approved" },
-    data: { status: "pending" },
+    data: { status: "pending", approvedAt: null },
   });
   return result.count;
+};
+
+export const getAdminDeliverableDetail = async (deliverableId: string) => {
+  return await db.deliverable.findUnique({
+    where: { id: deliverableId },
+    include: {
+      trackedLink: true,
+      lineItem: {
+        include: {
+          campaign: {
+            select: { id: true, name: true, currency: true, status: true },
+          },
+          creator: {
+            select: {
+              organizationId: true,
+              currency: true,
+              payoutMode: true,
+              organization: { select: { name: true } },
+            },
+          },
+          payouts: {
+            include: {
+              selfBilledInvoice: {
+                select: {
+                  stripeInvoiceHostedUrl: true,
+                  stripeInvoiceNumber: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
 };
 
 export const updateDeliverableDescription = async (
@@ -85,6 +121,91 @@ export const updateDeliverableDescription = async (
   const result = await db.deliverable.updateMany({
     where: { id: deliverableId, status: "pending" },
     data: { description },
+  });
+  return result.count;
+};
+
+/**
+ * Prisma reports a unique-index violation as P2002. On MongoDB `meta.target` is
+ * the *index name* as a bare string (`slug_1`), not the field name and not the
+ * array the relational connectors return, so the match is by substring and both
+ * shapes are accepted. An unrecognised shape returns null and is rethrown:
+ * guessing "slug" there would burn every retry on the wrong error.
+ */
+const uniqueViolationFields = (error: unknown): string[] | null => {
+  if (typeof error !== "object" || error === null) return null;
+  const candidate = error as { code?: unknown; meta?: { target?: unknown } };
+  if (candidate.code !== "P2002") return null;
+  const target = candidate.meta?.target;
+  if (typeof target === "string") return [target];
+  if (Array.isArray(target) && target.length > 0) return target.map(String);
+  return null;
+};
+
+export class DeliverableAlreadyLinkedError extends Error {
+  constructor() {
+    super("Deliverable already has a tracked link");
+    this.name = "DeliverableAlreadyLinkedError";
+  }
+}
+
+const MAX_SLUG_ATTEMPTS = 6;
+
+export const getDeliverableTrackedLink = async (deliverableId: string) => {
+  const deliverable = await db.deliverable.findUnique({
+    where: { id: deliverableId },
+    select: {
+      id: true,
+      trackedLink: { select: { slug: true, destinationUrl: true } },
+    },
+  });
+  if (!deliverable) return null;
+  return { trackedLink: deliverable.trackedLink };
+};
+
+/**
+ * Mints the one link a deliverable ever gets. The slug is random rather than
+ * derived, so the only way to know it is taken is to be told by the unique
+ * index; a collision is retried with a fresh slug.
+ */
+export const mintTrackedLink = async (
+  deliverableId: string,
+  destinationUrl: string,
+) => {
+  for (let attempt = 1; attempt <= MAX_SLUG_ATTEMPTS; attempt += 1) {
+    try {
+      return await db.trackedLink.create({
+        data: {
+          deliverableId,
+          destinationUrl,
+          slug: generateTrackedLinkSlug(),
+        },
+        select: { slug: true, destinationUrl: true },
+      });
+    } catch (error) {
+      const fields = uniqueViolationFields(error);
+      if (!fields) throw error;
+      if (fields.some((field) => field.includes("deliverable"))) {
+        throw new DeliverableAlreadyLinkedError();
+      }
+      logger.warn(
+        { deliverableId, attempt },
+        "Tracked link slug collided; retrying with a fresh slug",
+      );
+    }
+  }
+  throw new Error(
+    `Could not mint a unique tracked link slug for deliverable ${deliverableId}`,
+  );
+};
+
+export const updateTrackedLinkDestination = async (
+  deliverableId: string,
+  destinationUrl: string,
+) => {
+  const result = await db.trackedLink.updateMany({
+    where: { deliverableId },
+    data: { destinationUrl },
   });
   return result.count;
 };

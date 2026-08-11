@@ -5,15 +5,26 @@ import { prisma } from "../helpers/db";
 import { seedCreator, seedPayoutScenario } from "../helpers/seed";
 import { confirm, expectToast } from "../helpers/ui";
 
-async function releaseThroughUi(page: Page): Promise<void> {
+async function releaseThroughUi(
+  page: Page,
+  creatorName: string,
+): Promise<void> {
   await confirm(page, {
     trigger: page.getByRole("button", { name: "Release", exact: true }),
+    title: `Release ${creatorName}'s payout?`,
     confirm: "Release now",
   });
 }
 
-function creatorReceivesValue(page: Page): Locator {
-  return page.getByTestId("creator-receives");
+/**
+ * Settlement rows navigate to the deliverable detail page, so they expose
+ * `role="link"` rather than `listitem`.
+ */
+function creatorRow(page: Page, creatorName: string): Locator {
+  return page
+    .getByRole("main")
+    .getByRole("link")
+    .filter({ hasText: creatorName });
 }
 
 test.describe("self-billed invoices", () => {
@@ -36,7 +47,7 @@ test.describe("self-billed invoices", () => {
     const { creator } = scenario;
 
     await page.goto(`/admin/campaigns/${scenario.campaign.campaignId}`);
-    await releaseThroughUi(page);
+    await releaseThroughUi(page, creator.name);
     await expectToast(page, `Released payout to ${creator.name}`, {
       timeout: 30_000,
     });
@@ -87,9 +98,10 @@ test.describe("self-billed invoices", () => {
     });
 
     await page.reload();
-    await page.getByRole("button", { name: `Expand ${creator.name}` }).click();
     await expect(
-      page.getByRole("link", { name: selfBilled.stripeInvoiceNumber ?? "" }),
+      page.getByRole("main").getByText("Released · self-billed", {
+        exact: true,
+      }),
     ).toBeVisible();
   });
 
@@ -105,7 +117,7 @@ test.describe("self-billed invoices", () => {
     await stripe.failNext(STRIPE_ROUTES.createInvoiceItem);
 
     await page.goto(`/admin/campaigns/${scenario.campaign.campaignId}`);
-    await releaseThroughUi(page);
+    await releaseThroughUi(page, scenario.creator.name);
     await expectToast(
       page,
       "Transfer succeeded but the self-billed invoice could not be issued. The payout is marked retryable.",
@@ -130,7 +142,9 @@ test.describe("self-billed invoices", () => {
     ).not.toBeNull();
 
     await page.reload();
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await creatorRow(page, scenario.creator.name)
+      .getByRole("button", { name: "Retry invoice" })
+      .click();
     await expectToast(page, "Self-billed invoice issued", { timeout: 30_000 });
 
     const recovered = await prisma.payout.findUniqueOrThrow({
@@ -154,11 +168,10 @@ test.describe("self-billed invoices", () => {
     });
 
     await page.goto(`/admin/campaigns/${scenario.campaign.campaignId}`);
-    await page.getByRole("button", { name: `Expand ${creator.name}` }).click();
 
-    const receives = creatorReceivesValue(page);
-    await expect(receives).toContainText("≈");
-    await expect(receives).toContainText("550");
+    const row = creatorRow(page, creator.name);
+    await expect(row).toContainText("≈");
+    await expect(row).toContainText("550");
   });
 
   test("hides the FX estimate when no rate is available", async ({
@@ -171,10 +184,9 @@ test.describe("self-billed invoices", () => {
     });
 
     await page.goto(`/admin/campaigns/${scenario.campaign.campaignId}`);
-    await page.getByRole("button", { name: `Expand ${creator.name}` }).click();
 
-    const receives = creatorReceivesValue(page);
-    await expect(receives).toHaveText("–");
-    await expect(receives).not.toContainText("≈");
+    const row = creatorRow(page, creator.name);
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText("≈");
   });
 });

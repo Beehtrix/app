@@ -1,0 +1,156 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "../fixtures";
+import { prisma } from "../helpers/db";
+import { seedPayoutScenario } from "../helpers/seed";
+import { expectToast } from "../helpers/ui";
+import { SHORT_LINK_BASE_URL } from "../setup/sandbox";
+
+const SLUG_PATTERN = /^[0-9bcdfghjklmnpqrstvwxyz]{8}$/;
+
+function destinationField(page: Page, creatorName: string): Locator {
+  return page
+    .getByRole("main")
+    .getByLabel(`Short link destination for ${creatorName}`, { exact: true });
+}
+
+function copyButton(page: Page, creatorName: string): Locator {
+  return page
+    .getByRole("main")
+    .getByRole("button", { name: `Copy short link for ${creatorName}` });
+}
+
+test.describe("tracked links", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("mints, copies and repoints a deliverable's short link", async ({
+    page,
+    stripe,
+  }) => {
+    const scenario = await seedPayoutScenario(stripe);
+    const creatorName = scenario.creator.name;
+    const deliverable = await prisma.deliverable.findUniqueOrThrow({
+      where: { lineItemId: scenario.lineItemId },
+      select: { id: true },
+    });
+
+    await page.goto(
+      `/admin/campaigns/${scenario.campaign.campaignId}/deliverables/${deliverable.id}`,
+    );
+
+    const destinationInput = destinationField(page, creatorName);
+    await expect(destinationInput).toBeVisible();
+    await expect(copyButton(page, creatorName)).toHaveCount(0);
+
+    await destinationInput.fill("https://brand.test/launch");
+    await page
+      .getByRole("button", { name: `Mint short link for ${creatorName}` })
+      .click();
+    await expectToast(page, "Short link minted");
+
+    const link = await prisma.trackedLink.findUniqueOrThrow({
+      where: { deliverableId: deliverable.id },
+    });
+    expect(link.slug).toMatch(SLUG_PATTERN);
+    expect(link.destinationUrl).toBe("https://brand.test/launch");
+    expect(link.clickCount).toBe(0);
+    expect(link.filteredClickCount).toBe(0);
+    expect(link.expiresAt).toBeNull();
+
+    const shortUrl = `${SHORT_LINK_BASE_URL}/${link.slug}`;
+    const shortUrlDisplay = shortUrl.replace(/^https?:\/\//, "");
+    await expect(
+      page.getByRole("main").getByText(shortUrlDisplay, { exact: true }),
+    ).toBeVisible();
+
+    await copyButton(page, creatorName).click();
+    await expectToast(page, "Short link copied to clipboard");
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(shortUrl);
+
+    await page
+      .getByRole("button", {
+        name: `Edit short link destination for ${creatorName}`,
+      })
+      .click();
+    const popover = page.getByRole("dialog");
+    await popover.getByRole("textbox").fill("https://brand.test/relaunch");
+    await popover.getByRole("button", { name: "Save" }).click();
+    await expectToast(page, "Short link destination updated");
+
+    await expect
+      .poll(async () => {
+        const updated = await prisma.trackedLink.findUniqueOrThrow({
+          where: { deliverableId: deliverable.id },
+        });
+        return updated.destinationUrl;
+      })
+      .toBe("https://brand.test/relaunch");
+
+    const repointed = await prisma.trackedLink.findUniqueOrThrow({
+      where: { deliverableId: deliverable.id },
+    });
+    expect(repointed.slug).toBe(link.slug);
+    expect(repointed.id).toBe(link.id);
+
+    await expect(
+      page.getByRole("main").getByText("https://brand.test/relaunch"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText(shortUrlDisplay, { exact: true }),
+    ).toBeVisible();
+  });
+
+  test("offers no way to mint a second link or delete the existing one", async ({
+    page,
+    stripe,
+  }) => {
+    const scenario = await seedPayoutScenario(stripe);
+    const creatorName = scenario.creator.name;
+    const deliverable = await prisma.deliverable.findUniqueOrThrow({
+      where: { lineItemId: scenario.lineItemId },
+      select: { id: true },
+    });
+
+    await prisma.trackedLink.create({
+      data: {
+        deliverableId: deliverable.id,
+        destinationUrl: "https://brand.test/existing",
+        slug: `zz${Math.random().toString(36).slice(2, 8)}`.slice(0, 8),
+      },
+    });
+
+    await page.goto(
+      `/admin/campaigns/${scenario.campaign.campaignId}/deliverables/${deliverable.id}`,
+    );
+
+    await expect(copyButton(page, creatorName)).toBeVisible();
+    await expect(destinationField(page, creatorName)).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: `Mint short link for ${creatorName}`,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("button", { name: /delete|remove|unlink/i }),
+    ).toHaveCount(0);
+
+    await expect(
+      prisma.trackedLink.create({
+        data: {
+          deliverableId: deliverable.id,
+          destinationUrl: "https://brand.test/second",
+          slug: "bcdfghjk",
+        },
+      }),
+    ).rejects.toThrow();
+
+    expect(
+      await prisma.trackedLink.count({
+        where: { deliverableId: deliverable.id },
+      }),
+    ).toBe(1);
+  });
+});

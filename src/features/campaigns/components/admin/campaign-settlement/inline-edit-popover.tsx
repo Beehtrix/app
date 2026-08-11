@@ -10,18 +10,23 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { SectionLabel } from "./section-label";
 
 export function InlineEditPopover({
   title,
   ariaLabel,
   value,
   multiline = false,
+  placeholder,
+  trigger,
   onSave,
 }: {
   title: string;
   ariaLabel: string;
   value: string;
   multiline?: boolean;
+  placeholder?: string;
+  trigger?: React.ReactNode;
   onSave: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -44,42 +49,64 @@ export function InlineEditPopover({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={ariaLabel}
-          className="shrink-0 text-muted-foreground/60 hover:text-foreground"
-        >
-          <Pencil className="size-3.5" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 space-y-2" align="start">
-        <p className="text-xs font-medium text-muted-foreground">{title}</p>
-        {multiline ? (
-          <Textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={3}
-            autoFocus
-          />
-        ) : (
-          <Input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") save();
-            }}
-            autoFocus
-          />
+        {trigger ?? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={ariaLabel}
+            className="-my-2 shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            <Pencil className="size-3.5" />
+          </Button>
         )}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button size="sm" disabled={!canSave} onClick={save}>
-            Save
-          </Button>
-        </div>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 rounded-xl shadow-lg">
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <SectionLabel>{title}</SectionLabel>
+          {multiline ? (
+            <Textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              rows={3}
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  save();
+                }
+              }}
+              className="resize-none"
+            />
+          ) : (
+            <Input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder={placeholder}
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={!canSave}>
+              Save
+            </Button>
+          </div>
+        </form>
       </PopoverContent>
     </Popover>
   );

@@ -11,6 +11,7 @@ import { CampaignHeader } from "@/features/campaigns/components/admin/campaign-s
 import { CampaignHeaderActions } from "@/features/campaigns/components/admin/campaign-settlement/campaign-header-actions";
 import { MoneyStrip } from "@/features/campaigns/components/admin/campaign-settlement/money-strip";
 import { NextActionCard } from "@/features/campaigns/components/admin/campaign-settlement/next-action-card";
+import { SettlementNextUp } from "@/features/campaigns/components/admin/campaign-settlement/next-up";
 import { SettlementTable } from "@/features/campaigns/components/admin/campaign-settlement/settlement-table";
 import { buildSettlementTotals } from "@/features/campaigns/components/admin/campaign-settlement/totals";
 import type { SettlementRow } from "@/features/campaigns/components/admin/campaign-settlement/types";
@@ -20,6 +21,7 @@ import {
   getCreatorsForCampaignCreate,
   verifiedCreatorsOnly,
 } from "@/features/creators/db";
+import { trackedLinkUrl } from "@/features/deliverables/tracked-link";
 import { getInvoiceSummaryByCampaignId } from "@/features/invoices/db";
 import {
   getPayoutsByCampaignId,
@@ -63,7 +65,7 @@ export default async function CampaignDetailPage({
     platformFeeAmount: campaign.platformFeeAmount,
   };
 
-  const header = (
+  const header = (stripeInvoiceUrl: string | null = null) => (
     <CampaignHeader
       campaignId={campaign.id}
       brandId={campaign.brandId}
@@ -90,7 +92,10 @@ export default async function CampaignDetailPage({
       }
       actions={
         campaign.status === "active" && (
-          <CampaignHeaderActions campaignId={campaign.id} />
+          <CampaignHeaderActions
+            campaignId={campaign.id}
+            stripeInvoiceUrl={stripeInvoiceUrl}
+          />
         )
       }
     />
@@ -114,6 +119,7 @@ export default async function CampaignDetailPage({
       creatorCurrency: li.creator.currency,
       payoutMode: li.creator.payoutMode === "auto" ? "auto" : "manual",
       deliverable: null,
+      trackedLink: null,
       payout: null,
       eligible: false,
       invoicePaid: false,
@@ -128,7 +134,7 @@ export default async function CampaignDetailPage({
     return (
       <div className="container mx-auto space-y-6">
         <BreadcrumbOverride segment={id} label={campaign.name} />
-        {header}
+        {header()}
         <NextActionCard
           campaign={campaignSummary}
           brandName={brandName}
@@ -189,6 +195,13 @@ export default async function CampaignDetailPage({
     const deliverable = li.deliverable
       ? { id: li.deliverable.id, status: li.deliverable.status }
       : null;
+    const trackedLink = li.deliverable?.trackedLink
+      ? {
+          slug: li.deliverable.trackedLink.slug,
+          destinationUrl: li.deliverable.trackedLink.destinationUrl,
+          shortUrl: trackedLinkUrl(li.deliverable.trackedLink.slug),
+        }
+      : null;
     return {
       lineItemId: li.id,
       brief: li.deliverable?.description ?? li.description,
@@ -199,6 +212,7 @@ export default async function CampaignDetailPage({
       creatorCurrency: li.creator.currency,
       payoutMode: li.creator.payoutMode === "auto" ? "auto" : "manual",
       deliverable,
+      trackedLink,
       payout: payout
         ? {
             id: payout.id,
@@ -245,41 +259,39 @@ export default async function CampaignDetailPage({
   return (
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={campaign.name} />
-      {header}
-      <MoneyStrip
-        rows={rows}
-        subtotal={subtotal}
-        currency={campaign.currency}
-        platformFeeAmount={campaign.platformFeeAmount}
-        invoice={invoice}
-        invoiceTotal={invoiceTotal}
-        campaignStatus={campaign.status}
-      />
+      {header(invoice?.stripeDashboardUrl ?? null)}
       <BulkSettlementProvider>
-        <NextActionCard
-          campaign={campaignSummary}
-          brandName={brandName}
-          paymentTerms={paymentTerms}
-          invoice={invoice}
-          subtotal={subtotal}
-          invoiceTotal={invoiceTotal}
+        <CampaignBriefNotesForm
+          campaignId={campaign.id}
+          brandId={campaign.brandId}
+          brief={campaign.brief}
+          internalNotes={campaign.internalNotes}
+          updatedAt={campaign.updatedAt.getTime()}
+        />
+        <MoneyStrip
           rows={rows}
+          subtotal={subtotal}
+          currency={campaign.currency}
+          platformFeeAmount={campaign.platformFeeAmount}
+          invoice={invoice}
+          invoiceTotal={invoiceTotal}
+          footer={
+            <SettlementNextUp
+              rows={rows}
+              currency={campaign.currency}
+              invoice={invoice}
+              campaignStatus={campaign.status}
+            />
+          }
         />
         <SettlementTable
           rows={rows}
-          subtotal={subtotal}
-          campaignStatus={campaign.status}
           currency={campaign.currency}
+          campaignId={campaign.id}
+          campaignStatus={campaign.status}
         />
+        <ActivityLog events={events} />
       </BulkSettlementProvider>
-      <CampaignBriefNotesForm
-        campaignId={campaign.id}
-        brandId={campaign.brandId}
-        brief={campaign.brief}
-        internalNotes={campaign.internalNotes}
-        updatedAt={campaign.updatedAt.getTime()}
-      />
-      <ActivityLog events={events} />
     </div>
   );
 }
