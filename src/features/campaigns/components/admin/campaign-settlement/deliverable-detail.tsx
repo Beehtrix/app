@@ -23,6 +23,7 @@ import { adminReleaseSinglePayoutAction } from "@/features/payouts/actions";
 import { adminRetrySelfBilledInvoiceAction } from "@/features/self-billed-invoices/actions";
 import { formatCurrency } from "@/lib/format";
 import { ActivityLog } from "./activity-log";
+import { ClicksBadge } from "./clicks-badge";
 import { deriveOptimisticStatus, willAutoRelease } from "./derive-row-action";
 import { InlineEditPopover } from "./inline-edit-popover";
 import { Pipeline } from "./pipeline";
@@ -38,7 +39,6 @@ export function DeliverableDetail({
   campaignName,
   campaignStatus,
   publication,
-  clicks,
   events,
 }: {
   row: SettlementRow;
@@ -51,7 +51,6 @@ export function DeliverableDetail({
     channelId: string | null;
     channels: PublicationChannel[];
   };
-  clicks: { total: number; filtered: number } | null;
   events: ActivityEvent[];
 }) {
   const [confirming, setConfirming] = useState<"approve" | "release" | null>(
@@ -293,7 +292,10 @@ export function DeliverableDetail({
 
         {row.deliverable && (
           <section className="rounded-lg border p-4">
-            <SectionLabel>Short link</SectionLabel>
+            <div className="flex items-center justify-between gap-2">
+              <SectionLabel>Short link</SectionLabel>
+              {row.clicks.tracked && <ClicksBadge clicks={row.clicks} />}
+            </div>
             <div className="mt-3">
               <TrackedLink
                 deliverableId={row.deliverable.id}
@@ -320,29 +322,6 @@ export function DeliverableDetail({
           </section>
         )}
       </div>
-
-      <section>
-        <SectionLabel>Link performance</SectionLabel>
-        {row.trackedLink ? (
-          clicks && clicks.total > 0 ? (
-            <p className="mt-2 text-sm">
-              {clicks.total} click{clicks.total === 1 ? "" : "s"}
-              {clicks.filtered > 0 && (
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {clicks.filtered} filtered as bots
-                </span>
-              )}
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">No clicks yet.</p>
-          )
-        ) : (
-          <p className="mt-2 text-xs text-muted-foreground">
-            No clicks yet, the short link hasn't been minted.
-          </p>
-        )}
-      </section>
 
       <ActivityLog events={timeline} />
 
