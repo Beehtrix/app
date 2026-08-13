@@ -42,18 +42,25 @@ jobs:
               uses: actions/checkout@v6
 
             - name: Authenticate with Google Cloud
-              id: auth
               uses: google-github-actions/auth@v3
               with:
                   project_id: ${{ env.PROJECT_ID }}
                   workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
-                  token_format: access_token
+
+            - uses: google-github-actions/setup-gcloud@v3
+
+            - name: Get Access Token
+              id: access-token
+              run: |
+                  token="$(gcloud auth print-access-token)"
+                  echo "::add-mask::$token"
+                  echo "access-token=$token" >> "$GITHUB_OUTPUT"
 
             - name: Docker Auth
               uses: docker/login-action@v4
               with:
                   username: oauth2accesstoken
-                  password: ${{ steps.auth.outputs.access_token }}
+                  password: ${{ steps.access-token.outputs.access-token }}
                   registry: ${{ env.REGION }}-docker.pkg.dev
 
             - name: Build and Push Container
