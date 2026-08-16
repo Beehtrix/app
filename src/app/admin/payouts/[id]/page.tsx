@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DetailHeader } from "@/components/shared/admin/shared/detail-header";
+import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import { PayoutDetailBody } from "@/features/payouts/components/admin/payout-detail-body";
 import { PayoutReleaseFooter } from "@/features/payouts/components/admin/payout-release-footer";
@@ -46,23 +46,18 @@ export default async function AdminPayoutDetailPage({
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={creatorName} />
 
-      <DetailHeader
+      <EntityHeader
         name={creatorName}
         status={status}
-        subtitle={
-          <>
-            <Link
-              href={`/admin/campaigns/${payout.campaign.id}`}
-              className="hover:text-foreground hover:underline"
-            >
-              {payout.campaign.name}
-            </Link>
-            <span className="text-muted-foreground">·</span>
-            <span>{payout.campaign.brand.organization.name}</span>
-            <span className="text-muted-foreground">·</span>
-            <span>Created {formatDate(payout.createdAt, { locale })}</span>
-          </>
+        fact={
+          <Link
+            href={`/admin/campaigns/${payout.campaign.id}`}
+            className="hover:text-foreground hover:underline"
+          >
+            {payout.campaign.name}
+          </Link>
         }
+        createdAt={formatDate(payout.createdAt, { locale })}
       />
 
       <PayoutDetailBody payout={payout} locale={locale} />

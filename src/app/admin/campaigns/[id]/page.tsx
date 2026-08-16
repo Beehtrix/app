@@ -73,24 +73,15 @@ export default async function CampaignDetailPage({
       name={campaign.name}
       status={campaign.status}
       canRename={!isDraft}
-      subtitle={
-        <>
-          <Link
-            href={`/admin/brands/${campaign.brand.organizationId}`}
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {brandName}
-          </Link>
-          {campaign.referenceId && (
-            <>
-              <span className="text-muted-foreground">·</span>
-              <span className="font-mono text-xs">{campaign.referenceId}</span>
-            </>
-          )}
-          <span className="text-muted-foreground">·</span>
-          <span>Created {formatDate(campaign.createdAt, { locale })}</span>
-        </>
+      fact={
+        <Link
+          href={`/admin/brands/${campaign.brand.organizationId}`}
+          className="underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {brandName}
+        </Link>
       }
+      createdAt={formatDate(campaign.createdAt, { locale })}
       actions={
         campaign.status === "active" && (
           <CampaignHeaderActions
@@ -265,6 +256,11 @@ export default async function CampaignDetailPage({
       <BreadcrumbOverride segment={id} label={campaign.name} />
       {header(invoice?.stripeDashboardUrl ?? null)}
       <BulkSettlementProvider>
+        {campaign.referenceId && (
+          <p className="text-xs text-muted-foreground">
+            Reference <span className="font-mono">{campaign.referenceId}</span>
+          </p>
+        )}
         <CampaignBriefNotesForm
           campaignId={campaign.id}
           brandId={campaign.brandId}

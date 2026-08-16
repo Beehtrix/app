@@ -1,45 +1,46 @@
-import { Badge } from "@/components/ui/badge";
-import { formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
+import { StatusBadge } from "@/components/shared/status-badge";
 
-interface EntityHeaderProps {
+export function EntityHeader({
+  name,
+  status,
+  fact,
+  createdAt,
+  titleAction,
+  actions,
+}: {
   name: string;
-  type?: string;
-  createdAt: Date | string;
-}
-
-export function EntityHeader({ name, type, createdAt }: EntityHeaderProps) {
+  status?: string;
+  fact?: ReactNode;
+  createdAt?: string;
+  titleAction?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <div className="flex items-center gap-4">
-      <div
-        className={cn(
-          "relative flex size-11 shrink-0 items-center justify-center rounded-xl",
-          "bg-primary/10 text-primary ring-1 ring-primary/15",
-          "dark:bg-primary/15 dark:ring-primary/20",
-        )}
-      >
-        <span className="text-[15px] font-semibold tracking-tight">
-          {name.slice(0, 2).toUpperCase()}
-        </span>
-      </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <h1 className="text-[18px] font-semibold tracking-tight truncate leading-tight">
             {name}
           </h1>
-          {type && (
-            <Badge
-              variant="secondary"
-              className="shrink-0 text-[10px] uppercase tracking-[0.08em] font-medium px-1.5 py-0 h-[18px]"
-            >
-              {type}
-            </Badge>
+          {titleAction}
+          {status && (
+            <span data-testid="detail-status">
+              <StatusBadge status={status} />
+            </span>
           )}
         </div>
-        <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-          <span>Created {formatDate(createdAt)}</span>
-        </div>
+        {(fact || createdAt) && (
+          <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+            {fact}
+            {fact && createdAt && (
+              <span className="text-muted-foreground">·</span>
+            )}
+            {createdAt && <span>Created {createdAt}</span>}
+          </div>
+        )}
       </div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }

@@ -9,15 +9,16 @@ interface StickyFooterProps {
 }
 
 /**
- * Page chrome footer for create/edit pages. Pins to the viewport bottom
- * while the form is scrolled, releases when the form's end is in view.
- * Caller composes left/right slots inside.
+ * Page chrome footer for create/edit pages and record-level action bars. Pins
+ * to the viewport bottom while scrolled, releases when the content's end is
+ * in view. Caller composes left/right slots inside.
  */
 export function StickyFooter({ children, className }: StickyFooterProps) {
   return (
     <div
       className={cn(
-        "sticky bottom-0 z-20 mt-8 flex items-center justify-between gap-4 border-t bg-background/85 py-3 backdrop-blur-sm",
+        "sticky bottom-0 z-20 mt-8 flex items-center justify-between gap-4",
+        "border-t bg-background/85 py-3 backdrop-blur-sm",
         className,
       )}
     >

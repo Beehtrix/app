@@ -3,6 +3,9 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Text } from "lucide-react";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { DateCell } from "@/components/shared/date-cell";
+import { MoneyCell } from "@/components/shared/money-cell";
+import { Placeholder } from "@/components/shared/placeholder";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -14,7 +17,6 @@ import {
   type PayoutEligibility,
   releasablePayoutGate,
 } from "@/features/payouts/eligibility";
-import { formatCurrency, formatDate } from "@/lib/format";
 
 // One row per `Payout`. Build from `getAllPayoutsForAdminList` so derived
 // fields (feeShareCents/amountCents/invoice) are precomputed at server time.
@@ -134,7 +136,9 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Creator" />
     ),
-    cell: ({ row }) => <div>{row.original.creator?.name ?? "—"}</div>,
+    cell: ({ row }) => (
+      <div>{row.original.creator?.name ?? <Placeholder />}</div>
+    ),
     meta: { label: "Creator" },
   },
   {
@@ -158,14 +162,19 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     id: "creatorAmount",
     accessorFn: (row) => row.creatorAmountCents,
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} label="Amount" />
-    ),
-    cell: ({ row }) => (
-      <div className="font-mono tabular-nums">
-        {formatCurrency(row.original.creatorAmountCents, row.original.currency)}
+      <div className="flex justify-end">
+        <DataTableColumnHeader column={column} label="Amount" />
       </div>
     ),
+    cell: ({ row, table }) => (
+      <MoneyCell
+        amountCents={row.original.creatorAmountCents}
+        currency={row.original.currency}
+        showCurrencyCode={table.options.meta?.showCurrencyCode}
+      />
+    ),
     meta: { label: "Creator amount" },
+    size: 140,
   },
   {
     id: "payoutStatus",
@@ -192,6 +201,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
       ],
     },
     enableColumnFilter: true,
+    size: 140,
   },
   {
     id: "releasedAt",
@@ -199,12 +209,11 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Released at" />
     ),
-    cell: ({ row }) => {
-      const at = row.original.payout.transferCreatedAt;
-      if (!at) return <span className="text-muted-foreground">—</span>;
-      return <div className="text-muted-foreground">{formatDate(at)}</div>;
-    },
+    cell: ({ row }) => (
+      <DateCell date={row.original.payout.transferCreatedAt} />
+    ),
     meta: { label: "Released at" },
+    size: 160,
   },
   {
     id: "selfBilledInvoice",
@@ -217,7 +226,11 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     cell: ({ row }) => {
       const sbi = row.original.selfBilledInvoice;
       if (!sbi) {
-        return <div className="flex justify-end text-muted-foreground">—</div>;
+        return (
+          <div className="flex justify-end">
+            <Placeholder tone="muted" />
+          </div>
+        );
       }
       const href = sbi.hostedUrl ?? sbi.pdfUrl;
       const label = sbi.number ?? "View";
@@ -243,6 +256,7 @@ export const columns: ColumnDef<AdminPayoutRow>[] = [
     },
     enableSorting: false,
     meta: { label: "Self-billed invoice" },
+    size: 180,
   },
 ];
 

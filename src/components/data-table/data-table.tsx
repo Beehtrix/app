@@ -5,8 +5,10 @@ import {
   type Row,
   type Table as TanstackTable,
 } from "@tanstack/react-table";
+import { Inbox, SearchX } from "lucide-react";
 import type * as React from "react";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { EmptyState } from "@/components/shared/empty-state";
 import {
   Table,
   TableBody,
@@ -39,6 +41,8 @@ export function DataTable<TData>({
       def.id ?? ("accessorKey" in def ? String(def.accessorKey) : undefined);
     if (id != null && def.size != null) explicitSizes.set(id, def.size);
   }
+
+  const isFiltered = table.getState().columnFilters.length > 0;
 
   return (
     <div
@@ -109,11 +113,15 @@ export function DataTable<TData>({
               })
             ) : (
               <TableRow>
-                <TableCell
-                  colSpan={table.getAllColumns().length}
-                  className="h-24 text-center"
-                >
-                  No results.
+                <TableCell colSpan={table.getAllColumns().length}>
+                  <EmptyState
+                    variant="panel"
+                    icon={isFiltered ? SearchX : Inbox}
+                    message={isFiltered ? "No results" : "No data yet"}
+                    description={
+                      isFiltered ? "Try adjusting your filters." : undefined
+                    }
+                  />
                 </TableCell>
               </TableRow>
             )}

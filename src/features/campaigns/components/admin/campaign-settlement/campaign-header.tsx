@@ -3,9 +3,9 @@
 import { useOptimisticAction } from "next-safe-action/hooks";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { DetailHeader } from "@/components/shared/admin/shared/detail-header";
+import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
+import { InlineEditPopover } from "@/components/shared/inline-edit-popover";
 import { adminUpdateCampaignAction } from "@/features/campaigns/actions";
-import { InlineEditPopover } from "./inline-edit-popover";
 
 export function CampaignHeader({
   campaignId,
@@ -13,7 +13,8 @@ export function CampaignHeader({
   name,
   status,
   canRename,
-  subtitle,
+  fact,
+  createdAt,
   actions,
 }: {
   campaignId: string;
@@ -21,7 +22,8 @@ export function CampaignHeader({
   name: string;
   status: string;
   canRename: boolean;
-  subtitle: ReactNode;
+  fact: ReactNode;
+  createdAt: string;
   actions?: ReactNode;
 }) {
   const rename = useOptimisticAction(adminUpdateCampaignAction, {
@@ -34,10 +36,9 @@ export function CampaignHeader({
   const displayName = rename.optimisticState.name;
 
   return (
-    <DetailHeader
+    <EntityHeader
       name={displayName}
       status={status}
-      showAvatar={false}
       titleAction={
         canRename && (
           <InlineEditPopover
@@ -54,7 +55,8 @@ export function CampaignHeader({
           />
         )
       }
-      subtitle={subtitle}
+      fact={fact}
+      createdAt={createdAt}
       actions={actions}
     />
   );

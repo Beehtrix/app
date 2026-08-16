@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DetailHeader } from "@/components/shared/admin/shared/detail-header";
+import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
 import {
   StickyFooter,
@@ -10,7 +10,6 @@ import { InvoiceDetailActions } from "@/features/invoices/components/admin/invoi
 import { InvoiceDetailBody } from "@/features/invoices/components/admin/invoice-detail-body";
 import { getInvoiceById, toEnrichedInvoice } from "@/features/invoices/db";
 import {
-  hasInvoiceActions,
   invoiceFooterStatus,
   projectInvoiceForDisplay,
 } from "@/features/invoices/display";
@@ -61,21 +60,18 @@ export default async function AdminInvoiceDetailPage({
     <div className="container mx-auto space-y-6">
       <BreadcrumbOverride segment={id} label={enriched.brand.name} />
 
-      <DetailHeader
+      <EntityHeader
         name={enriched.brand.name}
         status={enriched.status}
-        subtitle={
-          <>
-            <Link
-              href={`/admin/campaigns/${enriched.campaign.id}`}
-              className="hover:text-foreground hover:underline"
-            >
-              {enriched.campaign.name}
-            </Link>
-            <span className="text-muted-foreground">·</span>
-            <span>Created {formatDate(enriched.createdAt, { locale })}</span>
-          </>
+        fact={
+          <Link
+            href={`/admin/campaigns/${enriched.campaign.id}`}
+            className="hover:text-foreground hover:underline"
+          >
+            {enriched.campaign.name}
+          </Link>
         }
+        createdAt={formatDate(enriched.createdAt, { locale })}
       />
 
       <InvoiceDetailBody
@@ -85,18 +81,17 @@ export default async function AdminInvoiceDetailPage({
         locale={locale}
       />
 
-      {hasInvoiceActions(enriched.status, enriched.hostedInvoiceUrl) && (
-        <StickyFooter>
-          <StickyFooterStatus message={invoiceFooterStatus(enriched.status)} />
-          <InvoiceDetailActions
-            invoiceId={enriched.id}
-            status={enriched.status}
-            hostedInvoiceUrl={enriched.hostedInvoiceUrl ?? null}
-            description={enriched.description}
-            dueDate={enriched.dueDate}
-          />
-        </StickyFooter>
-      )}
+      <StickyFooter>
+        <StickyFooterStatus message={invoiceFooterStatus(enriched.status)} />
+        <InvoiceDetailActions
+          invoiceId={enriched.id}
+          stripeInvoiceId={enriched.stripeInvoiceId}
+          status={enriched.status}
+          hostedInvoiceUrl={enriched.hostedInvoiceUrl ?? null}
+          description={enriched.description}
+          dueDate={enriched.dueDate}
+        />
+      </StickyFooter>
     </div>
   );
 }

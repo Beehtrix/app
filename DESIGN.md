@@ -376,13 +376,219 @@ All components are shadcn/ui (`radix-vega` style, `neutral` base), built with th
   semantic set: tinted (`bg-<color>/15 text-<color>`, hover `/25`) and `-filled`
   variants for `info`, `success`, `warning`, `destructive`, plus `secondary`,
   `outline` (default), `ghost`, `link`. Prefer the **tinted** form for status;
-  reserve `-filled` for emphasis.
+  reserve `-filled` for emphasis. The quiet pre-state group (`secondary`:
+  draft, awaiting payment, unverified, void) keeps a hairline `border-border`
+  and `text-muted-foreground` so it reads as an intentional, muted pill rather
+  than unstyled text.
+- **Lifecycle status:** always render it through **`StatusBadge`**
+  (`src/components/shared/status-badge.tsx`) — never a bespoke pill. It owns
+  the status→variant mapping, the leading dot, and the status-flip transition
+  when the status changes on a mounted badge. It replaces a raw `Badge` with
+  an inline status color and a dot-plus-text row assembled by hand. Use it
+  instead of a hand-rolled tinted `<span>` pill too, even where the scanner
+  in the Enforcement section doesn't catch that shape.
 
 **Recurring patterns:** focus rings are always `ring-ring/50` at `ring-[3px]`
 (buttons/badges) or `ring-2` (inputs); invalid state is
 `aria-invalid:ring-destructive/20 dark:.../40`; color is modulated with opacity
 suffixes (`/10 /15 /20 /30 /50 /80`) instead of new tokens; transitions run
 100–150ms on `color`/`box-shadow`.
+
+## Table Cells & Display Primitives
+
+Every table and detail panel composes from a small set of shared leaf
+components in `src/components/shared/` rather than hand-rolling formatting
+per column.
+
+- **Money cells (`MoneyCell`):** right-aligned, `font-mono tabular-nums`,
+  formatted through `formatCurrency`. A currency symbol already disambiguates
+  most mixes (EUR's `€` vs. USD's `$`), so the cell only adds a small muted
+  currency code suffix (e.g. `$1,234.00 CAD`) when two currencies in the
+  column would otherwise render with the same symbol (USD and CAD both use
+  `$`). Everything else, single-currency columns included, stays bare.
+  Right-aligned numeric columns also right-align their
+  `DataTableColumnHeader` (wrap it in `flex justify-end`) and declare an
+  explicit `size` so the column sits flush against its neighbors instead of
+  stretching under `table-fixed`.
+- **Date cells (`DateCell`):** `text-muted-foreground`, formatted through
+  `formatDate`. Locale is explicit when a server page already has it
+  (`getLocale()`). Client-only column files (already `"use client"`) omit
+  `locale`, and it resolves from the `locale` cookie via `useClientLocale`,
+  deferred a tick past hydration so SSR and the first client paint match.
+- **Placeholder (`Placeholder`):** the single glyph for "this value is
+  absent," an **en dash** (`–`), never an em dash (banned everywhere in this
+  codebase). Three tones cover every existing call site: `default` (bare),
+  `muted` (`text-muted-foreground`), `faint` (`text-muted-foreground/60`).
+  `MoneyCell` and `DateCell` fall back to it automatically; use it directly
+  for any other absent scalar (missing creator, missing self-billed invoice,
+  and so on).
+- **Metric chips (`MetricChip`):** the bordered `bg-muted/50` pill pattern for
+  inline counts: icon (tinted `text-primary` when the metric is non-zero),
+  `tabular-nums` label, and a `Tooltip` for the detail behind the number (for
+  example excluded-as-bots clicks). `ClicksBadge` is a thin consumer; new
+  inline metrics should be too rather than re-implementing the chip.
+- **Empty states (`EmptyState`):** a thin page/panel wrapper around shadcn's
+  `Empty` primitive (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`,
+  `EmptyDescription`, `EmptyContent` in `src/components/ui/empty.tsx`), not a
+  hand-rolled component. Two variants, chosen by context, not by taste.
+  - `page`, a page or tab's sole content: `EmptyMedia variant="icon"` when an
+    icon is given, `EmptyTitle`/`EmptyDescription` for message/description,
+    `EmptyContent` for an action. Generous padding, centered.
+  - `panel`, a compact solid-bordered box (`border border-solid`, `p-6`) for
+    empty sections inside a larger layout: dashboard cards, table bodies.
+    Still uses `EmptyMedia variant="icon"`, `EmptyTitle`, and an optional
+    `EmptyDescription`, just sized down (smaller icon chip, `text-sm` title,
+    `text-xs` description) so it reads as a designed empty state without
+    ballooning row or card height. Every `panel` call site passes an `icon`:
+    `DataTable` swaps between a search icon ("No results", filtered) and an
+    inbox icon ("No data yet", unfiltered) based on `columnFilters`, and the
+    dashboard cards use a context icon (bell for notifications, megaphone for
+    campaigns). Replaces two anti-patterns that used to be hand-rolled per
+    call site: the dead stretched `<div className="... rounded-lg border
+    py-8 ...">` box, and the data table's bare `"No results."` text cell with
+    no border, icon, or affordance at all.
+
+## Editing & Actions
+
+Two editing paradigms cover the admin app; there is no third option, and the
+old "always-open editor with conditional Save/Cancel" pattern is retired.
+
+- **Popover edit:** for one or two independent scalar fields (a title, a
+  tracked link, a settlement amount) that don't warrant a full form. A pencil
+  or click-to-edit trigger opens a `Popover` with its own inline Save/Cancel,
+  scoped to just that field. Shared implementation lives in
+  `InlineEditPopover` (`src/components/shared/inline-edit-popover.tsx`); Save
+  only enables once the value has actually changed and isn't empty.
+- **Batched form:** for anything with more than a couple of fields, or fields
+  that are meaningfully related (a brief and its notes, a full brand or
+  campaign record). The whole section is a form; changes accumulate locally
+  and commit together through `useEditFormShell` + `FormShell`, which render
+  the save-variant sticky footer described below. Nothing saves per-field.
+
+**Sticky footer variants:** `StickyFooter` takes a required `variant` prop,
+`"save"` and `"actions"`, and both render the identical flush chrome:
+`border-t bg-background/85 backdrop-blur-sm`, no shadow, no rounding, never a
+floating card. An earlier version gave `actions` a `rounded-t-xl border
+bg-card shadow-md` treatment to read as "act on this record" rather than
+"save this edit," but in practice a save bar and an actions bar sitting one
+page apart with different chrome just read as inconsistent, so the
+structural chrome is unified. `variant` stays on the prop as a label for
+which paradigm a given footer belongs to, and content or subtle emphasis can
+still diverge between them, but never the border/radius/shadow/background.
+
+- **`save`** for the batched-form paradigm above. Shows dirty-state status
+  (e.g. "Unsaved changes") plus Discard/Save. Used by `FormShell` and every
+  create/edit form (brand, creator, campaign, campaign brief & notes).
+- **`actions`** for whole-record state transitions on a detail page (issue
+  an invoice, release a payout, void a record). Shows a status caption plus
+  the record's available actions. Used by the invoice detail footer and
+  `payout-release-footer.tsx`.
+
+**Action hierarchy inside `actions`:** the primary button, when one exists,
+leads the row, read first, not tucked behind secondary controls at the far
+right. It's the single forward action for the record's current status (e.g.
+"Finalize & send" on a draft invoice, "Release" on an eligible payout). When
+a status has no forward action, show none; don't promote a rare or
+destructive action to primary just to fill the space, and don't add filler
+chrome to compensate for the row being short. Everything that isn't the
+primary (a "view externally" link, a rare record-scoped action, every
+destructive transition) follows as one tightly-spaced secondary cluster: a
+muted `link`-variant button (e.g. "View on Stripe") plus a single `ghost`
+icon-only overflow trigger (`MoreVertical`, `DropdownMenu`) holding
+everything else. That's two visual groups, primary and secondary cluster,
+not three or four unrelated widgets spread across the row. Rare actions
+belong inside the menu, not beside it as their own button: editing a draft
+happens far less often than finalizing it, so "Edit draft" lives in the
+menu rather than as an outline button competing with the primary for
+attention. A menu with exactly one item is fine and expected, that's the
+alternative to promoting a rare or destructive action to a standalone
+button, not a smell. When there's no primary (open, uncollectible, paid,
+void invoices), the secondary cluster is the whole row, so the most
+important element (the Stripe link) is already what's read first without a
+separate case to handle. This mirrors how Stripe's own dashboard treats a
+draft invoice (Finalize primary and first, Edit/Delete/duplicate behind a
+"More" menu) and the general rule that overflow menus exist to hide rare
+actions, not to hide color.
+
+**Hide impossible actions, don't disable them:** inside an `actions` overflow
+menu, an action that isn't available in the record's current status is
+omitted entirely, not shown disabled. The footer's status caption already
+explains the state (e.g. "Paid in full."), so a disabled menu item repeating
+that reason is redundant. Worse, if every item in the menu is disabled, the
+trigger becomes a button that provably does nothing, which is a bug, not a
+feature. If a menu would end up empty, don't render the trigger at all (see
+`invoiceActionAvailability` in `src/features/invoices/display.ts`: paid and
+void invoices resolve to zero menu items, so the invoice footer for those
+statuses is just the status caption plus the "View on Stripe" link, no menu).
+Within a menu, regular items lead and destructive items trail, separated by
+one `DropdownMenuSeparator` when both kinds are present (a draft's menu is
+"Edit draft" then "Delete draft"); never interleave them.
+
+**Disabled-with-reason survives in exactly one shape:** a standalone primary
+action that is temporarily blocked but will become available once some
+condition resolves (payout release before the brand invoice is paid). There,
+the action stays visible and disabled with a `Tooltip` explaining why, wrapped
+in a `<span>` inside `TooltipTrigger asChild` (disabled elements don't fire
+the pointer events a tooltip trigger needs), see `payout-release-footer.tsx`.
+This differs from the invoice case above in kind, not just surface: a payout
+either becomes eligible or it doesn't (there's one gate, one action, worth
+explaining while you wait), whereas an invoice's void/delete/edit/finalize
+availability is a full lifecycle branch (five statuses, four actions, mostly
+mutually exclusive) where explaining every impossible combination via
+disabled reasons is noise the status caption already covers.
+
+**A "view externally" link is always available, not conditional on status:**
+the invoice footer's "View on Stripe" link resolves to `hostedInvoiceUrl`
+when Stripe has set one (any finalized invoice), and falls back to the
+Stripe dashboard invoice page (`stripeDashboardUrl` in `src/config/stripe.ts`,
+built from the stored `stripeInvoiceId`) when it hasn't (drafts, since Stripe
+only populates `hostedInvoiceUrl` on finalize). The link itself is not a
+business action, so it renders as a muted `link`-variant button rather than
+competing with real actions, and it's part of the secondary cluster
+described above, not gated behind the overflow menu.
+
+## Detail Header
+
+Every detail page (invoice, payout, campaign, brand, creator, deliverable)
+opens with the same `EntityHeader` (`src/components/shared/admin/shared/entity-header.tsx`),
+never a page-specific header. No avatar: every organization and person on
+these pages is identified by initials only, there is no uploaded logo or
+photo anywhere in the product, so a monogram chip would be decoration, not
+information. The slot set is title plus four optional pieces:
+
+- **Title:** `name`, the `h1`. Truncates rather than wraps.
+- **Status badge:** `status`, shown only for entities with a real
+  lifecycle (invoice, payout, campaign, deliverable), renders the shared
+  `StatusBadge`, which owns the status→color mapping and the flip
+  transition. Carries `data-testid="detail-status"`, asserted by the e2e
+  suite's `statusBadge()` helper, do not rename or drop it. Brand and
+  creator pages pass no `status` and render no badge at all; they are a
+  fixed kind, not a lifecycle, and the sidebar section and breadcrumb
+  trail an admin used to get there already say "this is a creator" or
+  "this is a brand", so a repeated BRAND/CREATOR pill in the header would
+  answer a question navigation had already answered.
+- **Subtitle row:** built from two typed props, never a free-form
+  `ReactNode`, so a consumer cannot hand it more than the design allows.
+  `fact?: ReactNode` is the one fact that disambiguates this record from
+  its siblings (the brand on a campaign, the creator on a deliverable or
+  payout, the campaign on an invoice), never a second fact, never amounts,
+  FX estimates, or payout method (those belong to the cards/panels below,
+  not the header). `createdAt?: string` is the preformatted creation date
+  (callers format with `formatDate` before passing it, keeping locale
+  handling out of the header). When both are present the header renders
+  `<fact> · Created <date>`; when only `createdAt` is present (brand,
+  creator) it renders `Created <date>` alone.
+- **`titleAction`:** sits directly after the title, before the badge.
+  Optional. The one live example is the inline-rename pencil
+  (`InlineEditPopover`) on campaign and deliverable, the two entities an
+  admin renames/edits from the header itself; the other four pages pass
+  nothing.
+- **`actions`:** a single right-aligned slot for the record-scoped
+  controls described under "Editing & Actions": buttons (e.g.
+  deliverable's "Approve deliverable") or an overflow trigger (e.g.
+  campaign's `MoreVertical` cancel/copy-link menu). Optional, empty on
+  pages with no header-level actions (invoice, payout use the sticky
+  footer instead).
 
 ## Do's and Don'ts
 
@@ -409,7 +615,8 @@ suffixes (`/10 /15 /20 /30 /50 /80`) instead of new tokens; transitions run
 Motion is quiet and purposeful, tuned by shared tokens:
 
 ```
---duration-fast: 100ms;   --duration-normal: 150ms;   --duration-slow: 250ms;
+--duration-fast: 100ms;   --duration-normal: 150ms;
+--duration-slow: 250ms;   --duration-slower: 320ms;
 --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
 --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -423,6 +630,38 @@ Motion is quiet and purposeful, tuned by shared tokens:
   animation and transition to `0.01ms`. Never build interactions that depend on
   animation to convey meaning.
 
+**JS-driven motion vocabulary:** anything animated with `motion/react` (rather
+than a plain CSS transition) draws its durations, eases, and variants from
+`src/lib/motion-tokens.ts`, applied through the primitives in
+`src/components/shared/motion.tsx`. Never pass a raw duration or bezier to a
+`motion.*` component; import the token or preset instead. Four primitives
+cover every case so far:
+
+- **Enter / exit** (`enterExitVariants` with
+  `useMotionTransition("enter" | "exit" | "tabSwitch")`): content appearing or
+  disappearing in place. Route transitions (`PageTransition`) use `enter`/
+  `exit` — exit runs on `fast`, quicker than enter's `normal`, so things leave
+  faster than they arrive. Tab panel switches (`AnimatedTabs`) use the
+  `tabSwitch` preset instead, on `slower` (320ms): panels stay mounted and
+  only cross-fade in place, so the reveal needs to read as a calm, deliberate
+  hand-off rather than a snap.
+- **Status flip** (`StatusFlip`): a value flipping between discrete states on
+  the same element, e.g. `StatusBadge` crossfading its dot and label when the
+  `status` prop changes. Quick and understated (`fast` + `ease-in-out`) — it's
+  a correction, not a celebration.
+- **Save confirm** (`SaveConfirm`): a brief spring pulse right after a save or
+  submit succeeds, to confirm the state landed. Trigger it once per successful
+  mutation, not on every render of the saved value.
+- Every primitive resolves its transition through `useMotionTransition`, which
+  reads `useReducedMotion()` and collapses to a zero-duration transition when
+  the user prefers reduced motion — no per-call-site opt-in needed.
+
+**When not to animate:** motion only communicates a state change worth
+tracking. Skip it for static layout, decorative flourishes, or anything that
+would replay on every render rather than on an actual before/after. If a
+component doesn't have a real "before" and "after," it doesn't need a
+primitive.
+
 ## Iconography
 
 Icons come from **lucide-react** (`iconLibrary: "lucide"`), line-based to match
@@ -430,3 +669,16 @@ the system's hairline borders and restrained tone. Let container components size
 them (buttons `size-4`, badges/small controls `size-3`) rather than setting sizes
 ad hoc, and pair interactive icons with accessible labels (`sr-only` text) as the
 dialog close button does.
+
+## Enforcement
+
+Biome has no custom-rule capability, so the canon is enforced by a structural
+Vitest test, `src/lib/component-canon.test.ts`, against the rules and
+protect-list in `src/lib/component-canon.ts`. That file's `CANON_RULES` array
+is the authoritative, up-to-date list of anti-patterns it scans for; read it
+rather than trusting a description here to stay in sync. The scan fails on
+any offender that isn't on the explicit `CANON_EXCEPTIONS` list in the same
+file. That list is page-sweep debt; it shrinks as pages migrate and never
+grows for new code. Sweeping a page runs the checklist in
+`src/lib/component-canon-checklist.md` and clears the page's entry from the
+exception list.

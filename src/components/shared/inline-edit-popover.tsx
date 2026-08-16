@@ -10,7 +10,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { SectionLabel } from "./section-label";
+
+/** Save is only enabled once the trimmed draft differs from the saved value and isn't empty. */
+export function canSaveInlineEdit(value: string, draft: string): boolean {
+  const trimmed = draft.trim();
+  return trimmed !== "" && trimmed !== value;
+}
 
 export function InlineEditPopover({
   title,
@@ -31,12 +36,11 @@ export function InlineEditPopover({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
-  const trimmed = draft.trim();
-  const canSave = trimmed !== "" && trimmed !== value;
+  const canSave = canSaveInlineEdit(value, draft);
 
   const save = () => {
     if (!canSave) return;
-    onSave(trimmed);
+    onSave(draft.trim());
     setOpen(false);
   };
 
@@ -68,7 +72,9 @@ export function InlineEditPopover({
             save();
           }}
         >
-          <SectionLabel>{title}</SectionLabel>
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            {title}
+          </h2>
           {multiline ? (
             <Textarea
               value={draft}
