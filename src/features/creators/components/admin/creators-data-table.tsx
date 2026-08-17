@@ -1,15 +1,18 @@
 "use client";
 
-import type { Column, ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Plus, Text } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { MoneyCell } from "@/components/shared/money-cell";
+import { Placeholder } from "@/components/shared/placeholder";
 import { PlatformIcon } from "@/components/shared/platform-icon";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { getCurrencySymbol } from "@/config/currencies";
 import { AdminDeleteOrgCell } from "@/features/admins/components/admin-delete-org-cell";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { useDataTable } from "@/hooks/use-data-table";
@@ -21,43 +24,12 @@ export type CreatorRow = {
   createdAt: Date | string;
   currency: string;
   taxCountry: string | null;
-  totalCampaigns: number;
   channels: string[];
   stripeVerified: boolean;
+  payoutMode: string;
+  owedCents: number;
+  owedCurrency: string;
 };
-
-const rightHeader = (label: string) =>
-  function RightHeader<T>({ column }: { column: Column<T, unknown> }) {
-    return (
-      <div className="flex justify-end">
-        <DataTableColumnHeader
-          column={column}
-          label={label}
-          className="ml-0 -mr-1.5"
-        />
-      </div>
-    );
-  };
-
-const currencyFormatterCache = new Map<string, Intl.NumberFormat>();
-
-function currencySymbol(currency: string) {
-  const upper = currency.toUpperCase();
-  try {
-    let formatter = currencyFormatterCache.get(upper);
-    if (!formatter) {
-      formatter = new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: upper,
-      });
-      currencyFormatterCache.set(upper, formatter);
-    }
-    const parts = formatter.formatToParts(0);
-    return parts.find((p) => p.type === "currency")?.value ?? currency;
-  } catch {
-    return currency;
-  }
-}
 
 function countryFlag(iso: string) {
   if (iso.length !== 2) return "";
@@ -93,7 +65,7 @@ const creatorColumns: ColumnDef<CreatorRow>[] = [
     cell: ({ row }) => {
       const channels = row.original.channels;
       if (channels.length === 0) {
-        return <div className="text-muted-foreground">-</div>;
+        return <Placeholder tone="muted" />;
       }
       return (
         <div className="flex items-center gap-1.5">
@@ -137,7 +109,7 @@ const creatorColumns: ColumnDef<CreatorRow>[] = [
     cell: ({ row }) => (
       <div className="tabular-nums">
         <span className="text-muted-foreground">
-          {currencySymbol(row.original.currency)}
+          {getCurrencySymbol(row.original.currency)}
         </span>{" "}
         <span>{row.original.currency}</span>
       </div>
@@ -160,6 +132,35 @@ const creatorColumns: ColumnDef<CreatorRow>[] = [
     size: 150,
   },
   {
+    id: "payoutMode",
+    accessorKey: "payoutMode",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Payout mode" />
+    ),
+    cell: ({ row }) => (
+      <span className="text-muted-foreground capitalize">
+        {row.original.payoutMode}
+      </span>
+    ),
+    meta: { label: "Payout mode" },
+    size: 120,
+  },
+  {
+    id: "owedCents",
+    accessorKey: "owedCents",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Owed" align="right" />
+    ),
+    cell: ({ row }) => (
+      <MoneyCell
+        amountCents={row.original.owedCents}
+        currency={row.original.owedCurrency}
+      />
+    ),
+    meta: { label: "Owed" },
+    size: 120,
+  },
+  {
     id: "createdAt",
     accessorKey: "createdAt",
     header: ({ column }) => (
@@ -172,24 +173,6 @@ const creatorColumns: ColumnDef<CreatorRow>[] = [
     ),
     meta: { label: "Joined" },
     size: 130,
-  },
-  {
-    id: "campaigns",
-    accessorKey: "totalCampaigns",
-    header: rightHeader("Campaigns"),
-    cell: ({ row }) => (
-      <div
-        className={
-          row.original.totalCampaigns === 0
-            ? "text-right text-muted-foreground tabular-nums"
-            : "text-right tabular-nums"
-        }
-      >
-        {row.original.totalCampaigns}
-      </div>
-    ),
-    meta: { label: "Campaigns" },
-    size: 120,
   },
   {
     id: "actions",
@@ -212,7 +195,8 @@ export function CreatorsDataTable({ data }: { data: CreatorRow[] }) {
     data,
     columns: creatorColumns,
     initialState: {
-      sorting: [{ id: "createdAt", desc: true }],
+      sorting: [{ id: "owedCents", desc: true }],
+      columnVisibility: { country: false, currency: false, createdAt: false },
       pagination: { pageSize: 10, pageIndex: 0 },
     },
     getRowId: (row) => row.id,

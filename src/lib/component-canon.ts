@@ -145,7 +145,6 @@ export const CANON_EXCEPTIONS: Record<string, string[]> = {
   "app/admin/payouts/[id]/page.tsx": ["em-dash-placeholder"],
   "features/admins/components/people-columns.tsx": ["adhoc-date-in-columns"],
   "features/brands/components/admin/brands-data-table.tsx": [
-    "adhoc-currency-in-columns",
     "adhoc-date-in-columns",
   ],
   "features/campaigns/components/admin/campaign-create-page.tsx": [
@@ -160,12 +159,7 @@ export const CANON_EXCEPTIONS: Record<string, string[]> = {
     "em-dash-placeholder",
     "adhoc-date-in-columns",
   ],
-  "features/campaigns/components/admin/columns.tsx": ["adhoc-date-in-columns"],
   "features/creators/components/admin/creators-data-table.tsx": [
-    "adhoc-date-in-columns",
-  ],
-  "features/invoices/components/admin/columns.tsx": [
-    "adhoc-currency-in-columns",
     "adhoc-date-in-columns",
   ],
   "features/notifications/components/notification-bell-popover.tsx": [
@@ -177,10 +171,7 @@ export const CANON_EXCEPTIONS: Record<string, string[]> = {
   "features/payouts/components/admin/payout-detail-body.tsx": [
     "em-dash-placeholder",
   ],
-  "features/platform/components/members-columns.tsx": [
-    "raw-status-badge",
-    "adhoc-date-in-columns",
-  ],
+  "features/platform/components/members-columns.tsx": ["adhoc-date-in-columns"],
 };
 
 /** This module's own path, relative to src/. Its regex literals contain the
