@@ -1,9 +1,9 @@
-import { ExternalLink, FileText } from "lucide-react";
+import { ArrowUpRight, FileText } from "lucide-react";
 import Link from "next/link";
 import { DetailRow } from "@/components/shared/admin/shared/detail-row";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button } from "@/components/ui/button";
+import { stripeDashboardUrl } from "@/config/stripe";
 import type { getPayoutById } from "@/features/payouts/db";
 import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
@@ -13,9 +13,11 @@ type Payout = NonNullable<Awaited<ReturnType<typeof getPayoutById>>>;
 export function PayoutDetailBody({
   payout,
   locale,
+  creatorCurrencyEstimate,
 }: {
   payout: Payout;
   locale: string;
+  creatorCurrencyEstimate: { cents: number; currency: string } | null;
 }) {
   const invoice = payout.campaign.invoices[0] ?? null;
   const lineItemAmount = payout.lineItem?.amount ?? 0;
@@ -23,6 +25,22 @@ export function PayoutDetailBody({
   const released = !!payout.stripeTransferId;
   const sbi = payout.selfBilledInvoice;
   const selfBillingFailed = payout.selfBillingStatus === "failed" && released;
+
+  const creditedToCreator = released
+    ? payout.creatorCurrencyAmount != null && payout.creatorCurrency
+      ? {
+          cents: payout.creatorCurrencyAmount,
+          currency: payout.creatorCurrency,
+        }
+      : payout.stripeTransferAmount != null &&
+          payout.stripeTransferCurrency &&
+          payout.stripeTransferCurrency.toUpperCase() !== currency.toUpperCase()
+        ? {
+            cents: payout.stripeTransferAmount,
+            currency: payout.stripeTransferCurrency,
+          }
+        : null
+    : null;
 
   return (
     <div className="space-y-8">
@@ -35,16 +53,27 @@ export function PayoutDetailBody({
       >
         <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
           <DetailRow label="Creator amount">
-            <span className="font-mono tabular-nums font-medium">
-              {formatCurrency(lineItemAmount, currency)}
-            </span>
+            <div className="flex flex-col items-end leading-tight">
+              <span className="font-mono tabular-nums font-medium">
+                {formatCurrency(lineItemAmount, currency)}
+              </span>
+              {creatorCurrencyEstimate && (
+                <span className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                  ≈{" "}
+                  {formatCurrency(
+                    creatorCurrencyEstimate.cents,
+                    creatorCurrencyEstimate.currency,
+                  )}
+                </span>
+              )}
+            </div>
           </DetailRow>
-          {payout.creatorCurrencyAmount != null && payout.creatorCurrency && (
+          {creditedToCreator && (
             <DetailRow label="Credited to creator">
               <span className="font-mono tabular-nums">
                 {formatCurrency(
-                  payout.creatorCurrencyAmount,
-                  payout.creatorCurrency,
+                  creditedToCreator.cents,
+                  creditedToCreator.currency,
                 )}
               </span>
             </DetailRow>
@@ -106,9 +135,13 @@ export function PayoutDetailBody({
         {released ? (
           <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
             <DetailRow label="Transfer ID">
-              <span className="font-mono text-xs">
-                {payout.stripeTransferId}
-              </span>
+              <CardLink
+                href={stripeDashboardUrl(
+                  `connect/transfers/${payout.stripeTransferId}`,
+                )}
+              >
+                <span className="font-mono">{payout.stripeTransferId}</span>
+              </CardLink>
             </DetailRow>
             {payout.stripeTransferAmount != null &&
               payout.stripeTransferCurrency && (
@@ -142,27 +175,24 @@ export function PayoutDetailBody({
         action={
           selfBillingFailed ? (
             <RetrySelfBilledInvoiceButton payoutId={payout.id} />
-          ) : sbi?.stripeInvoiceHostedUrl ? (
-            <Button variant="outline" size="sm" asChild>
-              <a
-                href={sbi.stripeInvoiceHostedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink />
-                View on Stripe
-              </a>
-            </Button>
           ) : null
         }
       >
         {sbi ? (
           <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
-            <DetailRow label="Number">
-              <span className="font-mono text-xs">
-                {sbi.stripeInvoiceNumber ?? "—"}
-              </span>
-            </DetailRow>
+            {sbi.stripeInvoiceNumber && (
+              <DetailRow label="Number">
+                {sbi.stripeInvoiceHostedUrl ? (
+                  <CardLink href={sbi.stripeInvoiceHostedUrl}>
+                    <span className="font-mono">{sbi.stripeInvoiceNumber}</span>
+                  </CardLink>
+                ) : (
+                  <span className="font-mono text-xs">
+                    {sbi.stripeInvoiceNumber}
+                  </span>
+                )}
+              </DetailRow>
+            )}
             <DetailRow label="Status">
               <StatusBadge status={sbi.stripeInvoiceStatus ?? "draft"} />
             </DetailRow>
@@ -178,10 +208,30 @@ export function PayoutDetailBody({
           <div className="rounded-lg border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
             {payout.selfBillingStatus === "failed"
               ? "Self-billing failed. Retry once the issue is resolved."
-              : "Pending — issued automatically after release."}
+              : "Pending, issued automatically after release."}
           </div>
         )}
       </SectionShell>
     </div>
+  );
+}
+
+function CardLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+    >
+      {children}
+      <ArrowUpRight className="size-3" />
+    </a>
   );
 }

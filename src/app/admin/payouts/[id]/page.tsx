@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
+import { PLACEHOLDER_GLYPH } from "@/components/shared/placeholder";
 import { PayoutDetailBody } from "@/features/payouts/components/admin/payout-detail-body";
 import { PayoutReleaseFooter } from "@/features/payouts/components/admin/payout-release-footer";
 import { getPayoutById } from "@/features/payouts/db";
 import { releasablePayoutGate } from "@/features/payouts/eligibility";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { convertCents } from "@/lib/fx";
 import { getLocale } from "@/lib/locale";
 
 export default async function AdminPayoutDetailPage({
@@ -22,7 +24,9 @@ export default async function AdminPayoutDetailPage({
   if (!payout) notFound();
 
   const invoice = payout.campaign.invoices[0] ?? null;
-  const creatorName = payout.lineItem?.creator?.organization.name ?? "—";
+  const creatorName =
+    payout.lineItem?.creator?.organization.name ?? PLACEHOLDER_GLYPH;
+  const creatorOrganizationId = payout.lineItem?.creator?.organizationId;
   const lineItemAmount = payout.lineItem?.amount ?? 0;
   const currency = payout.currency || payout.campaign.currency || "EUR";
   const released = !!payout.stripeTransferId;
@@ -32,6 +36,18 @@ export default async function AdminPayoutDetailPage({
     : invoicePaid
       ? "pending"
       : "awaiting_payment";
+
+  const creatorCurrency = payout.lineItem?.creator?.currency ?? null;
+  const creatorCurrencyEstimateCents =
+    !released &&
+    creatorCurrency &&
+    creatorCurrency.toUpperCase() !== currency.toUpperCase()
+      ? await convertCents(lineItemAmount, currency, creatorCurrency)
+      : null;
+  const creatorCurrencyEstimate =
+    creatorCurrencyEstimateCents != null && creatorCurrency
+      ? { cents: creatorCurrencyEstimateCents, currency: creatorCurrency }
+      : null;
 
   const gate = releasablePayoutGate({
     payout: { stripeTransferId: payout.stripeTransferId },
@@ -48,6 +64,11 @@ export default async function AdminPayoutDetailPage({
 
       <EntityHeader
         name={creatorName}
+        nameHref={
+          creatorOrganizationId
+            ? `/admin/creators/${creatorOrganizationId}`
+            : undefined
+        }
         status={status}
         fact={
           <Link
@@ -60,7 +81,11 @@ export default async function AdminPayoutDetailPage({
         createdAt={formatDate(payout.createdAt, { locale })}
       />
 
-      <PayoutDetailBody payout={payout} locale={locale} />
+      <PayoutDetailBody
+        payout={payout}
+        locale={locale}
+        creatorCurrencyEstimate={creatorCurrencyEstimate}
+      />
 
       {!released && (
         <PayoutReleaseFooter

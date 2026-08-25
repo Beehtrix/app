@@ -240,7 +240,9 @@ export async function getPayoutById(id: string) {
           creator: {
             select: {
               id: true,
+              organizationId: true,
               stripeAccountId: true,
+              currency: true,
               organization: { select: { name: true, slug: true } },
             },
           },
