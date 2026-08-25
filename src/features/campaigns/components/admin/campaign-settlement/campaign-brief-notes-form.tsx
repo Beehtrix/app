@@ -14,6 +14,8 @@ import { adminUpdateCampaignAction } from "@/features/campaigns/actions";
 import { useEditFormShell } from "@/hooks/use-edit-form-shell";
 import { SectionLabel } from "./section-label";
 
+const EDITOR_CONTAINER_CLASS = "border-transparent hover:border-input";
+
 function toNullable(markdown: string): string | null {
   const trimmed = markdown.trim();
   return trimmed === "" ? null : trimmed;
@@ -75,7 +77,7 @@ export function CampaignBriefNotesForm({
   });
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 pb-8">
+    <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
         <div>
           <SectionLabel>Brief</SectionLabel>
@@ -91,6 +93,7 @@ export function CampaignBriefNotesForm({
                   draftKey={briefDraftKey}
                   draftBaseline={updatedAt}
                   placeholder="Add a brief"
+                  containerClassName={EDITOR_CONTAINER_CLASS}
                 />
               )}
             />
@@ -110,6 +113,7 @@ export function CampaignBriefNotesForm({
                   draftKey={notesDraftKey}
                   draftBaseline={updatedAt}
                   placeholder="Add a note (only visible to admins)"
+                  containerClassName={EDITOR_CONTAINER_CLASS}
                 />
               )}
             />
@@ -117,15 +121,18 @@ export function CampaignBriefNotesForm({
         </div>
       </div>
 
-      <FormShell
-        {...formShellProps}
-        onDiscard={() => {
-          clearRichTextDraft(briefDraftKey);
-          clearRichTextDraft(notesDraftKey);
-          formShellProps.onDiscard();
-          setEditorResetKey((key) => key + 1);
-        }}
-      />
+      {formShellProps.isDirty && (
+        <FormShell
+          {...formShellProps}
+          discardDisabled={formShellProps.submitPending}
+          onDiscard={() => {
+            clearRichTextDraft(briefDraftKey);
+            clearRichTextDraft(notesDraftKey);
+            formShellProps.onDiscard();
+            setEditorResetKey((key) => key + 1);
+          }}
+        />
+      )}
     </form>
   );
 }

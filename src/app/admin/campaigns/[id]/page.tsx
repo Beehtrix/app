@@ -80,12 +80,11 @@ export default async function CampaignDetailPage({
       }
       createdAt={formatDate(campaign.createdAt, { locale })}
       actions={
-        campaign.status === "active" && (
-          <CampaignHeaderActions
-            campaignId={campaign.id}
-            stripeInvoiceUrl={stripeInvoiceUrl}
-          />
-        )
+        <CampaignHeaderActions
+          campaignId={campaign.id}
+          campaignStatus={campaign.status}
+          stripeInvoiceUrl={stripeInvoiceUrl}
+        />
       }
     />
   );
@@ -229,13 +228,6 @@ export default async function CampaignDetailPage({
             Reference <span className="font-mono">{campaign.referenceId}</span>
           </p>
         )}
-        <CampaignBriefNotesForm
-          campaignId={campaign.id}
-          brandId={campaign.brandId}
-          brief={campaign.brief}
-          internalNotes={campaign.internalNotes}
-          updatedAt={campaign.updatedAt.getTime()}
-        />
         <MoneyStrip
           rows={rows}
           subtotal={subtotal}
@@ -257,6 +249,13 @@ export default async function CampaignDetailPage({
           currency={campaign.currency}
           campaignId={campaign.id}
           campaignStatus={campaign.status}
+        />
+        <CampaignBriefNotesForm
+          campaignId={campaign.id}
+          brandId={campaign.brandId}
+          brief={campaign.brief}
+          internalNotes={campaign.internalNotes}
+          updatedAt={campaign.updatedAt.getTime()}
         />
         <ActivityLog events={events} />
       </BulkSettlementProvider>
