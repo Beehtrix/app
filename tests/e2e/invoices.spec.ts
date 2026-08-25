@@ -14,6 +14,7 @@ import { deliverPlatformWebhook, stripeEvent } from "../helpers/webhooks";
 
 interface SeedListedInvoiceOptions {
   brandName?: string;
+  campaignName?: string;
   status?: string;
   amountDueCents?: number;
 }
@@ -25,9 +26,11 @@ async function seedListedInvoice(options: SeedListedInvoiceOptions = {}) {
     name: options.brandName ?? `Seed Brand ${suffix}`,
   });
   const creator = await seedCreator();
-  const campaign = await seedCampaign(brand.brandId, [
-    { creatorId: creator.creatorId, amountCents: 50_000 },
-  ]);
+  const campaign = await seedCampaign(
+    brand.brandId,
+    [{ creatorId: creator.creatorId, amountCents: 50_000 }],
+    { name: options.campaignName },
+  );
 
   const invoice = await prisma.invoice.create({
     data: {
@@ -190,6 +193,17 @@ test.describe("brand invoices", () => {
   });
 });
 
+// Hydration can remount the table toolbar right after a fill, wiping the
+// value (and briefly double-mounting the input, tripping strict mode). The
+// inputs are controlled by table state, so retry until the value sticks.
+async function fillSearch(page: Page, placeholder: string, value: string) {
+  await expect(async () => {
+    const input = page.getByPlaceholder(placeholder).first();
+    await input.fill(value);
+    await expect(input).toHaveValue(value, { timeout: 1_000 });
+  }).toPass();
+}
+
 test.describe("invoices list toolbar", () => {
   test("search filters rows to the matching brand", async ({ page }) => {
     const suffix = uniqueSuffix();
@@ -203,9 +217,31 @@ test.describe("invoices list toolbar", () => {
     await expect(table.getByText(matchBrand)).toBeVisible();
     await expect(table.getByText(otherBrand)).toBeVisible();
 
-    await page.getByPlaceholder("Search invoices...").fill(matchBrand);
+    await fillSearch(page, "Search invoices...", matchBrand);
     await expect(table.getByText(matchBrand)).toBeVisible();
     await expect(table.getByText(otherBrand)).not.toBeVisible();
+  });
+
+  test("search filters rows to the matching campaign", async ({ page }) => {
+    const suffix = uniqueSuffix();
+    const matchCampaign = `Toolbar Match Campaign ${suffix}`;
+    const otherCampaign = `Toolbar Other Campaign ${suffix}`;
+    await seedListedInvoice({ campaignName: matchCampaign });
+    await seedListedInvoice({ campaignName: otherCampaign });
+
+    await page.goto("/admin/invoices");
+    const table = page.getByRole("table");
+
+    // Same status-sort fragility as the status filter test: scope to this
+    // test's rows before asserting on the unfiltered table.
+    await fillSearch(page, "Search campaigns...", suffix);
+    await expect(table.getByText(matchCampaign)).toBeVisible();
+    await expect(table.getByText(otherCampaign)).toBeVisible();
+
+    await fillSearch(page, "Search campaigns...", matchCampaign);
+    await expect(table.getByText(matchCampaign)).toBeVisible();
+    await expect(table.getByText(otherCampaign)).not.toBeVisible();
+    await expect(page).toHaveURL(/campaign=/);
   });
 
   test("filtering by status narrows the list and round-trips through the URL", async ({
@@ -223,11 +259,17 @@ test.describe("invoices list toolbar", () => {
 
     await page.goto("/admin/invoices");
     const table = page.getByRole("table");
+
+    // Scope to this test's rows: the table sorts by status priority first,
+    // so accumulated seed data elsewhere in the suite can otherwise push
+    // the paid row onto a later page before status filtering narrows it.
+    await fillSearch(page, "Search invoices...", suffix);
     await expect(table.getByText(draftBrand)).toBeVisible();
     await expect(table.getByText(paidBrand)).toBeVisible();
 
     await page
       .getByRole("toolbar")
+      .first()
       .getByRole("button", { name: "Status" })
       .click();
     await page.getByRole("option", { name: "Draft" }).click();
