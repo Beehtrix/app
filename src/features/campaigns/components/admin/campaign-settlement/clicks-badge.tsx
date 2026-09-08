@@ -17,7 +17,7 @@ export function ClicksBadge({
     <MetricChip
       icon={MousePointerClick}
       label={clicksCountLabel(clicks.clicks)}
-      tooltip={deliverableClicksLabel(clicks)}
+      tooltip={clicks.excluded > 0 ? deliverableClicksLabel(clicks) : undefined}
       active={clicks.clicks > 0}
     />
   );

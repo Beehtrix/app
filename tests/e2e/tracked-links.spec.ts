@@ -8,7 +8,7 @@ import {
   seedPayoutScenario,
   uniqueSuffix,
 } from "../helpers/seed";
-import { expectToast, settle } from "../helpers/ui";
+import { expectToast, settle, tabPanel } from "../helpers/ui";
 import { SHORT_LINK_BASE_URL } from "../setup/sandbox";
 
 const SLUG_PATTERN = /^[0-9bcdfghjklmnpqrstvwxyz]{8}$/;
@@ -73,7 +73,7 @@ test.describe("tracked links", () => {
     ).toBeVisible();
 
     await copyButton(page, creatorName).click();
-    await expectToast(page, "Short link copied to clipboard");
+    await expectToast(page, "Copied to clipboard");
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toBe(shortUrl);
@@ -139,9 +139,9 @@ test.describe("tracked links", () => {
       },
     });
 
-    await page.goto(`/admin/campaigns/${campaign.campaignId}`);
+    await page.goto(`/admin/campaigns/${campaign.campaignId}?tab=deliverables`);
 
-    const rows = page.getByRole("main").getByRole("link");
+    const rows = tabPanel(page, "deliverables").getByRole("row");
     const badge = rows
       .filter({ hasText: "Tracked reel" })
       .getByText("412 clicks");

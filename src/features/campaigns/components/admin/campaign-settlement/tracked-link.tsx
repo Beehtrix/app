@@ -1,14 +1,15 @@
 "use client";
 
 import { endOfDay } from "date-fns";
-import { Check, Copy, Link2, Loader2 } from "lucide-react";
+import { Link2, Loader2 } from "lucide-react";
 import { useAction, useOptimisticAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CopyButton } from "@/components/shared/copy-button";
 import { InlineEditPopover } from "@/components/shared/inline-edit-popover";
-import { MediaRow } from "@/components/shared/media-row";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -25,6 +26,7 @@ import {
   adminEditTrackedLinkDestinationAction,
   adminSetTrackedLinkExpiryAction,
 } from "@/features/deliverables/actions";
+import { trackedLinkDestinationSchema } from "@/features/deliverables/schema";
 import type { TrackedLinkSummary } from "@/features/deliverables/tracked-link";
 import {
   clicksCountLabel,
@@ -32,13 +34,20 @@ import {
   deliverableClicksLabel,
 } from "@/features/deliverables/tracked-link-clicks";
 import { formatDate } from "@/lib/format";
+import { LabeledRow } from "./labeled-row";
 
 /**
  * next-safe-action fires `onError` for validation failures too, with
  * `serverError` undefined, so a rejected destination would otherwise surface as
  * the generic fallback toast instead of the schema's own message.
  */
-function firstValidationMessage(errors: unknown): string | null {
+function validateDestination(value: string): string | null {
+  const result =
+    trackedLinkDestinationSchema.shape.destinationUrl.safeParse(value);
+  return result.success ? null : (result.error.issues[0]?.message ?? null);
+}
+
+export function firstValidationMessage(errors: unknown): string | null {
   if (typeof errors !== "object" || errors === null) return null;
   for (const value of Object.values(errors as Record<string, unknown>)) {
     if (Array.isArray(value)) {
@@ -64,19 +73,21 @@ export function TrackedLink({
   clicks: DeliverableClicks;
 }) {
   const [draft, setDraft] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const create = useAction(adminCreateTrackedLinkAction, {
     onSuccess: () => {
       setDraft("");
       toast.success("Short link minted");
     },
-    onError: ({ error }) =>
-      toast.error(
-        error.serverError ??
-          firstValidationMessage(error.validationErrors) ??
-          "Failed to mint the short link",
-      ),
+    onError: ({ error }) => {
+      const message = firstValidationMessage(error.validationErrors);
+      if (message) {
+        setDraftError(message);
+        return;
+      }
+      toast.error(error.serverError ?? "Failed to mint the short link");
+    },
   });
 
   // The minted link is kept from the action result so the row flips over
@@ -114,61 +125,79 @@ export function TrackedLink({
   if (!current) {
     const trimmed = draft.trim();
     return (
-      <MediaRow icon={<Link2 className="size-4" />}>
+      <LabeledRow label="Short link">
         <form
-          className="flex items-center gap-1.5"
+          className="flex items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (!trimmed) return;
+            const message = validateDestination(trimmed);
+            if (message) {
+              setDraftError(message);
+              return;
+            }
             create.execute({ deliverableId, destinationUrl: trimmed });
           }}
         >
           <Input
-            type="url"
+            type="text"
+            inputMode="url"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="https://example.com/landing"
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setDraftError(null);
+            }}
+            placeholder="Destination URL"
             aria-label={`Short link destination for ${creatorName}`}
-            className="h-8 text-xs"
+            aria-invalid={draftError !== null}
+            className="h-8 max-w-sm text-xs"
           />
           <Button
             type="submit"
             variant="outline"
-            size="icon"
-            className="size-8 shrink-0"
+            size="sm"
+            className="h-8 shrink-0"
             disabled={trimmed === "" || create.isPending}
             aria-label={`Mint short link for ${creatorName}`}
-            title="Entering a destination mints the link. It can be repointed later, but never re-minted."
           >
             {create.isPending ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
               <Link2 className="size-3.5" />
             )}
+            Mint short link
           </Button>
         </form>
-      </MediaRow>
+        {draftError ? (
+          <FieldError className="mt-1.5 text-xs">{draftError}</FieldError>
+        ) : (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Minted once. The destination can be changed later.
+          </p>
+        )}
+      </LabeledRow>
     );
   }
 
   return (
-    <MediaRow
-      icon={<Link2 className="size-4" />}
+    <LabeledRow
+      label="Short link"
       end={
         <>
-          <InlineEditPopover
-            title="Edit destination URL"
-            ariaLabel={`Edit short link destination for ${creatorName}`}
-            value={destination}
-            onSave={(destinationUrl) =>
-              edit.execute({ deliverableId, destinationUrl })
-            }
-          />
           <ExpiryControl
             creatorName={creatorName}
             expiresAt={expiresAt}
             onChange={(next) =>
               setExpiry.execute({ deliverableId, expiresAt: next })
+            }
+          />
+          <InlineEditPopover
+            title="Edit destination URL"
+            ariaLabel={`Edit short link destination for ${creatorName}`}
+            value={destination}
+            validate={validateDestination}
+            onSave={(destinationUrl) =>
+              edit.execute({ deliverableId, destinationUrl })
             }
           />
         </>
@@ -178,40 +207,31 @@ export function TrackedLink({
         <span title={current.shortUrl} className="truncate font-mono text-sm">
           {current.shortUrl.replace(/^https?:\/\//, "")}
         </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="-my-1 shrink-0 text-muted-foreground hover:text-foreground"
-          aria-label={`Copy short link for ${creatorName}`}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(current.shortUrl);
-              setCopied(true);
-              toast.success("Short link copied to clipboard");
-            } catch {
-              toast.error("Failed to copy the short link");
-            }
-          }}
-        >
-          {copied ? (
-            <Check className="size-3.5 text-success" />
-          ) : (
-            <Copy className="size-3.5" />
-          )}
-        </Button>
+        <CopyButton
+          text={current.shortUrl}
+          label={`Copy short link for ${creatorName}`}
+          className="-my-1"
+        />
       </div>
       <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
         {clicks.tracked && (
           <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="shrink-0">
-                  {clicksCountLabel(clicks.clicks)}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{deliverableClicksLabel(clicks)}</TooltipContent>
-            </Tooltip>
+            {clicks.excluded > 0 ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="shrink-0 underline decoration-dotted underline-offset-4">
+                    {clicksCountLabel(clicks.clicks)}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {deliverableClicksLabel(clicks)}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <span className="shrink-0">
+                {clicksCountLabel(clicks.clicks)}
+              </span>
+            )}
             <span aria-hidden className="shrink-0">
               ·
             </span>
@@ -227,7 +247,7 @@ export function TrackedLink({
           {destination}
         </a>
       </div>
-    </MediaRow>
+    </LabeledRow>
   );
 }
 
