@@ -304,7 +304,7 @@ test.describe("campaign lifecycle", () => {
 });
 
 test.describe("campaign detail tabs", () => {
-  test("approves a deliverable from its row menu and updates the status in place", async ({
+  test("approves a deliverable inline and updates the status in place", async ({
     page,
     stripe,
   }) => {
@@ -327,8 +327,9 @@ test.describe("campaign detail tabs", () => {
     await expect(firstRow.getByText("Awaiting sign-off")).toBeVisible();
     await expect(secondRow.getByText("Awaiting sign-off")).toBeVisible();
 
-    await firstRow.getByRole("button", { name: "Row actions" }).click();
-    await page.getByRole("menuitem", { name: "Approve", exact: true }).click();
+    await firstRow
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
     await expectToast(page, `Approved ${first.name}'s deliverable`);
 
     await expect(firstRow.getByText("Approved", { exact: true })).toBeVisible();

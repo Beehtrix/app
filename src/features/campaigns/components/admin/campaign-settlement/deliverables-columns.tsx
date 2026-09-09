@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Copy, MoreVertical, Undo2, User } from "lucide-react";
+import { Check, Copy, Loader2, MoreVertical, Undo2, User } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -108,7 +108,7 @@ export function createDeliverableColumns({
       ),
       cell: ({ row }) => <LinkCell row={row.original} />,
       enableSorting: false,
-      size: 220,
+      size: 200,
     },
     {
       id: "amount",
@@ -119,7 +119,7 @@ export function createDeliverableColumns({
       cell: ({ row }) => (
         <MoneyCell amountCents={row.original.amountCents} currency={currency} />
       ),
-      size: 120,
+      size: 104,
     },
     {
       id: "deliverableStatus",
@@ -129,19 +129,16 @@ export function createDeliverableColumns({
       ),
       cell: ({ row }) => <StatusCell row={row.original} />,
       sortingFn: (a, b) => signOffRank(a.original) - signOffRank(b.original),
-      size: 160,
+      size: 116,
     },
     {
       id: "actions",
       cell: ({ row }) => (
-        <DeliverableRowMenu
-          row={row.original}
-          campaignStatus={campaignStatus}
-        />
+        <RowActions row={row.original} campaignStatus={campaignStatus} />
       ),
       enableSorting: false,
       enableHiding: false,
-      size: 48,
+      size: 132,
     },
   ];
 }
@@ -178,99 +175,52 @@ function StatusCell({ row }: { row: SettlementRow }) {
   );
 }
 
-function DeliverableRowMenu({
+function RowActions({
   row,
   campaignStatus,
 }: {
   row: SettlementRow;
   campaignStatus: CampaignStatus;
 }) {
-  const { approveOne, undoApproval, approvingIds, revertingIds } =
-    useSettlementActions();
-  const [confirmingApprove, setConfirmingApprove] = useState(false);
   const optimistic = useOptimisticRow(row);
+  const showApprove =
+    campaignStatus === "active" && optimistic.deliverable?.status === "pending";
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {showApprove && row.deliverable && (
+        <ApproveButton row={row} deliverableId={row.deliverable.id} />
+      )}
+      <DeliverableRowMenu row={row} campaignStatus={campaignStatus} />
+    </div>
+  );
+}
 
-  const deliverable = row.deliverable;
-  const active = campaignStatus === "active";
-  const autoRelease = willAutoRelease(row);
-  const trackedLink = row.trackedLink;
-  const inFlight =
-    deliverable != null &&
-    (approvingIds.has(deliverable.id) || revertingIds.has(deliverable.id));
-
-  const showApprove = active && optimistic.deliverable?.status === "pending";
-  const showUndo =
-    active &&
-    optimistic.deliverable?.status === "approved" &&
-    !row.payout?.transferId;
-
-  const runApprove = () => {
-    if (!deliverable) return;
-    approveOne({ deliverableId: deliverable.id, creatorName: row.creatorName });
-  };
+function ApproveButton({
+  row,
+  deliverableId,
+}: {
+  row: SettlementRow;
+  deliverableId: string;
+}) {
+  const { approveOne, approvingIds } = useSettlementActions();
+  const [confirmingApprove, setConfirmingApprove] = useState(false);
+  const pending = approvingIds.has(deliverableId);
+  const runApprove = () =>
+    approveOne({ deliverableId, creatorName: row.creatorName });
 
   return (
-    <div className="flex justify-end">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Row actions"
-            className="text-muted-foreground"
-            disabled={inFlight}
-          >
-            <MoreVertical className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48">
-          {showApprove && (
-            <DropdownMenuItem
-              onSelect={() =>
-                autoRelease ? setConfirmingApprove(true) : runApprove()
-              }
-            >
-              <Check />
-              Approve
-            </DropdownMenuItem>
-          )}
-          {showUndo && deliverable && (
-            <DropdownMenuItem
-              onSelect={() =>
-                undoApproval({
-                  deliverableId: deliverable.id,
-                  creatorName: row.creatorName,
-                })
-              }
-            >
-              <Undo2 />
-              Undo approval
-            </DropdownMenuItem>
-          )}
-          {(showApprove || showUndo) && <DropdownMenuSeparator />}
-          {trackedLink && (
-            <DropdownMenuItem
-              onSelect={async () => {
-                try {
-                  await navigator.clipboard.writeText(trackedLink.shortUrl);
-                  toast.success("Copied to clipboard");
-                } catch {
-                  toast.error("Failed to copy");
-                }
-              }}
-            >
-              <Copy />
-              Copy tracked link
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem asChild>
-            <Link href={`/admin/creators/${row.creatorOrganizationId}`}>
-              <User />
-              View creator
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <>
+      <Button
+        variant="outline"
+        size="xs"
+        disabled={pending}
+        onClick={() =>
+          willAutoRelease(row) ? setConfirmingApprove(true) : runApprove()
+        }
+      >
+        {pending ? <Loader2 className="animate-spin" /> : <Check />}
+        Approve
+      </Button>
       {confirmingApprove && (
         <ConfirmDialog
           open
@@ -284,6 +234,82 @@ function DeliverableRowMenu({
           }}
         />
       )}
-    </div>
+    </>
+  );
+}
+
+function DeliverableRowMenu({
+  row,
+  campaignStatus,
+}: {
+  row: SettlementRow;
+  campaignStatus: CampaignStatus;
+}) {
+  const { undoApproval, approvingIds, revertingIds } = useSettlementActions();
+  const optimistic = useOptimisticRow(row);
+
+  const deliverable = row.deliverable;
+  const active = campaignStatus === "active";
+  const trackedLink = row.trackedLink;
+  const inFlight =
+    deliverable != null &&
+    (approvingIds.has(deliverable.id) || revertingIds.has(deliverable.id));
+
+  const showUndo =
+    active &&
+    optimistic.deliverable?.status === "approved" &&
+    !row.payout?.transferId;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Row actions"
+          className="text-muted-foreground"
+          disabled={inFlight}
+        >
+          <MoreVertical className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        {showUndo && deliverable && (
+          <DropdownMenuItem
+            onSelect={() =>
+              undoApproval({
+                deliverableId: deliverable.id,
+                creatorName: row.creatorName,
+              })
+            }
+          >
+            <Undo2 />
+            Undo approval
+          </DropdownMenuItem>
+        )}
+        {showUndo && <DropdownMenuSeparator />}
+        {trackedLink && (
+          <DropdownMenuItem
+            onSelect={async () => {
+              try {
+                await navigator.clipboard.writeText(trackedLink.shortUrl);
+                toast.success("Copied to clipboard");
+              } catch {
+                toast.error("Failed to copy");
+              }
+            }}
+          >
+            <Copy />
+            Copy tracked link
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem asChild>
+          <Link href={`/admin/creators/${row.creatorOrganizationId}`}>
+            <User />
+            View creator
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
