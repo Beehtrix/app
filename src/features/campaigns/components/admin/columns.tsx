@@ -4,29 +4,49 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Text } from "lucide-react";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { DateCell } from "@/components/shared/date-cell";
+import { MoneyCell } from "@/components/shared/money-cell";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { CampaignRowMenu } from "@/features/campaigns/components/admin/campaign-row-menu";
-import type { Campaign } from "@/generated/prisma/client";
+import { CreatorsCell } from "@/features/campaigns/components/admin/creators-cell";
+import {
+  WAITING_ON_OPTIONS,
+  WAITING_ON_PRIORITY,
+  WaitingOnCell,
+} from "@/features/campaigns/components/admin/waiting-on-cell";
+import type { CampaignStatus } from "@/features/campaigns/status";
+import type { WaitingOn } from "@/features/campaigns/waiting-on";
 
-const CAMPAIGN_STATUS_PRIORITY: Record<string, number> = {
+export type CampaignRow = {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  brandId: string;
+  brandName: string | null;
+  creatorNames: string[];
+  waitingOn: WaitingOn;
+  lastActivity: Date | null;
+  createdAt: Date;
+  totalCents: number;
+  currency: string;
+};
+
+const CAMPAIGN_STATUS_PRIORITY: Record<CampaignStatus, number> = {
   draft: 0,
   active: 1,
   completed: 2,
   cancelled: 3,
 };
 
-export type CampaignWithRelations = Campaign & {
-  brand: { organization: { name: string } } | null;
-};
-
-export const columns: ColumnDef<CampaignWithRelations>[] = [
+export const columns: ColumnDef<CampaignRow>[] = [
   {
     id: "name",
-    accessorKey: "name",
+    accessorFn: (row) => `${row.name} ${row.creatorNames.join(" ")}`,
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Name" />
     ),
-    cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
+    cell: ({ row }) => (
+      <div className="truncate font-medium">{row.original.name}</div>
+    ),
     meta: {
       label: "Name",
       placeholder: "Search campaigns...",
@@ -34,6 +54,32 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       icon: Text,
     },
     enableColumnFilter: true,
+    size: 220,
+  },
+  {
+    id: "waitingOn",
+    accessorFn: (row) => row.waitingOn?.kind ?? "",
+    header: () => (
+      <span className="normal-case tracking-normal">Waiting on</span>
+    ),
+    cell: ({ row }) => <WaitingOnCell value={row.original.waitingOn} />,
+    sortingFn: (a, b) => {
+      const ap = a.original.waitingOn
+        ? WAITING_ON_PRIORITY[a.original.waitingOn.kind]
+        : 99;
+      const bp = b.original.waitingOn
+        ? WAITING_ON_PRIORITY[b.original.waitingOn.kind]
+        : 99;
+      return ap - bp;
+    },
+    filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
+    meta: {
+      label: "Waiting on",
+      variant: "multiSelect",
+      options: WAITING_ON_OPTIONS,
+    },
+    enableColumnFilter: true,
+    size: 140,
   },
   {
     id: "status",
@@ -42,11 +88,9 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Status" />
     ),
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
-    sortingFn: (a, b) => {
-      const ap = CAMPAIGN_STATUS_PRIORITY[a.original.status] ?? 99;
-      const bp = CAMPAIGN_STATUS_PRIORITY[b.original.status] ?? 99;
-      return ap - bp;
-    },
+    sortingFn: (a, b) =>
+      CAMPAIGN_STATUS_PRIORITY[a.original.status] -
+      CAMPAIGN_STATUS_PRIORITY[b.original.status],
     filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
     meta: {
       label: "Status",
@@ -59,23 +103,42 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       ],
     },
     enableColumnFilter: true,
-    size: 120,
+    size: 110,
   },
   {
     id: "brand",
-    accessorFn: (row) => row.brand?.organization.name,
+    accessorKey: "brandName",
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Brand" />
     ),
     cell: ({ row }) => (
-      <div className="text-muted-foreground">
-        {row.original.brand?.organization.name}
+      <div className="truncate text-muted-foreground">
+        {row.original.brandName}
       </div>
     ),
-    meta: {
-      label: "Brand",
-    },
-    size: 200,
+    meta: { label: "Brand" },
+    size: 160,
+  },
+  {
+    id: "creators",
+    accessorFn: (row) => row.creatorNames.join(", "),
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Creators" />
+    ),
+    cell: ({ row }) => <CreatorsCell names={row.original.creatorNames} />,
+    enableSorting: false,
+    meta: { label: "Creators" },
+    size: 150,
+  },
+  {
+    id: "lastActivity",
+    accessorFn: (row) => row.lastActivity ?? new Date(0),
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Last activity" />
+    ),
+    cell: ({ row }) => <DateCell date={row.original.lastActivity} />,
+    meta: { label: "Last activity" },
+    size: 120,
   },
   {
     id: "createdAt",
@@ -84,10 +147,23 @@ export const columns: ColumnDef<CampaignWithRelations>[] = [
       <DataTableColumnHeader column={column} label="Created" />
     ),
     cell: ({ row }) => <DateCell date={row.original.createdAt} />,
-    meta: {
-      label: "Created",
-    },
-    size: 130,
+    meta: { label: "Created" },
+    size: 120,
+  },
+  {
+    id: "total",
+    accessorKey: "totalCents",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} label="Total" align="right" />
+    ),
+    cell: ({ row }) => (
+      <MoneyCell
+        amountCents={row.original.totalCents}
+        currency={row.original.currency}
+      />
+    ),
+    meta: { label: "Total" },
+    size: 120,
   },
   {
     id: "actions",
