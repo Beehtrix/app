@@ -5,17 +5,20 @@ import { DashboardSection } from "@/components/shared/admin/dashboard/dashboard-
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { getRecentCampaigns } from "@/features/campaigns/db";
+import { cn } from "@/lib/utils";
 
 type RecentCampaign = Awaited<ReturnType<typeof getRecentCampaigns>>[number];
 
 export function ActiveCampaignsCard({
   campaigns,
+  className,
 }: {
   campaigns: RecentCampaign[];
+  className?: string;
 }) {
   return (
     <DashboardSection
-      className="flex flex-1 flex-col"
+      className={cn("flex flex-1 flex-col", className)}
       title="Active campaigns"
       action={
         <Link
@@ -32,9 +35,10 @@ export function ActiveCampaignsCard({
           variant="panel"
           icon={Megaphone}
           message="No active campaigns."
+          className="flex-1"
         />
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="flex-1 divide-y rounded-lg border">
           {campaigns.map((campaign) => (
             <li key={campaign.id}>
               <Link

@@ -1,9 +1,4 @@
-import { stripeDashboardUrl } from "@/config/stripe";
 import { formatCurrency } from "@/lib/format";
-
-const USD_CONVERT_URL = stripeDashboardUrl(
-  "/balance/overview?currency=usd&action=currency-conversion",
-);
 
 export type CurrencySegments = {
   currency: string;
@@ -17,7 +12,7 @@ export type CurrencySegments = {
 
 /**
  * Splits one currency's Stripe balance into the three amounts the home page
- * bar draws to scale: what's promised to creators (`ready`), what's left over
+ * chart stacks per currency: what's promised to creators (`ready`), what's left over
  * (`free`) and what Stripe hasn't settled yet (`pending`). `ready` can exceed
  * `available` since a payout is releasable before the platform balance can
  * cover it (see releasablePayoutGate); `free` floors at zero and the gap
@@ -42,24 +37,25 @@ export function computeCurrencySegments({
     readyCents,
     freeCents,
     pendingCents,
-    totalCents: readyCents + freeCents + pendingCents,
+    totalCents: availableCents + pendingCents,
     shortfallCents,
   };
 }
 
 export type BalanceSegment = {
   amountLabel: string;
-  /** Share of the row's width, 0-100. */
-  pct: number;
+  /** Major units of the row's currency, what the chart stacks. */
+  amount: number;
 };
 
 export type BalanceRow = {
   currency: string;
   ready: BalanceSegment;
+  short: BalanceSegment;
   free: BalanceSegment;
   pending: BalanceSegment;
+  totalLabel: string;
   shortfallLabel: string | null;
-  convertHref: string | null;
 };
 
 /**
@@ -94,35 +90,28 @@ export function buildBalanceRows({
         readyCents: readyByCurrency[currency] ?? 0,
       }),
     )
-    .filter((segments) => segments.totalCents > 0)
+    .filter(
+      (segments) => segments.totalCents > 0 || segments.shortfallCents > 0,
+    )
     .map(toBalanceRow);
 }
 
 function toBalanceRow(segments: CurrencySegments): BalanceRow {
-  const pct = (cents: number) =>
-    segments.totalCents > 0 ? (cents / segments.totalCents) * 100 : 0;
+  const segment = (cents: number): BalanceSegment => ({
+    amountLabel: formatCurrency(cents, segments.currency),
+    amount: cents / 100,
+  });
 
   return {
     currency: segments.currency,
-    ready: {
-      amountLabel: formatCurrency(segments.readyCents, segments.currency),
-      pct: pct(segments.readyCents),
-    },
-    free: {
-      amountLabel: formatCurrency(segments.freeCents, segments.currency),
-      pct: pct(segments.freeCents),
-    },
-    pending: {
-      amountLabel: formatCurrency(segments.pendingCents, segments.currency),
-      pct: pct(segments.pendingCents),
-    },
+    ready: segment(segments.readyCents - segments.shortfallCents),
+    short: segment(segments.shortfallCents),
+    free: segment(segments.freeCents),
+    pending: segment(segments.pendingCents),
+    totalLabel: formatCurrency(segments.totalCents, segments.currency),
     shortfallLabel:
       segments.shortfallCents > 0
         ? `${formatCurrency(segments.shortfallCents, segments.currency)} short`
-        : null,
-    convertHref:
-      segments.currency === "USD" && segments.availableCents > 0
-        ? USD_CONVERT_URL
         : null,
   };
 }

@@ -62,6 +62,8 @@ export default async function AdminPage() {
     readyByCurrency: pendingSummary.totalsByCurrency,
   });
 
+  const showBalance = balanceSummary === null || balanceRows.length > 0;
+
   const firstName = auth.user.name?.split(" ")[0] || "there";
   const now = new Date();
   const dateLabel = new Intl.DateTimeFormat(locale, {
@@ -83,12 +85,16 @@ export default async function AdminPage() {
         <QueueList rows={queue} />
       </DashboardSection>
 
-      <BalanceSection
-        rows={balanceRows}
-        unavailable={balanceSummary === null}
-      />
-
-      <ActiveCampaignsCard campaigns={recentCampaigns} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <BalanceSection
+          rows={balanceRows}
+          unavailable={balanceSummary === null}
+        />
+        <ActiveCampaignsCard
+          campaigns={recentCampaigns}
+          className={showBalance ? undefined : "lg:col-span-2"}
+        />
+      </div>
     </div>
   );
 }

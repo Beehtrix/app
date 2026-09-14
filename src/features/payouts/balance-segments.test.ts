@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { stripeDashboardUrl } from "@/config/stripe";
 import { buildBalanceRows, computeCurrencySegments } from "./balance-segments";
 
 describe("computeCurrencySegments", () => {
@@ -30,6 +29,16 @@ describe("computeCurrencySegments", () => {
     });
     expect(segments.freeCents).toBe(0);
     expect(segments.shortfallCents).toBe(2_000);
+    expect(segments.totalCents).toBe(3_000);
+  });
+
+  it("keeps totalCents as the real balance (available + pending) even when short", () => {
+    const segments = computeCurrencySegments({
+      currency: "EUR",
+      availableCents: 5_000,
+      pendingCents: 0,
+      readyCents: 8_000,
+    });
     expect(segments.totalCents).toBe(5_000);
   });
 
@@ -86,17 +95,17 @@ describe("buildBalanceRows", () => {
     expect(rows.map((r) => r.currency)).toEqual(["EUR"]);
   });
 
-  it("draws segments proportional to the row total", () => {
+  it("exposes each segment in major units with a formatted total", () => {
     const rows = buildBalanceRows({
       availableByCurrency: { EUR: 8_000 },
       pendingByCurrency: { EUR: 2_000 },
       readyByCurrency: { EUR: 3_000 },
     });
     const [row] = rows;
-    expect(row.ready.pct).toBeCloseTo(30);
-    expect(row.free.pct).toBeCloseTo(50);
-    expect(row.pending.pct).toBeCloseTo(20);
-    expect(row.ready.pct + row.free.pct + row.pending.pct).toBeCloseTo(100);
+    expect(row.ready.amount).toBe(30);
+    expect(row.free.amount).toBe(50);
+    expect(row.pending.amount).toBe(20);
+    expect(row.totalLabel).toMatch(/100\.00$/);
   });
 
   it("labels each segment with a formatted amount", () => {
@@ -109,48 +118,42 @@ describe("buildBalanceRows", () => {
     expect(row.free.amountLabel).toMatch(/50\.00$/);
   });
 
-  it("adds the shortfall legend only when ready exceeds available", () => {
-    const [short] = buildBalanceRows({
-      availableByCurrency: { EUR: 1_000 },
+  it("splits the reserved amount into covered ready and short when available falls short", () => {
+    const [row] = buildBalanceRows({
+      availableByCurrency: { EUR: 5_000 },
       pendingByCurrency: {},
-      readyByCurrency: { EUR: 4_000 },
+      readyByCurrency: { EUR: 8_000 },
     });
-    expect(short.shortfallLabel).toBe("€30.00 short");
-
-    const [covered] = buildBalanceRows({
-      availableByCurrency: { EUR: 4_000 },
-      pendingByCurrency: {},
-      readyByCurrency: { EUR: 1_000 },
-    });
-    expect(covered.shortfallLabel).toBeNull();
+    expect(row.ready.amount).toBe(50);
+    expect(row.short.amount).toBe(30);
+    expect(row.free.amount).toBe(0);
   });
 
-  it("adds a convert link only for a USD row with available above zero", () => {
-    const [usd] = buildBalanceRows({
-      availableByCurrency: { USD: 1 },
-      pendingByCurrency: {},
-      readyByCurrency: {},
+  it("has no short segment and keeps the full reserved amount in ready when covered", () => {
+    const [row] = buildBalanceRows({
+      availableByCurrency: { EUR: 8_000 },
+      pendingByCurrency: { EUR: 2_000 },
+      readyByCurrency: { EUR: 3_000 },
     });
-    expect(usd.convertHref).toBe(
-      stripeDashboardUrl(
-        "/balance/overview?currency=usd&action=currency-conversion",
-      ),
-    );
-
-    const [eur] = buildBalanceRows({
-      availableByCurrency: { EUR: 1 },
-      pendingByCurrency: {},
-      readyByCurrency: {},
-    });
-    expect(eur.convertHref).toBeNull();
+    expect(row.short.amount).toBe(0);
+    expect(row.ready.amount).toBe(30);
   });
 
-  it("omits the convert link on a USD row with nothing available even if ready is short", () => {
-    const [usd] = buildBalanceRows({
-      availableByCurrency: {},
+  it("labels the shortfall when reserved payouts exceed the available balance", () => {
+    const [row] = buildBalanceRows({
+      availableByCurrency: { EUR: 5_000 },
       pendingByCurrency: {},
-      readyByCurrency: { USD: 500 },
+      readyByCurrency: { EUR: 8_000 },
     });
-    expect(usd.convertHref).toBeNull();
+    expect(row.shortfallLabel).toMatch(/30\.00 short$/);
+  });
+
+  it("has no shortfall label when reserved payouts are covered", () => {
+    const [row] = buildBalanceRows({
+      availableByCurrency: { EUR: 8_000 },
+      pendingByCurrency: { EUR: 2_000 },
+      readyByCurrency: { EUR: 3_000 },
+    });
+    expect(row.shortfallLabel).toBeNull();
   });
 });
