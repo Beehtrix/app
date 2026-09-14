@@ -1,5 +1,6 @@
 import { Banknote, FileText, type LucideIcon, Wallet } from "lucide-react";
 import { stripeDashboardUrl } from "@/config/stripe";
+import { computeBalanceShortfall } from "@/features/payouts/balance-shortfall";
 import { formatCurrency } from "@/lib/format";
 
 export type QueueRow = {
@@ -37,6 +38,7 @@ export function buildQueue({
   pendingPayoutTotal,
   payoutCurrency,
   payoutOtherCurrencies,
+  payoutAvailableBalanceCents,
   usdResidualCents,
 }: {
   unpaidCount: number;
@@ -46,6 +48,8 @@ export function buildQueue({
   pendingPayoutTotal: number;
   payoutCurrency: string;
   payoutOtherCurrencies: number;
+  /** Platform available balance in `payoutCurrency`, or null when not read. */
+  payoutAvailableBalanceCents: number | null;
   usdResidualCents: number;
 }): QueueRow[] {
   return [
@@ -66,28 +70,68 @@ export function buildQueue({
           icon: FileText,
           tone: "warning" as const,
         },
-    pendingPayoutCount === 0
-      ? {
-          key: "payouts",
-          title: "No payouts pending release",
-          meta: "Creators are up to date.",
-          href: null,
-          icon: Banknote,
-          tone: "muted" as const,
-        }
-      : {
-          key: "payouts",
-          title: `${formatCurrency(pendingPayoutTotal, payoutCurrency)} ready to release`,
-          meta:
-            payoutOtherCurrencies > 0
-              ? `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"} (+${payoutOtherCurrencies} other currenc${payoutOtherCurrencies === 1 ? "y" : "ies"})`
-              : `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"}`,
-          href: "/admin/payouts?payoutStatus=pending",
-          icon: Banknote,
-          tone: "info" as const,
-        },
+    buildPayoutsRow({
+      pendingPayoutCount,
+      pendingPayoutTotal,
+      payoutCurrency,
+      payoutOtherCurrencies,
+      payoutAvailableBalanceCents,
+    }),
     buildUsdResidualRow(usdResidualCents),
   ];
+}
+
+function buildPayoutsRow({
+  pendingPayoutCount,
+  pendingPayoutTotal,
+  payoutCurrency,
+  payoutOtherCurrencies,
+  payoutAvailableBalanceCents,
+}: {
+  pendingPayoutCount: number;
+  pendingPayoutTotal: number;
+  payoutCurrency: string;
+  payoutOtherCurrencies: number;
+  payoutAvailableBalanceCents: number | null;
+}): QueueRow {
+  if (pendingPayoutCount === 0) {
+    return {
+      key: "payouts",
+      title: "No payouts pending release",
+      meta: "Creators are up to date.",
+      href: null,
+      icon: Banknote,
+      tone: "muted",
+    };
+  }
+  const countMeta =
+    payoutOtherCurrencies > 0
+      ? `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"} (+${payoutOtherCurrencies} other currenc${payoutOtherCurrencies === 1 ? "y" : "ies"})`
+      : `Across ${pendingPayoutCount} pending payout${pendingPayoutCount === 1 ? "" : "s"}`;
+  const shortfall =
+    payoutAvailableBalanceCents != null
+      ? computeBalanceShortfall({
+          availableCents: payoutAvailableBalanceCents,
+          neededCents: pendingPayoutTotal,
+          currency: payoutCurrency,
+        })
+      : null;
+  const available = shortfall
+    ? formatCurrency(shortfall.availableCents, shortfall.currency)
+    : null;
+  const short = shortfall
+    ? formatCurrency(shortfall.shortfallCents, shortfall.currency)
+    : null;
+  return {
+    key: "payouts",
+    title: `${formatCurrency(pendingPayoutTotal, payoutCurrency)} ready to release`,
+    meta: shortfall
+      ? `${countMeta}. Stripe balance is ${available}, ${short} short.`
+      : countMeta,
+    href: "/admin/payouts?payoutStatus=pending",
+    icon: Banknote,
+    tone: shortfall ? "warning" : "info",
+  };
 }
 
 function buildUsdResidualRow(usdCents: number): QueueRow {
