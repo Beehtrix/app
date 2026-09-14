@@ -28,10 +28,12 @@ export function AdminDeleteOrgCell({
   id,
   name,
   type,
+  deleteBlocker,
 }: {
   id: string;
   name: string;
   type: "brand" | "creator";
+  deleteBlocker: string | null;
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const typeLabel = type === "brand" ? "Brand" : "Creator";
@@ -86,16 +88,28 @@ export function AdminDeleteOrgCell({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={(e) => {
-              e.preventDefault();
-              setDeleteOpen(true);
-            }}
-          >
-            <Trash2 />
-            Delete {type}
-          </DropdownMenuItem>
+          {deleteBlocker ? (
+            <DropdownMenuItem variant="destructive" disabled>
+              <Trash2 />
+              <div className="flex flex-col">
+                <span>Delete {type}</span>
+                <span className="text-xs text-muted-foreground">
+                  {deleteBlocker}
+                </span>
+              </div>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={(e) => {
+                e.preventDefault();
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 />
+              Delete {type}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
