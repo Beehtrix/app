@@ -41,7 +41,7 @@ const FocusToolbarPlugin = createPlatePlugin({
   key: "rich-text-focus-toolbar",
   render: {
     beforeEditable: () => (
-      <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-focus-within/rich-text:grid-rows-[1fr]">
+      <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-(--duration-slow) ease-(--ease-out) group-focus-within/rich-text:grid-rows-[1fr]">
         <div className="min-h-0 overflow-hidden">
           <FixedToolbar>
             <EditorFixedToolbarButtons />
@@ -56,7 +56,11 @@ const FRAME_CLASS =
   "overflow-hidden rounded-lg border border-input bg-muted/40 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 dark:bg-input/30";
 
 const DRAFT_WRITE_DELAY_MS = 500;
-const COLLAPSED_HEIGHT_PX = 128;
+const COLLAPSED_HEIGHT_PX = 160;
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 const draftStore = createDraftStore();
 
@@ -97,20 +101,60 @@ export function RichTextEditor({
 
   const [expanded, setExpanded] = React.useState(false);
   const [overflowing, setOverflowing] = React.useState(false);
-  const contentRef = React.useRef<HTMLDivElement>(null);
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+  const clipRef = React.useRef<HTMLDivElement>(null);
+  const editableRef = React.useRef<HTMLDivElement>(null);
+  const heightBeforeToggleRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (!collapsible) return;
-    const element = contentRef.current;
+    const element = editableRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setOverflowing(entry.contentRect.height > COLLAPSED_HEIGHT_PX);
+    const observer = new ResizeObserver(() => {
+      setOverflowing(element.offsetHeight > COLLAPSED_HEIGHT_PX);
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, [collapsible]);
 
+  const setExpandedAnimated = React.useCallback((next: boolean) => {
+    heightBeforeToggleRef.current =
+      clipRef.current?.getBoundingClientRect().height ?? null;
+    setExpanded(next);
+  }, []);
+
+  React.useLayoutEffect(() => {
+    const from = heightBeforeToggleRef.current;
+    heightBeforeToggleRef.current = null;
+    const clip = clipRef.current;
+    if (from === null || !clip) return;
+
+    const wrapper = wrapperRef.current;
+    if (!expanded && wrapper && wrapper.getBoundingClientRect().top < 0) {
+      wrapper.scrollIntoView({ block: "center" });
+    }
+
+    if (prefersReducedMotion()) return;
+    const to = clip.getBoundingClientRect().height;
+    if (from === to) return;
+    const { transitionDuration, transitionTimingFunction } =
+      getComputedStyle(clip);
+    const animation = clip.animate(
+      [{ height: `${from}px` }, { height: `${to}px` }],
+      {
+        duration: Number.parseFloat(transitionDuration) * 1000,
+        easing: transitionTimingFunction,
+      },
+    );
+    return () => animation.cancel();
+  }, [expanded]);
+
+  const expandOnFocus = React.useCallback(() => {
+    if (!expanded) setExpandedAnimated(true);
+  }, [expanded, setExpandedAnimated]);
+
   const collapsed = collapsible === true && overflowing && !expanded;
+  const showToggle = collapsible === true && overflowing;
 
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [showDraftBanner, setShowDraftBanner] = React.useState(false);
@@ -183,13 +227,29 @@ export function RichTextEditor({
     <Plate editor={editor} onChange={handleChange}>
       <EditorContainer
         className={cn(FRAME_CLASS, "group/rich-text", containerClassName)}
+        onFocusCapture={collapsible ? expandOnFocus : undefined}
       >
-        <Editor
-          autoFocus={autoFocus}
-          className={cn("min-h-28 px-3 py-2.5 text-base md:text-sm", className)}
-          placeholder={placeholder}
-          variant="none"
-        />
+        <div
+          ref={clipRef}
+          className={cn(
+            "overflow-hidden transition-[mask-position] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none",
+            showToggle &&
+              "mask-[linear-gradient(to_bottom,black_calc(100%-4rem),transparent)] mask-size-[100%_calc(100%+4rem)] mask-no-repeat",
+            collapsed ? "h-40 mask-position-[0_-4rem]" : "mask-position-[0_0]",
+          )}
+        >
+          <Editor
+            ref={editableRef}
+            autoFocus={autoFocus}
+            className={cn(
+              "min-h-28 px-3 py-2.5 text-base md:text-sm",
+              className,
+              showToggle && expanded && "pb-12",
+            )}
+            placeholder={placeholder}
+            variant="none"
+          />
+        </div>
       </EditorContainer>
     </Plate>
   );
@@ -223,28 +283,28 @@ export function RichTextEditor({
       )}
       {collapsible ? (
         <div
+          ref={wrapperRef}
           data-slot="rich-text-collapse"
-          className={cn("relative", collapsed && "max-h-32 overflow-hidden")}
-          onFocusCapture={() => setExpanded(true)}
+          className="relative"
         >
-          <div ref={contentRef}>{editorTree}</div>
-          {collapsed && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-background to-transparent" />
+          {editorTree}
+          {showToggle && (
+            <div className="pointer-events-none sticky bottom-16 z-10 flex h-0 items-end justify-center">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-expanded={expanded}
+                onClick={() => setExpandedAnimated(!expanded)}
+                className="pointer-events-auto mb-2 h-7 rounded-full bg-background px-3 text-xs shadow-sm"
+              >
+                {expanded ? "Show less" : "Show more"}
+              </Button>
+            </div>
           )}
         </div>
       ) : (
         editorTree
-      )}
-      {collapsible && overflowing && (
-        <div className="mt-1.5 flex justify-end">
-          <button
-            type="button"
-            onClick={() => setExpanded((value) => !value)}
-            className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-          >
-            {expanded ? "Show less" : "Show more"}
-          </button>
-        </div>
       )}
     </div>
   );

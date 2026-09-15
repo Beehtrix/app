@@ -69,10 +69,15 @@ function showToggle(scope: Locator): Locator {
 /**
  * The rich-text editor's collapse wrapper is always rendered (collapsed or
  * not), tagged with `data-slot` so the clipped-vs-full height assertions
- * below have a stable element to measure.
+ * below have a stable element to measure. Its height animates on toggle, so
+ * callers poll it rather than reading it once.
  */
 function collapseContainer(scope: Locator): Locator {
   return scope.locator('[data-slot="rich-text-collapse"]');
+}
+
+function heightOf(container: Locator): () => Promise<number> {
+  return async () => (await container.boundingBox())?.height ?? 0;
 }
 
 async function deliverableIdFor(lineItemId: string): Promise<string> {
@@ -310,20 +315,17 @@ test.describe("rich text editor", () => {
       await expect(brief).toBeVisible();
 
       await expect(toggle).toHaveText("Show more");
-      const collapsedHeight = (await container.boundingBox())?.height ?? 0;
-      expect(collapsedHeight).toBeLessThan(140);
+      await expect.poll(heightOf(container)).toBeLessThan(180);
 
       // Focusing the (still collapsed) editor expands it without a toggle click.
       await brief.click();
       await expect(toggle).toHaveText("Show less");
-      const expandedHeight = (await container.boundingBox())?.height ?? 0;
-      expect(expandedHeight).toBeGreaterThan(collapsedHeight);
+      await expect.poll(heightOf(container)).toBeGreaterThan(180);
       await expect(brief.getByText("Paragraph 14")).toBeVisible();
 
       await toggle.click();
       await expect(toggle).toHaveText("Show more");
-      const collapsedAgainHeight = (await container.boundingBox())?.height ?? 0;
-      expect(collapsedAgainHeight).toBeLessThan(140);
+      await expect.poll(heightOf(container)).toBeLessThan(180);
     });
 
     test("shows no toggle for a short draft brief", async ({ page }) => {
@@ -381,17 +383,25 @@ test.describe("rich text editor", () => {
       await expect(brief).toBeVisible();
 
       await expect(toggle).toHaveText("Show more");
-      const collapsedHeight = (await container.boundingBox())?.height ?? 0;
-      expect(collapsedHeight).toBeLessThan(140);
+      await expect.poll(heightOf(container)).toBeLessThan(180);
 
       await toggle.click();
       await expect(toggle).toHaveText("Show less");
-      const expandedHeight = (await container.boundingBox())?.height ?? 0;
-      expect(expandedHeight).toBeGreaterThan(collapsedHeight);
+      await expect.poll(heightOf(container)).toBeGreaterThan(180);
       await expect(brief.getByText("Paragraph 14")).toBeVisible();
 
       await toggle.click();
       await expect(toggle).toHaveText("Show more");
+
+      // Saving collapses the brief again without a toggle click.
+      await brief.getByText("Paragraph 14").click();
+      await expect(toggle).toHaveText("Show less");
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Edited.");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expectToast(page, "Changes saved");
+      await expect(toggle).toHaveText("Show more");
+      await expect(brief).toContainText("Edited.");
     });
   });
 });
