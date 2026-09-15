@@ -1,10 +1,23 @@
 "use client";
 
-import { ArrowUpRight, Check, Loader2, RotateCcw } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Loader2,
+  RotateCcw,
+} from "lucide-react";
+import Link from "next/link";
 import { useAction } from "next-safe-action/hooks";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { adminRetryCampaignInvoiceAction } from "@/features/invoices/actions";
 import {
   type BalanceShortfall,
@@ -12,11 +25,16 @@ import {
   computeBalanceShortfall,
 } from "@/features/payouts/balance-shortfall";
 import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { deriveNextAction } from "./derive-next-action";
 import { RailCard, type Tone, ToneEyebrow } from "./rail-card";
 import { useSettlementActions } from "./settlement-actions-provider";
-import type { CampaignSummary, InvoiceSummary, SettlementRow } from "./types";
+import type {
+  CampaignSummary,
+  InvoiceSummary,
+  PreviousInvoiceSummary,
+  SettlementRow,
+} from "./types";
 
 interface NextActionCardProps {
   campaign: CampaignSummary;
@@ -26,11 +44,17 @@ interface NextActionCardProps {
   invoiceTotal: number;
   rows: SettlementRow[];
   /** Stacks the card as a side rail: timeline above, money below, full-width CTA. */
-  rail?: { lifecycle: React.ReactNode; money: React.ReactNode };
+  rail?: {
+    lifecycle: React.ReactNode;
+    money: React.ReactNode;
+    details?: React.ReactNode;
+  };
   /** Platform available balance in the invoice currency, or null when not read. */
   availableBalanceCents: number | null;
-  /** Stripe dashboard balance URL, computed server-side from the configured key's mode. */
+  /** Dashboard URL for the platform balance, computed server-side. */
   stripeBalanceUrl: string;
+  /** Voided invoices raised before the current one, newest first. */
+  previousInvoices: PreviousInvoiceSummary[];
 }
 
 export function NextActionCard({
@@ -43,6 +67,7 @@ export function NextActionCard({
   rail,
   availableBalanceCents,
   stripeBalanceUrl,
+  previousInvoices,
 }: NextActionCardProps) {
   const action = deriveNextAction({
     campaignStatus: campaign.status,
@@ -70,7 +95,17 @@ export function NextActionCard({
 
   if (rail) {
     return (
-      <RailCard stages={rail.lifecycle} next={content} facts={rail.money} />
+      <RailCard
+        stages={rail.lifecycle}
+        next={content}
+        facts={rail.money}
+        details={rail.details}
+        previousInvoices={
+          previousInvoices.length > 0 ? (
+            <PreviousInvoicesList invoices={previousInvoices} />
+          ) : undefined
+        }
+      />
     );
   }
 
@@ -303,6 +338,53 @@ function BalanceShortfallLine({
       </a>
       {suffix}
     </span>
+  );
+}
+
+function PreviousInvoicesList({
+  invoices,
+}: {
+  invoices: PreviousInvoiceSummary[];
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger className="flex w-full items-center justify-between text-[13px] text-muted-foreground hover:text-foreground">
+        Previous invoices ({invoices.length})
+        <ChevronDown
+          className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-2 space-y-2">
+        {invoices.map((invoice) => (
+          <Link
+            key={invoice.id}
+            href={`/admin/invoices/${invoice.id}`}
+            className="flex flex-col text-[13px] hover:underline underline-offset-4"
+          >
+            <span className="flex items-center justify-between gap-3">
+              <span className="truncate">
+                {invoice.stripeInvoiceNumber ?? "Draft invoice"}
+              </span>
+              {invoice.stripeInvoiceAmountDue != null && (
+                <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
+                  {formatCurrency(
+                    invoice.stripeInvoiceAmountDue,
+                    invoice.currency,
+                  )}
+                </span>
+              )}
+            </span>
+            {invoice.stripeInvoiceVoidedAt && (
+              <span className="text-xs text-muted-foreground">
+                Voided {formatDate(invoice.stripeInvoiceVoidedAt)}
+              </span>
+            )}
+          </Link>
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

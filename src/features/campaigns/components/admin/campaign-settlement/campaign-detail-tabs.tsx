@@ -11,19 +11,17 @@ export function CampaignDetailTabs({
   payoutCount,
   deliverables,
   payouts,
-  settings,
 }: {
   deliverableCount: number;
   payoutCount: number;
   deliverables: ReactNode;
   payouts: ReactNode;
-  settings: ReactNode;
 }) {
   return (
     <AnimatedTabs
       defaultValue="deliverables"
       urlParam="tab"
-      tabs={["deliverables", "payouts", "settings"]}
+      tabs={["deliverables", "payouts"]}
       className="w-full space-y-6"
     >
       <div className="border-b border-border/60">
@@ -36,7 +34,6 @@ export function CampaignDetailTabs({
             Payouts
             <TabCount>{payoutCount}</TabCount>
           </TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
       </div>
 
@@ -44,7 +41,6 @@ export function CampaignDetailTabs({
         {deliverables}
       </AnimatedTabsContent>
       <AnimatedTabsContent value="payouts">{payouts}</AnimatedTabsContent>
-      <AnimatedTabsContent value="settings">{settings}</AnimatedTabsContent>
     </AnimatedTabs>
   );
 }

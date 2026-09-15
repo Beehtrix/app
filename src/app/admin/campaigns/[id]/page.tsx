@@ -15,8 +15,8 @@ import {
   CampaignNotesField,
 } from "@/features/campaigns/components/admin/campaign-settlement/campaign-editor";
 import { CampaignHeaderActions } from "@/features/campaigns/components/admin/campaign-settlement/campaign-header-actions";
-import { CampaignSettings } from "@/features/campaigns/components/admin/campaign-settlement/campaign-settings";
 import { DeliverablesTable } from "@/features/campaigns/components/admin/campaign-settlement/deliverables-table";
+import { InvoiceFacts } from "@/features/campaigns/components/admin/campaign-settlement/invoice-facts";
 import { deriveLifecycleStages } from "@/features/campaigns/components/admin/campaign-settlement/lifecycle-stages";
 import { LifecycleTimeline } from "@/features/campaigns/components/admin/campaign-settlement/lifecycle-timeline";
 import { MoneyRows } from "@/features/campaigns/components/admin/campaign-settlement/money-rows";
@@ -78,8 +78,6 @@ export default async function CampaignDetailPage({
     brandId: campaign.brandId,
     platformFeeAmount: campaign.platformFeeAmount,
   };
-
-  const stripeBalanceUrl = stripeDashboardUrl("balance");
 
   const header = (
     invoice: {
@@ -247,14 +245,16 @@ export default async function CampaignDetailPage({
     invoice,
   );
 
+  const voidedInvoices = invoiceHistory.filter(
+    (i) => i.stripeInvoiceStatus === "void" && i.id !== invoice?.id,
+  );
+
   const events = buildCampaignActivity({
     campaign,
     invoice,
     payouts,
     invoiceTotal,
-    voidedInvoices: invoiceHistory.filter(
-      (i) => i.stripeInvoiceStatus === "void" && i.id !== invoice?.id,
-    ),
+    voidedInvoices,
   });
 
   const payoutCount = rows.filter((r) => r.payout).length;
@@ -269,6 +269,8 @@ export default async function CampaignDetailPage({
     hasUnreleasedPayout
       ? await getStripeAvailableBalance(campaign.currency)
       : null;
+
+  const stripeBalanceUrl = stripeDashboardUrl("balance");
 
   return (
     <div className="container mx-auto space-y-6">
@@ -292,6 +294,7 @@ export default async function CampaignDetailPage({
                 rows={rows}
                 availableBalanceCents={availableBalanceCents}
                 stripeBalanceUrl={stripeBalanceUrl}
+                previousInvoices={voidedInvoices}
                 rail={{
                   lifecycle: (
                     <LifecycleTimeline
@@ -312,6 +315,12 @@ export default async function CampaignDetailPage({
                       moneyIn={invoiceTotal}
                       moneyOut={subtotal}
                       ourShare={campaign.platformFeeAmount}
+                    />
+                  ),
+                  details: (
+                    <InvoiceFacts
+                      referenceId={campaign.referenceId}
+                      paymentTermsDays={paymentTerms}
                     />
                   ),
                 }}
@@ -335,30 +344,11 @@ export default async function CampaignDetailPage({
                 payouts={
                   <PayoutsTable rows={rows} currency={campaign.currency} />
                 }
-                settings={
-                  <CampaignSettings
-                    campaignId={campaign.id}
-                    status={campaign.status}
-                    currency={campaign.currency}
-                    referenceId={campaign.referenceId}
-                    paymentTerms={paymentTerms}
-                    activatedAt={
-                      campaign.activatedAt ?? invoice?.createdAt ?? null
-                    }
-                    completedAt={campaign.completedAt}
-                    brand={{
-                      organizationId: campaign.brand.organizationId,
-                      name: brandName,
-                    }}
-                    invoices={invoiceHistory}
-                    locale={locale}
-                  />
-                }
               />
               <CampaignNotesField />
+              <ActivityLog events={events} />
             </div>
           </div>
-          <ActivityLog events={events} />
         </CampaignEditor>
       </SettlementActionsProvider>
     </div>
