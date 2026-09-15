@@ -172,10 +172,7 @@ export function EditCampaignForm({
         onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-8"
       >
-        <SectionShell
-          title="Details"
-          description="Update campaign details and settings."
-        >
+        <SectionShell title="Details">
           <FieldSet>
             <FieldGroup>
               <Controller
@@ -254,10 +251,7 @@ export function EditCampaignForm({
           </FieldSet>
         </SectionShell>
 
-        <SectionShell
-          title="Line items"
-          description="One row per creator engagement. Platform fee is editable below."
-        >
+        <SectionShell title="Line items">
           <CampaignLineItemsTableEditable
             control={form.control}
             fields={fields}
@@ -317,7 +311,6 @@ export function EditCampaignForm({
           paymentTerms={paymentTerms}
           invoiceTotal={invoiceTotal}
           currency={initialData.currency}
-          hasLineItems={fields.length > 0}
         />
       )}
     </div>
@@ -330,14 +323,12 @@ function ActivateCampaignFooter({
   paymentTerms,
   invoiceTotal,
   currency,
-  hasLineItems,
 }: {
   campaignId: string;
   brandName: string;
   paymentTerms: number;
   invoiceTotal: number;
   currency: string;
-  hasLineItems: boolean;
 }) {
   const transition = useAction(adminTransitionCampaignStatusAction, {
     onError: ({ error }) =>
@@ -356,7 +347,7 @@ function ActivateCampaignFooter({
   return (
     <StickyFooter variant="actions">
       <StickyFooterStatus />
-      {hasLineItems ? (
+      {invoiceTotal > 0 ? (
         <ConfirmDialog
           title="Activate campaign?"
           description={`This creates and sends a ${formatCurrency(invoiceTotal, currency)} Stripe invoice to ${brandName} (${paymentTerms}-day terms) and seeds pending payouts for each creator.`}
@@ -377,7 +368,9 @@ function ActivateCampaignFooter({
               <Button disabled>Activate campaign</Button>
             </span>
           </TooltipTrigger>
-          <TooltipContent>Add at least one line item first</TooltipContent>
+          <TooltipContent>
+            Add a platform fee or a line item first
+          </TooltipContent>
         </Tooltip>
       )}
     </StickyFooter>
