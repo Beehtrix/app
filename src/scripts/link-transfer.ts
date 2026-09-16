@@ -25,7 +25,11 @@ import { stripe } from "@/lib/stripe";
  * can complete.
  *
  * Run with:
- *   pnpm tsx src/scripts/link-transfer.ts <payoutId> <stripeTransferId> [--dry-run]
+ *   pnpm tsx src/scripts/link-transfer.ts <payoutId> <stripeTransferId> [--nl-vat] [--dry-run]
+ *
+ * `--nl-vat` forces the `nl_vat` treatment for a Dutch VAT-registered business
+ * creator whose transfer amount already includes 21% VAT, so the invoice shows
+ * the VAT split instead of the reverse charge text.
  *
  * Refuses to run when the payout already has a transfer, when the transfer is
  * already linked to another payout, when it was sent to a different connected
@@ -37,10 +41,11 @@ import { stripe } from "@/lib/stripe";
 async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  const nlVat = args.includes("--nl-vat");
   const [payoutId, transferId] = args.filter((a) => !a.startsWith("--"));
   if (!payoutId || !transferId) {
     throw new Error(
-      "Usage: pnpm tsx src/scripts/link-transfer.ts <payoutId> <stripeTransferId> [--dry-run]",
+      "Usage: pnpm tsx src/scripts/link-transfer.ts <payoutId> <stripeTransferId> [--nl-vat] [--dry-run]",
     );
   }
 
@@ -102,6 +107,7 @@ async function main() {
         currency: payout.currency ?? payout.campaign.currency,
       },
       creatorSettlement: settlement,
+      vatTreatment: nlVat ? "nl_vat" : "derived",
     },
     dryRun
       ? "[dry-run] Would link transfer to payout"
@@ -130,7 +136,10 @@ async function main() {
   });
 
   try {
-    const issued = await issueForPayout({ payoutId });
+    const issued = await issueForPayout({
+      payoutId,
+      vatTreatment: nlVat ? "nl_vat" : undefined,
+    });
     logger.info(
       { payoutId, stripeInvoiceId: issued.stripeInvoiceId },
       "Self-billed invoice issued",

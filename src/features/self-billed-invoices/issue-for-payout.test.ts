@@ -92,6 +92,14 @@ describe("issueForPayout", () => {
     expect(result.stripeInvoiceId).toBe("in_1");
   });
 
+  it("forwards the VAT treatment override to the issuer", async () => {
+    await issueForPayout({ payoutId: "po_1", vatTreatment: "nl_vat" });
+
+    expect(issueSelfBilledInvoice).toHaveBeenCalledWith(
+      expect.objectContaining({ vatTreatment: "nl_vat" }),
+    );
+  });
+
   it("throws and does no work if the payout has no stripeTransferId", async () => {
     resolve(getPayoutForIssuance, loadedPayout({ stripeTransferId: null }));
 
