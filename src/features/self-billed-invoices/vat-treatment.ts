@@ -4,17 +4,24 @@ import type { Prisma } from "@/generated/prisma/client";
 export type VatTreatment = "nl_vat" | "reverse_charge" | "none";
 
 export const creatorVatSelect = {
-  taxId: true,
+  taxIdTypes: true,
   taxCountry: true,
 } as const satisfies Prisma.CreatorSelect;
 
 export function deriveVatTreatment({
-  taxId,
+  taxIdTypes,
   taxCountry,
 }: {
-  taxId?: string | null;
+  taxIdTypes?: string[];
   taxCountry?: string | null;
 }): VatTreatment {
-  const isEuVatRegisteredBusiness = Boolean(taxId) && isEuCountry(taxCountry);
-  return isEuVatRegisteredBusiness ? "reverse_charge" : "none";
+  const isEuVatRegisteredBusiness =
+    (taxIdTypes ?? []).some((type) => type.endsWith("_vat")) &&
+    isEuCountry(taxCountry);
+
+  if (!isEuVatRegisteredBusiness) {
+    return "none";
+  }
+
+  return taxCountry === "NL" ? "nl_vat" : "reverse_charge";
 }
