@@ -4,10 +4,13 @@ import { DetailRow } from "@/components/shared/admin/shared/detail-row";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { stripeDashboardUrl } from "@/config/stripe";
+import { deriveBrandVatTreatment } from "@/features/brands/vat-treatment";
+import { buildSettlementTotals } from "@/features/campaigns/components/admin/campaign-settlement/totals";
 import {
-  campaignInvoiceTotals,
   grossCents,
+  invoiceIncludesVat,
   invoiceLineFromLineItem,
+  NL_VAT_INCLUSIVE_LABEL,
   vatCents,
 } from "@/features/campaigns/invoice-totals";
 import type { getPayoutById } from "@/features/payouts/db";
@@ -38,10 +41,16 @@ export function PayoutDetailBody({
   const sbiCurrency = sbi?.stripeInvoiceCurrency ?? currency;
   const selfBillingFailed = payout.selfBillingStatus === "failed" && released;
 
-  const expectedInvoiceTotal = campaignInvoiceTotals({
-    lines: payout.campaign.lineItems.map(invoiceLineFromLineItem),
-    platformFeeAmount: payout.campaign.platformFeeAmount,
-  }).total;
+  const brandVatTreatment = deriveBrandVatTreatment(payout.campaign.brand);
+  const { invoiceTotal: shownInvoiceTotal } = buildSettlementTotals(
+    payout.campaign.lineItems.map(invoiceLineFromLineItem),
+    payout.campaign.platformFeeAmount,
+    invoice,
+    brandVatTreatment,
+  );
+  const shownInvoiceIncludesVat = invoice?.stripeInvoiceAmountDue
+    ? invoiceIncludesVat(invoice)
+    : brandVatTreatment === "nl_vat";
 
   const creditedToCreator = released
     ? payout.creatorCurrencyAmount != null && payout.creatorCurrency
@@ -137,13 +146,15 @@ export function PayoutDetailBody({
               <StatusBadge status={invoice.stripeInvoiceStatus ?? "draft"} />
             </div>
             <div className="flex items-center gap-3 text-muted-foreground">
-              <span className="font-mono tabular-nums">
-                {formatCurrency(
-                  (invoice.stripeInvoiceStatus ?? "draft") === "draft" &&
-                    (invoice.stripeInvoiceAmountDue ?? 0) === 0
-                    ? expectedInvoiceTotal
-                    : (invoice.stripeInvoiceAmountDue ?? expectedInvoiceTotal),
-                  invoice.currency ?? currency,
+              <span className="flex flex-col items-end leading-tight">
+                <span className="font-mono tabular-nums">
+                  {formatCurrency(
+                    shownInvoiceTotal,
+                    invoice.currency ?? currency,
+                  )}
+                </span>
+                {shownInvoiceIncludesVat && (
+                  <span className="text-xs">{NL_VAT_INCLUSIVE_LABEL}</span>
                 )}
               </span>
               {invoice.stripeInvoicePaidAt && (
@@ -225,30 +236,28 @@ export function PayoutDetailBody({
                 )}
               </DetailRow>
             )}
-            {sbi.stripeInvoiceTax != null &&
-              sbi.stripeInvoiceTax > 0 &&
-              sbi.stripeInvoiceAmount != null && (
-                <>
-                  <DetailRow label="Net">
-                    <span className="font-mono tabular-nums">
-                      {formatCurrency(
-                        sbi.stripeInvoiceAmount - sbi.stripeInvoiceTax,
-                        sbiCurrency,
-                      )}
-                    </span>
-                  </DetailRow>
-                  <DetailRow label="VAT">
-                    <span className="font-mono tabular-nums">
-                      {formatCurrency(sbi.stripeInvoiceTax, sbiCurrency)}
-                    </span>
-                  </DetailRow>
-                  <DetailRow label="Total">
-                    <span className="font-mono tabular-nums font-medium">
-                      {formatCurrency(sbi.stripeInvoiceAmount, sbiCurrency)}
-                    </span>
-                  </DetailRow>
-                </>
-              )}
+            {invoiceIncludesVat(sbi) && sbi.stripeInvoiceAmount != null && (
+              <>
+                <DetailRow label="Net">
+                  <span className="font-mono tabular-nums">
+                    {formatCurrency(
+                      sbi.stripeInvoiceAmount - (sbi.stripeInvoiceTax ?? 0),
+                      sbiCurrency,
+                    )}
+                  </span>
+                </DetailRow>
+                <DetailRow label="VAT">
+                  <span className="font-mono tabular-nums">
+                    {formatCurrency(sbi.stripeInvoiceTax ?? 0, sbiCurrency)}
+                  </span>
+                </DetailRow>
+                <DetailRow label="Total">
+                  <span className="font-mono tabular-nums font-medium">
+                    {formatCurrency(sbi.stripeInvoiceAmount, sbiCurrency)}
+                  </span>
+                </DetailRow>
+              </>
+            )}
             <DetailRow label="Status">
               <StatusBadge status={sbi.stripeInvoiceStatus ?? "draft"} />
             </DetailRow>

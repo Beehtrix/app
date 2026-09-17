@@ -3,6 +3,7 @@ import { type FakeStripeClient, STRIPE_ROUTES } from "../fakes";
 import { expect, test } from "../fixtures";
 import { prisma } from "../helpers/db";
 import {
+  type SeedBrandOptions,
   seedBillableCampaign,
   seedBrand,
   seedCampaign,
@@ -192,6 +193,162 @@ test.describe("brand invoices", () => {
     expect(completed.status).toBe("completed");
 
     await expect(statusBadge(page)).toHaveText("completed");
+  });
+});
+
+const nlBillingAddress = {
+  line1: "Keizersgracht 1",
+  line2: null,
+  city: "Amsterdam",
+  state: null,
+  postalCode: "1015 CJ",
+  country: "NL",
+};
+
+/** Activates a campaign through the UI, optionally with a platform fee, and returns its invoice. */
+async function activateBrandVatCampaign(
+  page: Page,
+  stripe: FakeStripeClient,
+  options: {
+    amounts?: number[];
+    billingAddress?: SeedBrandOptions["billingAddress"];
+    platformFeeAmount?: number;
+  } = {},
+) {
+  const seeded = await seedBillableCampaign(stripe, {
+    amounts: options.amounts ?? [50_000],
+    brand: { billingAddress: options.billingAddress ?? null },
+  });
+
+  if (options.platformFeeAmount) {
+    await prisma.campaign.update({
+      where: { id: seeded.campaign.campaignId },
+      data: { platformFeeAmount: options.platformFeeAmount },
+    });
+  }
+
+  await page.goto(`/admin/campaigns/${seeded.campaign.campaignId}`);
+  await confirm(page, {
+    trigger: page.getByRole("button", { name: "Activate campaign" }),
+    confirm: "Activate",
+    exact: true,
+  });
+  await expectToast(page, "Campaign activated");
+
+  const invoice = await prisma.invoice.findFirstOrThrow({
+    where: { campaignId: seeded.campaign.campaignId },
+  });
+  return { ...seeded, invoice };
+}
+
+test.describe("brand VAT", () => {
+  test("Dutch brand: activation taxes the line items and the platform fee, and it's shown on the invoice and campaign pages", async ({
+    page,
+    stripe,
+  }) => {
+    const { campaign, invoice } = await activateBrandVatCampaign(page, stripe, {
+      amounts: [50_000],
+      billingAddress: nlBillingAddress,
+      platformFeeAmount: 5_000,
+    });
+
+    expect(invoice.stripeInvoiceTax).toBe(11_550);
+    expect(invoice.stripeInvoiceAmountDue).toBe(66_550);
+
+    await page.goto(`/admin/invoices/${invoice.id}`);
+    await expect(
+      page.getByRole("main").getByText("Awaiting payment (incl. 21% VAT)"),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(/665[.,]50/)
+        .first(),
+    ).toBeVisible();
+
+    await page.goto(`/admin/campaigns/${campaign.campaignId}`);
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(/incl\. 21% VAT/)
+        .first(),
+    ).toBeVisible();
+  });
+
+  for (const country of ["DE", "US"]) {
+    test(`non-Dutch brand (${country}): activation charges no VAT`, async ({
+      page,
+      stripe,
+    }) => {
+      const { invoice } = await activateBrandVatCampaign(page, stripe, {
+        billingAddress: { ...nlBillingAddress, country },
+      });
+
+      expect(invoice.stripeInvoiceTax).toBeFalsy();
+      expect(invoice.stripeInvoiceAmountDue).toBe(50_000);
+
+      await page.goto(`/admin/invoices/${invoice.id}`);
+      await expect(
+        page.getByRole("main").getByText("Awaiting payment", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("main").getByText(/VAT/)).not.toBeVisible();
+    });
+  }
+
+  test("Dutch brand: the creator payout is unaffected by the invoice's 21% VAT", async ({
+    page,
+    request,
+    stripe,
+  }) => {
+    const { campaign, invoice } = await activateBrandVatCampaign(page, stripe, {
+      billingAddress: nlBillingAddress,
+    });
+    expect(invoice.stripeInvoiceTax).toBe(10_500);
+
+    await prisma.deliverable.updateMany({
+      where: { lineItemId: { in: campaign.lineItemIds } },
+      data: { status: "approved" },
+    });
+
+    await stripe.payInvoice(invoice.stripeInvoiceId);
+
+    const paidAt = Math.floor(Date.now() / 1000);
+    const response = await deliverPlatformWebhook(
+      request,
+      stripeEvent("invoice.paid", {
+        id: invoice.stripeInvoiceId,
+        object: "invoice",
+        status: "paid",
+        currency: "eur",
+        amount_due: 60_500,
+        amount_paid: 60_500,
+        due_date: paidAt + 30 * 24 * 60 * 60,
+        hosted_invoice_url: `https://fake.stripe.local/invoices/${invoice.stripeInvoiceId}`,
+        invoice_pdf: `https://fake.stripe.local/invoices/${invoice.stripeInvoiceId}.pdf`,
+        status_transitions: { paid_at: paidAt },
+        lines: { data: [{ description: campaign.name }] },
+      }),
+    );
+    expect(response.status()).toBe(200);
+
+    await page.goto(`/admin/campaigns/${campaign.campaignId}`);
+    await confirm(page, {
+      trigger: page.getByRole("button", { name: /^Release/ }),
+      title: "Release 1 payout?",
+      confirm: "Release now",
+    });
+    await expectToast(page, "Released 1 payout");
+
+    const payout = await prisma.payout.findFirstOrThrow({
+      where: { campaignId: campaign.campaignId },
+    });
+    expect(payout.stripeTransferAmount).toBe(50_000);
+
+    expect(
+      await stripe.lastRequest(STRIPE_ROUTES.createTransfer),
+    ).toMatchObject({
+      input: { amount: "50000" },
+    });
   });
 });
 

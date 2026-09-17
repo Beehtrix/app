@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { logger } from "@/lib/logger";
-import { stripe, stripeEpochToDate } from "@/lib/stripe";
+import { stripe, stripeEpochToDate, stripeInvoiceTaxCents } from "@/lib/stripe";
 
 export async function createStripeInvoice({
   stripeCustomerId,
@@ -9,6 +9,7 @@ export async function createStripeInvoice({
   description,
   dueDate,
   reference,
+  taxRateId,
   idempotencyKey,
 }: {
   stripeCustomerId: string;
@@ -19,6 +20,7 @@ export async function createStripeInvoice({
   dueDate: Date;
   /** Purchase order / reference shown on the invoice as a visible custom field */
   reference?: string | null;
+  taxRateId?: string;
   idempotencyKey?: string;
 }) {
   const stripeCurrency = currency.toLowerCase();
@@ -46,6 +48,7 @@ export async function createStripeInvoice({
       // + send explicitly below via finalizeAndSendStripeInvoice.
       auto_advance: false,
       ...(customFields && { custom_fields: customFields }),
+      ...(taxRateId && { default_tax_rates: [taxRateId] }),
     },
     reqOpts(),
   );
@@ -133,5 +136,6 @@ export function extractStripeInvoiceFields(inv: Stripe.Invoice) {
     stripeInvoiceHostedUrl: inv.hosted_invoice_url ?? null,
     stripeInvoicePdf: inv.invoice_pdf ?? null,
     stripeInvoiceDescription: description,
+    stripeInvoiceTax: stripeInvoiceTaxCents(inv),
   };
 }

@@ -1,17 +1,22 @@
-import { campaignInvoiceTotals } from "@/features/campaigns/invoice-totals";
+import type { BrandVatTreatment } from "@/features/brands/vat-treatment";
+import {
+  campaignInvoiceTotals,
+  grossCents,
+} from "@/features/campaigns/invoice-totals";
 import type { InvoiceSummary, SettlementRow } from "./types";
 
 export type SettlementTotals = {
   /** Sum of line item amounts, in campaign currency. */
   subtotal: number;
-  /** What the brand owes: Stripe's amount_due when known, else subtotal + platform fee. */
+  /** What the brand owes: Stripe's amount_due when known, else subtotal + platform fee + brand VAT. */
   invoiceTotal: number;
 };
 
 export function buildSettlementTotals(
   rows: Pick<SettlementRow, "amountCents" | "vatTreatment">[],
   platformFeeAmount: number,
-  invoice: InvoiceSummary | null,
+  invoice: Pick<InvoiceSummary, "stripeInvoiceAmountDue"> | null,
+  brandVatTreatment: BrandVatTreatment,
 ): SettlementTotals {
   const totals = campaignInvoiceTotals({
     lines: rows.map((r) => ({
@@ -20,9 +25,10 @@ export function buildSettlementTotals(
     })),
     platformFeeAmount,
   });
+  const totalWithBrandVat = grossCents(totals.total, brandVatTreatment);
   const invoiceTotal =
     invoice?.stripeInvoiceAmountDue && invoice.stripeInvoiceAmountDue > 0
       ? invoice.stripeInvoiceAmountDue
-      : totals.total;
+      : totalWithBrandVat;
   return { subtotal: totals.subtotal, invoiceTotal };
 }

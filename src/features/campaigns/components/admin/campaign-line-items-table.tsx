@@ -28,7 +28,13 @@ import {
 } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { getCurrencySymbol } from "@/config/currencies";
-import { campaignInvoiceTotals } from "@/features/campaigns/invoice-totals";
+import type { BrandVatTreatment } from "@/features/brands/vat-treatment";
+import {
+  campaignInvoiceTotals,
+  grossCents,
+  NL_VAT_RATE_PERCENT,
+  vatCents,
+} from "@/features/campaigns/invoice-totals";
 import type { VatTreatment } from "@/features/self-billed-invoices/vat-treatment";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { formatCurrency } from "@/lib/format";
@@ -71,6 +77,7 @@ interface EditableProps<T extends FieldValues> {
   campaignCurrency: string;
   /** Map of target currency -> rate, with base = campaignCurrency. */
   fxRates: Record<string, number> | null;
+  brandVatTreatment: BrandVatTreatment;
 }
 
 function ChannelCell({ creator }: { creator: CampaignTableCreator | null }) {
@@ -172,6 +179,7 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
     creators,
     campaignCurrency,
     fxRates,
+    brandVatTreatment,
   } = props as unknown as EditableProps<FieldValues>;
 
   const lineItemsValue =
@@ -190,6 +198,7 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
     })),
     platformFeeAmount: toCents(Number(platformFeeValue) || 0),
   });
+  const brandVat = vatCents(totals.total, brandVatTreatment);
   const currencySymbol = getCurrencySymbol(campaignCurrency);
 
   return (
@@ -276,7 +285,7 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
                       />
                       {liCreator?.vatTreatment === "nl_vat" && (
                         <span className="text-xs text-muted-foreground">
-                          + 21% VAT
+                          + {NL_VAT_RATE_PERCENT}% VAT
                         </span>
                       )}
                     </div>
@@ -364,6 +373,19 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
               </div>
             </td>
           </tr>
+          {brandVatTreatment === "nl_vat" && (
+            <tr className="border-b">
+              <td colSpan={3} className="px-3 py-2.5 text-muted-foreground">
+                VAT {NL_VAT_RATE_PERCENT}%
+              </td>
+              <td
+                colSpan={3}
+                className="py-2.5 pr-3 text-right tabular-nums text-muted-foreground"
+              >
+                {formatCurrency(brandVat, campaignCurrency)}
+              </td>
+            </tr>
+          )}
           <tr>
             <td colSpan={3} className="px-3 py-2.5 font-medium">
               Total
@@ -372,7 +394,10 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
               colSpan={3}
               className="py-2.5 pr-3 text-right font-semibold tabular-nums"
             >
-              {formatCurrency(totals.total, campaignCurrency)}
+              {formatCurrency(
+                grossCents(totals.total, brandVatTreatment),
+                campaignCurrency,
+              )}
             </td>
           </tr>
         </tfoot>

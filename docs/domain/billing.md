@@ -68,6 +68,14 @@ The brand invoice total is computed by `campaignInvoiceTotals` (`src/features/ca
 
 The math lives in [`../src/features/payouts/settlement.ts`](../../src/features/payouts/settlement.ts) (denominator/currency resolution, `resolveBrandSideSettlement`) and [`../src/features/payouts/transfer-math.ts`](../../src/features/payouts/transfer-math.ts) (the proportional split itself).
 
+## Brand VAT
+
+`deriveBrandVatTreatment` (`src/features/brands/vat-treatment.ts`) reads `Brand.billingAddress.country`: `"NL"` (case-insensitive) maps to `"nl_vat"`, everything else (including a missing address) to `"none"`.
+
+For a Dutch brand, activation and invoice retry resolve the platform's shared NL VAT tax rate (`ensureNlVatTaxRate`, idempotency key `platform-nl-vat-tax-rate`, `inclusive: false`) and pass it to Stripe as the invoice's `default_tax_rates`. Stripe computes the tax at finalization; the amount is read back via `stripeInvoiceTaxCents` and mirrored onto `Invoice.stripeInvoiceTax`.
+
+Brand VAT sits outside `campaignInvoiceTotals`: that function's `total` is the settlement denominator used by `resolveBrandSideSettlement`, and is unaffected by brand VAT.
+
 ## Release flow
 
 `releasePayout({ payoutId })` (`src/features/payouts/release-payout.ts`) is the single entry point for both manual and automatic release - same gates, same FX/Transfer/self-billed-invoice sequence, same idempotency keys. It returns a tagged result (`released` / `already_released` / `deferred` / `ineligible` / `issuance_failed`); manual callers map that to an action return value or error, `reconcileCampaign` just moves on to the next payout.
