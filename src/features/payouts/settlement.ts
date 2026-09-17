@@ -1,9 +1,10 @@
 // See docs/domain/billing.md § Settlement math
 import type Stripe from "stripe";
+import { getCampaignLineItemsForInvoiceTotals } from "@/features/campaigns/db";
 import {
-  getCampaignPlatformFee,
-  sumCampaignLineItemAmounts,
-} from "@/features/campaigns/db";
+  campaignInvoiceTotals,
+  invoiceLineFromLineItem,
+} from "@/features/campaigns/invoice-totals";
 import { getLatestInvoiceForCampaign } from "@/features/invoices/db";
 import {
   getStripeBalanceTransaction,
@@ -75,14 +76,13 @@ export async function resolveBrandSideSettlement({
   }
 
   // Must match the brand-side Stripe invoice composition in
-  // `src/features/campaigns/activate.ts` (lineItems + platformFeeAmount).
-  // Using only the line-item sum as the denominator would attribute the
-  // platform-fee portion of the received amount to creators.
-  const [lineItemTotal, platformFeeAmount] = await Promise.all([
-    sumCampaignLineItemAmounts(campaignId),
-    getCampaignPlatformFee(campaignId),
-  ]);
-  const brandInvoiceTotal = lineItemTotal + platformFeeAmount;
+  // `checkPreconditions`, including creator VAT, or the platform-fee and VAT
+  // portion of the received amount would be misattributed to creators.
+  const campaignData = await getCampaignLineItemsForInvoiceTotals(campaignId);
+  const brandInvoiceTotal = campaignInvoiceTotals({
+    lines: (campaignData?.lineItems ?? []).map(invoiceLineFromLineItem),
+    platformFeeAmount: campaignData?.platformFeeAmount ?? 0,
+  }).total;
 
   if (brandInvoiceTotal <= 0) {
     return {

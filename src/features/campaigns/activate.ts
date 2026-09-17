@@ -3,6 +3,10 @@ import {
   getCampaignForActivation,
   getCampaignWithBrandAndLineItems,
 } from "@/features/campaigns/db";
+import {
+  campaignInvoiceTotals,
+  invoiceLineFromLineItem,
+} from "@/features/campaigns/invoice-totals";
 import { getCreatorStripeAccount } from "@/features/creators/stripe-account";
 import { ensureDeliverablesForCampaign } from "@/features/deliverables/db";
 import {
@@ -192,11 +196,10 @@ export function checkPreconditions(
       reason: "Brand does not have a Stripe customer set up",
     };
   }
-  const lineItemsTotal = campaign.lineItems.reduce(
-    (sum, item) => sum + item.amount,
-    0,
-  );
-  const totalAmountCents = lineItemsTotal + campaign.platformFeeAmount;
+  const totalAmountCents = campaignInvoiceTotals({
+    lines: campaign.lineItems.map(invoiceLineFromLineItem),
+    platformFeeAmount: campaign.platformFeeAmount,
+  }).total;
   if (totalAmountCents <= 0) {
     return { kind: "failed", reason: "Total amount must be greater than 0" };
   }

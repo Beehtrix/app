@@ -4,6 +4,10 @@ import { DetailRow } from "@/components/shared/admin/shared/detail-row";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { stripeDashboardUrl } from "@/config/stripe";
+import {
+  campaignInvoiceTotals,
+  invoiceLineFromLineItem,
+} from "@/features/campaigns/invoice-totals";
 import type { getPayoutById } from "@/features/payouts/db";
 import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
@@ -26,9 +30,10 @@ export function PayoutDetailBody({
   const sbi = payout.selfBilledInvoice;
   const selfBillingFailed = payout.selfBillingStatus === "failed" && released;
 
-  const expectedInvoiceTotal =
-    payout.campaign.platformFeeAmount +
-    payout.campaign.lineItems.reduce((s, li) => s + li.amount, 0);
+  const expectedInvoiceTotal = campaignInvoiceTotals({
+    lines: payout.campaign.lineItems.map(invoiceLineFromLineItem),
+    platformFeeAmount: payout.campaign.platformFeeAmount,
+  }).total;
 
   const creditedToCreator = released
     ? payout.creatorCurrencyAmount != null && payout.creatorCurrency

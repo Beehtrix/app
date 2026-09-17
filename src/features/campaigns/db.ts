@@ -3,6 +3,7 @@ import type {
   UpdateCampaignInput,
 } from "@/features/campaigns/schema";
 import type { CampaignStatus } from "@/features/campaigns/status";
+import { creatorVatSelect } from "@/features/self-billed-invoices/vat-treatment";
 import type { Prisma } from "@/generated/prisma/client";
 import { toCents } from "@/lib/money";
 import { db } from "@/lib/prisma";
@@ -179,20 +180,21 @@ export const getCampaignReconciliationContext = async (campaignId: string) => {
   });
 };
 
-export const sumCampaignLineItemAmounts = async (campaignId: string) => {
-  const agg = await db.campaignLineItem.aggregate({
-    where: { campaignId },
-    _sum: { amount: true },
-  });
-  return agg._sum.amount ?? 0;
-};
-
-export const getCampaignPlatformFee = async (campaignId: string) => {
-  const campaign = await db.campaign.findUnique({
+export const getCampaignLineItemsForInvoiceTotals = async (
+  campaignId: string,
+) => {
+  return await db.campaign.findUnique({
     where: { id: campaignId },
-    select: { platformFeeAmount: true },
+    select: {
+      platformFeeAmount: true,
+      lineItems: {
+        select: {
+          amount: true,
+          creator: { select: creatorVatSelect },
+        },
+      },
+    },
   });
-  return campaign?.platformFeeAmount ?? 0;
 };
 
 export const getAdminCampaignWithRelations = async (id: string) => {

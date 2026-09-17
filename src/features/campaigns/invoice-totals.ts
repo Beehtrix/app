@@ -1,0 +1,53 @@
+import {
+  deriveVatTreatment,
+  type VatTreatment,
+} from "@/features/self-billed-invoices/vat-treatment";
+
+const NL_VAT_RATE_PERCENT = 21;
+
+export function vatCents(netCents: number, treatment: VatTreatment): number {
+  if (treatment !== "nl_vat") return 0;
+  return Math.round((netCents * NL_VAT_RATE_PERCENT) / 100);
+}
+
+export type InvoiceLine = {
+  amountCents: number;
+  vatTreatment: VatTreatment;
+};
+
+export type CampaignInvoiceTotals = {
+  subtotal: number;
+  creatorVat: number;
+  platformFee: number;
+  total: number;
+};
+
+export function invoiceLineFromLineItem(item: {
+  amount: number;
+  creator: { taxId: string | null; taxCountry: string | null } | null;
+}): InvoiceLine {
+  return {
+    amountCents: item.amount,
+    vatTreatment: deriveVatTreatment(item.creator ?? {}),
+  };
+}
+
+export function campaignInvoiceTotals({
+  lines,
+  platformFeeAmount,
+}: {
+  lines: InvoiceLine[];
+  platformFeeAmount: number;
+}): CampaignInvoiceTotals {
+  const subtotal = lines.reduce((sum, line) => sum + line.amountCents, 0);
+  const creatorVat = lines.reduce(
+    (sum, line) => sum + vatCents(line.amountCents, line.vatTreatment),
+    0,
+  );
+  return {
+    subtotal,
+    creatorVat,
+    platformFee: platformFeeAmount,
+    total: subtotal + creatorVat + platformFeeAmount,
+  };
+}
