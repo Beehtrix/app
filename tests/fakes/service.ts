@@ -60,6 +60,10 @@ export function bearerToken(request: FakeRequest): string | null {
   return match ? match[1] : null;
 }
 
+export function stripeAccountHeader(request: FakeRequest): string | null {
+  return request.headers["stripe-account"] ?? null;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
