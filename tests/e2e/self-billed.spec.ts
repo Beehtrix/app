@@ -7,7 +7,7 @@ import {
 import { expect, test } from "../fixtures";
 import { prisma } from "../helpers/db";
 import { seedCreator, seedPayoutScenario } from "../helpers/seed";
-import { confirm, expectToast, tabPanel } from "../helpers/ui";
+import { confirm, detailRow, expectToast, tabPanel } from "../helpers/ui";
 import {
   connectAccountNotification,
   deliverConnectWebhook,
@@ -276,10 +276,15 @@ test.describe("self-billed invoice VAT treatment", () => {
       country: "nl",
       businessIdNumberTypes: ["nl_kvk", "nl_vat"],
     });
+    // Net line item 500 EUR. Exclusive nl_vat grosses it up by 21% for the
+    // Transfer (605 EUR), then the self-billed invoice line posts the net
+    // amount back with the exclusive tax rate so Stripe's own tax
+    // calculation lands on the same 605 EUR total.
     const scenario = await seedPayoutScenario(stripe, {
       invoiceStatus: "paid",
       deliverableApproved: true,
       creator,
+      amountCents: 50_000,
     });
 
     const { invoice, item } = await releaseAndCaptureInvoiceRequests(
@@ -293,7 +298,32 @@ test.describe("self-billed invoice VAT treatment", () => {
         "Self-billing. Invoice issued by the customer on behalf of the supplier.",
       metadata: { vat_treatment: "nl_vat" },
     });
+    expect(item.amount).toBe("50000");
     expect(item.tax_rates).toEqual([expect.stringMatching(/^txr_/)]);
+
+    expect(
+      await stripe.lastRequest(STRIPE_ROUTES.createTransfer),
+    ).toMatchObject({
+      input: { destination: creator.stripeAccountId, amount: "60500" },
+    });
+
+    const selfBilled = await prisma.selfBilledInvoice.findUniqueOrThrow({
+      where: { payoutId: scenario.payoutId },
+    });
+    expect(selfBilled.stripeInvoiceStatus).toBe("paid");
+    expect(selfBilled.stripeInvoiceAmount).toBe(60_500);
+    expect(selfBilled.stripeInvoiceTax).toBe(10_500);
+
+    await page.goto(`/admin/payouts/${scenario.payoutId}`);
+    await expect(
+      page.getByRole("heading", { name: "Payout", exact: true }),
+    ).toBeVisible();
+    await expect(detailRow(page, "Creator amount")).toContainText("500.00");
+    await expect(detailRow(page, "Creator VAT")).toContainText("105.00");
+    await expect(detailRow(page, "Gross amount")).toContainText("605.00");
+    await expect(detailRow(page, "Net")).toContainText("500.00");
+    await expect(detailRow(page, "VAT")).toContainText("105.00");
+    await expect(detailRow(page, "Total")).toContainText("605.00");
   });
 
   test("reverse-charges a German business creator with a VAT registration", async ({

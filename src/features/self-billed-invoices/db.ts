@@ -13,6 +13,7 @@ export type SelfBilledInvoiceStripeFields = {
   stripeInvoiceHostedUrl: string | null;
   stripeInvoicePdf: string | null;
   stripeInvoicePaidAt: Date | null;
+  stripeInvoiceTax: number | null;
 };
 
 export type CreateSelfBilledInvoiceInput = SelfBilledInvoiceStripeFields & {

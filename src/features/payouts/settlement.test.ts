@@ -219,6 +219,10 @@ describe("resolveBrandSideSettlement", () => {
     lineItemTotal: number,
     platformFeeAmount: number,
     chargeBalanceTransaction: Partial<Stripe.BalanceTransaction> | null,
+    creator: { taxIdTypes: string[]; taxCountry: string | null } = {
+      taxIdTypes: [],
+      taxCountry: null,
+    },
   ) {
     resolve(db.invoice.findFirst, {
       stripeInvoiceId: "in_brand_1",
@@ -230,7 +234,7 @@ describe("resolveBrandSideSettlement", () => {
           ? [
               {
                 amount: lineItemTotal,
-                creator: { taxIdTypes: [], taxCountry: null },
+                creator,
               },
             ]
           : [],
@@ -312,6 +316,37 @@ describe("resolveBrandSideSettlement", () => {
     expect(result.kind).toBe("resolved");
     if (result.kind !== "resolved") return;
     expect(result.amountCents).toBe(276_615);
+    expect(result.currency).toBe("EUR");
+  });
+
+  it("splits against the gross total, including creator VAT", async () => {
+    // Brand invoice total is 342_000 (200_000 subtotal + 42_000 creator VAT + 100_000 fee).
+    // The line item's creator is a Dutch VAT-registered business, so
+    // campaignInvoiceTotals derives nl_vat and adds 21% (42_000) for real.
+    // Stripe converts to EUR on the platform balance: BT.amount = 171_000 (half of the total).
+    // This creator's line item, gross of VAT, is 242_000 (200_000 + 42_000).
+    // round(171_000 * 242_000 / 342_000) = 121_000 EUR cents.
+    mockBrandInvoice(
+      200_000,
+      100_000,
+      {
+        amount: 171_000,
+        currency: "eur",
+        exchange_rate: 0.5,
+      },
+      { taxIdTypes: ["nl_kvk", "nl_vat"], taxCountry: "NL" },
+    );
+
+    const result = await resolveBrandSideSettlement({
+      payoutId: "po_vat",
+      campaignId: "camp_vat",
+      brandCurrency: "GBP",
+      lineItemBrandAmountCents: 242_000,
+    });
+
+    expect(result.kind).toBe("resolved");
+    if (result.kind !== "resolved") return;
+    expect(result.amountCents).toBe(121_000);
     expect(result.currency).toBe("EUR");
   });
 

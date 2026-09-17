@@ -6,7 +6,9 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { stripeDashboardUrl } from "@/config/stripe";
 import {
   campaignInvoiceTotals,
+  grossCents,
   invoiceLineFromLineItem,
+  vatCents,
 } from "@/features/campaigns/invoice-totals";
 import type { getPayoutById } from "@/features/payouts/db";
 import { RetrySelfBilledInvoiceButton } from "@/features/self-billed-invoices/components/admin/retry-button";
@@ -24,10 +26,16 @@ export function PayoutDetailBody({
   creatorCurrencyEstimate: { cents: number; currency: string } | null;
 }) {
   const invoice = payout.campaign.invoices[0] ?? null;
-  const lineItemAmount = payout.lineItem?.amount ?? 0;
+  const line = payout.lineItem
+    ? invoiceLineFromLineItem(payout.lineItem)
+    : null;
+  const lineItemAmount = line?.amountCents ?? 0;
+  const lineItemVatTreatment = line?.vatTreatment ?? "none";
+  const lineItemVat = vatCents(lineItemAmount, lineItemVatTreatment);
   const currency = payout.currency || payout.campaign.currency || "EUR";
   const released = !!payout.stripeTransferId;
   const sbi = payout.selfBilledInvoice;
+  const sbiCurrency = sbi?.stripeInvoiceCurrency ?? currency;
   const selfBillingFailed = payout.selfBillingStatus === "failed" && released;
 
   const expectedInvoiceTotal = campaignInvoiceTotals({
@@ -77,6 +85,23 @@ export function PayoutDetailBody({
               )}
             </div>
           </DetailRow>
+          {lineItemVatTreatment === "nl_vat" && (
+            <>
+              <DetailRow label="Creator VAT">
+                <span className="font-mono tabular-nums">
+                  {formatCurrency(lineItemVat, currency)}
+                </span>
+              </DetailRow>
+              <DetailRow label="Gross amount">
+                <span className="font-mono tabular-nums font-medium">
+                  {formatCurrency(
+                    grossCents(lineItemAmount, lineItemVatTreatment),
+                    currency,
+                  )}
+                </span>
+              </DetailRow>
+            </>
+          )}
           {creditedToCreator && (
             <DetailRow label="Credited to creator">
               <span className="font-mono tabular-nums">
@@ -200,6 +225,30 @@ export function PayoutDetailBody({
                 )}
               </DetailRow>
             )}
+            {sbi.stripeInvoiceTax != null &&
+              sbi.stripeInvoiceTax > 0 &&
+              sbi.stripeInvoiceAmount != null && (
+                <>
+                  <DetailRow label="Net">
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(
+                        sbi.stripeInvoiceAmount - sbi.stripeInvoiceTax,
+                        sbiCurrency,
+                      )}
+                    </span>
+                  </DetailRow>
+                  <DetailRow label="VAT">
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(sbi.stripeInvoiceTax, sbiCurrency)}
+                    </span>
+                  </DetailRow>
+                  <DetailRow label="Total">
+                    <span className="font-mono tabular-nums font-medium">
+                      {formatCurrency(sbi.stripeInvoiceAmount, sbiCurrency)}
+                    </span>
+                  </DetailRow>
+                </>
+              )}
             <DetailRow label="Status">
               <StatusBadge status={sbi.stripeInvoiceStatus ?? "draft"} />
             </DetailRow>

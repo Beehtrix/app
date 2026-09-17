@@ -1,7 +1,8 @@
 // See docs/domain/self-billed-invoices.md
+import { netFromGrossCents } from "@/features/campaigns/invoice-totals";
 import { logger } from "@/lib/logger";
 import { ensureNlVatTaxRate } from "@/lib/nl-vat-tax-rate";
-import { stripeEpochToDate } from "@/lib/stripe";
+import { stripeEpochToDate, stripeInvoiceTaxCents } from "@/lib/stripe";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 import {
   createSelfBilledInvoice,
@@ -80,6 +81,28 @@ export type SelfBilledInvoiceDraft = {
   stripeInvoiceStatus: string | null;
 };
 
+async function resolveInvoiceLine(
+  vatTreatment: VatTreatment,
+  amountCents: number,
+  creator: Creator,
+): Promise<{ amountCents: number; taxRateId: string | undefined }> {
+  if (vatTreatment !== "nl_vat" && vatTreatment !== "nl_vat_inclusive") {
+    return { amountCents, taxRateId: undefined };
+  }
+  const inclusive = vatTreatment === "nl_vat_inclusive";
+  const taxRateId = await ensureNlVatTaxRate({
+    inclusive,
+    stripeAccountId: creator.stripeAccountId,
+    idempotencyKey: stripeIdempotencyKey("creator", creator.id, {
+      step: inclusive ? "nl-vat-tax-rate" : "nl-vat-exclusive-tax-rate",
+    }),
+  });
+  return {
+    amountCents: inclusive ? amountCents : netFromGrossCents(amountCents),
+    taxRateId,
+  };
+}
+
 export async function issueSelfBilledInvoice(
   input: IssueSelfBilledInvoiceInput,
 ): Promise<IssueSelfBilledInvoiceResult> {
@@ -107,23 +130,18 @@ export async function createSelfBilledInvoiceDraft(
   const currency = lineItem.currency.toLowerCase();
   const description = formatSelfBilledLineDescription(campaign, lineItem);
   const vatTreatment = input.vatTreatment ?? deriveVatTreatment(creator);
-  const taxRateId =
-    vatTreatment === "nl_vat"
-      ? await ensureNlVatTaxRate({
-          inclusive: true,
-          stripeAccountId: creator.stripeAccountId,
-          idempotencyKey: stripeIdempotencyKey("creator", creator.id, {
-            step: "nl-vat-tax-rate",
-          }),
-        })
-      : undefined;
+  const { amountCents, taxRateId } = await resolveInvoiceLine(
+    vatTreatment,
+    lineItem.amountCents,
+    creator,
+  );
   const key = (step: string) =>
     stripeIdempotencyKey("payout", payout.id, { step });
 
   await createBuyerInvoiceItem({
     stripeAccountId,
     customerId: buyerCustomerId,
-    lineItem: { ...lineItem, description },
+    lineItem: { ...lineItem, amountCents, description },
     taxRateId,
     idempotencyKey: key("invoice-item"),
   });
@@ -159,6 +177,7 @@ export async function createSelfBilledInvoiceDraft(
     stripeInvoiceHostedUrl: null,
     stripeInvoicePdf: null,
     stripeInvoicePaidAt: null,
+    stripeInvoiceTax: null,
   });
 
   logger.info(
@@ -218,6 +237,9 @@ export async function finalizeSelfBilledInvoiceDraft(
       paid.hosted_invoice_url ?? finalized.hosted_invoice_url ?? null,
     stripeInvoicePdf: paid.invoice_pdf ?? finalized.invoice_pdf ?? null,
     stripeInvoicePaidAt: stripeEpochToDate(paid.status_transitions?.paid_at),
+    stripeInvoiceTax: stripeInvoiceTaxCents({
+      total_taxes: paid.total_taxes ?? finalized.total_taxes,
+    }),
   });
 
   logger.info(

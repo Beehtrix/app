@@ -50,6 +50,7 @@ describe("createSelfBilledInvoice", () => {
       stripeInvoiceHostedUrl: "https://stripe/host",
       stripeInvoicePdf: "https://stripe/pdf",
       stripeInvoicePaidAt: new Date("2026-06-01T00:00:00.000Z"),
+      stripeInvoiceTax: 10_500,
     };
     resolve(db.selfBilledInvoice.create, {
       id: "sbi_1",
@@ -81,6 +82,7 @@ describe("createSelfBilledInvoice", () => {
         stripeInvoiceHostedUrl: null,
         stripeInvoicePdf: null,
         stripeInvoicePaidAt: null,
+        stripeInvoiceTax: null,
       }),
     ).rejects.toThrow("Unique constraint failed on payoutId");
   });
@@ -96,6 +98,7 @@ describe("updateSelfBilledInvoice", () => {
       stripeInvoiceHostedUrl: "https://stripe/host",
       stripeInvoicePdf: "https://stripe/pdf",
       stripeInvoicePaidAt: new Date("2026-06-01T00:00:00.000Z"),
+      stripeInvoiceTax: 10_500,
     };
     resolve(db.selfBilledInvoice.update, { id: "sbi_1", ...fields });
 
