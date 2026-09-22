@@ -149,10 +149,6 @@ export async function getPaidInvoiceForCampaign(campaignId: string) {
   });
 }
 
-export async function countInvoicesForCampaign(campaignId: string) {
-  return await db.invoice.count({ where: { campaignId } });
-}
-
 export async function getVoidedInvoicesForCampaign(campaignId: string) {
   return await db.invoice.findMany({
     where: { campaignId, stripeInvoiceStatus: "void" },
@@ -224,6 +220,25 @@ export async function getInvoiceSummaryByCampaignId(campaignId: string) {
 
 export async function deleteInvoiceById(id: string) {
   await db.invoice.delete({ where: { id } });
+}
+
+/** The campaign's newest non-void invoice: draft, open, paid, or uncollectible. */
+export async function getLiveInvoiceForCampaign(campaignId: string) {
+  return await db.invoice.findFirst({
+    where: { campaignId, NOT: { stripeInvoiceStatus: "void" } },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getDraftInvoicesForCampaign(campaignId: string) {
+  return await db.invoice.findMany({
+    where: { campaignId, stripeInvoiceStatus: "draft" },
+    select: { id: true, stripeInvoiceId: true },
+  });
+}
+
+export async function deleteInvoicesByCampaignId(campaignId: string) {
+  await db.invoice.deleteMany({ where: { campaignId } });
 }
 
 export async function getAllInvoices() {

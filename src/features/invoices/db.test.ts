@@ -5,8 +5,10 @@ vi.mock("@/lib/prisma");
 import { db } from "@/lib/prisma";
 import { resolve } from "@/test/helpers";
 import {
-  countInvoicesForCampaign,
+  deleteInvoicesByCampaignId,
+  getDraftInvoicesForCampaign,
   getInvoiceSummaryByCampaignId,
+  getLiveInvoiceForCampaign,
   getVoidedInvoicesForCampaign,
   toEnrichedInvoice,
   toEnrichedInvoices,
@@ -415,15 +417,6 @@ describe("campaign invoice reads", () => {
     );
   });
 
-  it("counts every invoice row on the campaign, so re-activation keys a fresh one", async () => {
-    resolve(db.invoice.count, 2);
-
-    await expect(countInvoicesForCampaign("cmp_1")).resolves.toBe(2);
-    expect(db.invoice.count).toHaveBeenCalledWith({
-      where: { campaignId: "cmp_1" },
-    });
-  });
-
   it("lists only the void rows, newest first", async () => {
     resolve(db.invoice.findMany, []);
 
@@ -435,5 +428,37 @@ describe("campaign invoice reads", () => {
         orderBy: { createdAt: "desc" },
       }),
     );
+  });
+
+  it("takes the newest non-void invoice for the campaign", async () => {
+    resolve(db.invoice.findFirst, { id: "inv_3" });
+
+    await getLiveInvoiceForCampaign("cmp_1");
+
+    expect(db.invoice.findFirst).toHaveBeenCalledWith({
+      where: { campaignId: "cmp_1", NOT: { stripeInvoiceStatus: "void" } },
+      orderBy: { createdAt: "desc" },
+    });
+  });
+
+  it("lists only draft rows with just id and stripeInvoiceId", async () => {
+    resolve(db.invoice.findMany, []);
+
+    await getDraftInvoicesForCampaign("cmp_1");
+
+    expect(db.invoice.findMany).toHaveBeenCalledWith({
+      where: { campaignId: "cmp_1", stripeInvoiceStatus: "draft" },
+      select: { id: true, stripeInvoiceId: true },
+    });
+  });
+
+  it("deletes every invoice row for the campaign", async () => {
+    resolve(db.invoice.deleteMany, { count: 2 });
+
+    await deleteInvoicesByCampaignId("cmp_1");
+
+    expect(db.invoice.deleteMany).toHaveBeenCalledWith({
+      where: { campaignId: "cmp_1" },
+    });
   });
 });
