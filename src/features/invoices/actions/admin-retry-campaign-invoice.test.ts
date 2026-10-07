@@ -181,7 +181,7 @@ describe("adminRetryCampaignInvoiceAction", () => {
         currency: "eur",
         collection_method: "send_invoice",
         due_date: Math.floor(addDays(NOW, 30).getTime() / 1000),
-        auto_advance: false,
+        auto_advance: true,
       },
       { idempotencyKey: "campaign-cmp_1-activation-invoice" },
     );

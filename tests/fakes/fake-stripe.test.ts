@@ -124,6 +124,18 @@ describe("brand invoices", () => {
     return invoice;
   }
 
+  it("records auto_advance on create", async () => {
+    const customer = await stripe.customers.create({ name: "Brand" });
+    const invoice = await stripe.invoices.create({
+      customer: customer.id,
+      currency: "eur",
+      collection_method: "send_invoice",
+      due_date: Math.floor(Date.now() / 1000) + 14 * 86400,
+      auto_advance: true,
+    });
+    expect(invoice.auto_advance).toBe(true);
+  });
+
   it("runs draft, finalize, send and void", async () => {
     const invoice = await draftInvoice(12500);
     expect(invoice.status).toBe("draft");

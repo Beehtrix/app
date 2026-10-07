@@ -150,7 +150,7 @@ describe("adminCreateInvoiceAction", () => {
         currency: "eur",
         collection_method: "send_invoice",
         due_date: Math.floor(dueDate.getTime() / 1000),
-        auto_advance: false,
+        auto_advance: true,
         custom_fields: [{ name: "Reference Number", value: "PO-77" }],
       },
       { idempotencyKey: "campaign-cmp_1-manual-invoice" },
