@@ -28,6 +28,7 @@
     "script:backfill-deliverables": "tsx src/scripts/backfill-deliverables.ts",
     "script:migrate-admin-org-to-platform": "tsx src/scripts/migrate-admin-org-to-platform.ts",
     "script:rename-creator-invoice-collection": "tsx src/scripts/rename-creator-invoice-collection.ts",
+    "script:clear-verifications": "tsx src/scripts/clear-verifications.ts",
     "script:link-transfer": "tsx src/scripts/link-transfer.ts",
     "script:finalize-self-billed": "tsx src/scripts/finalize-self-billed-invoice.ts",
     "script:resync-creators": "tsx src/scripts/resync-creators.ts"
@@ -53,7 +54,7 @@
     "@scaleway/sdk": "^3.4.4",
     "@scaleway/sdk-client": "^2.2.2",
     "@tanstack/react-table": "^8.21.3",
-    "better-auth": "^1.6.26",
+    "better-auth": "1.7.7",
     "bson": "^7.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
