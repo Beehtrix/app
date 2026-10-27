@@ -32,27 +32,39 @@ export async function handleAccountUpdated(stripeAccountId: string) {
   }
 
   const fullAccount = await getStripeAccount(stripeAccountId);
-  const { isVerified } = deriveCreatorStripeAccount(fullAccount);
+  const stripeAccount = deriveCreatorStripeAccount(fullAccount);
+  const { isVerified } = stripeAccount;
   const stripeCurrency = fullAccount.defaults?.currency?.toUpperCase();
   const { taxIdTypes, taxCountry } = deriveTaxFieldsFromAccount(fullAccount);
 
-  await updateCreatorStripeAccountFields(creator.id, {
+  const fields = {
     stripeVerified: isVerified,
     ...(stripeCurrency ? { currency: stripeCurrency } : {}),
     taxIdTypes,
     taxCountry,
-  });
+  };
+  const unchanged =
+    fields.stripeVerified === creator.stripeVerified &&
+    (fields.currency ?? creator.currency) === creator.currency &&
+    fields.taxCountry === creator.taxCountry &&
+    fields.taxIdTypes.length === creator.taxIdTypes.length &&
+    fields.taxIdTypes.every(
+      (type, index) => type === creator.taxIdTypes[index],
+    );
+
+  if (unchanged) return stripeAccount;
+
+  await updateCreatorStripeAccountFields(creator.id, fields);
 
   logger.info(
     {
       creatorId: creator.id,
       organizationId: creator.organizationId,
       stripeAccountId,
-      stripeVerified: isVerified,
-      currency: stripeCurrency,
-      taxIdTypes,
-      taxCountry,
+      ...fields,
     },
     "Updated creator from Stripe account event",
   );
+
+  return stripeAccount;
 }
