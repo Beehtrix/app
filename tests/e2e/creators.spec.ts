@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import { STRIPE_ROUTES } from "../fakes";
 import { expect, test } from "../fixtures";
 import { prisma } from "../helpers/db";
@@ -9,26 +8,13 @@ import {
   uniqueSuffix,
 } from "../helpers/seed";
 import {
+  addCreatorByEmail,
   clearEditor,
   expectToast,
   filterByName,
-  selectComboboxOption,
   statusBadge,
 } from "../helpers/ui";
 import { ADMIN_EMAIL } from "../setup/sandbox";
-
-async function addCreatorByEmail(page: Page, email: string) {
-  await page.goto("/admin/creators");
-  const dialog = page.getByRole("dialog");
-  await page.getByRole("button", { name: "Add creator" }).first().click();
-  await expect(dialog).toBeVisible();
-  await dialog.getByPlaceholder("creator@example.com").fill(email);
-  await dialog.getByRole("button", { name: "Send invite" }).click();
-  await expect(page).toHaveURL(/\/admin\/creators\/[0-9a-f]{24}$/, {
-    timeout: 30_000,
-  });
-  return page.url().split("/").pop() as string;
-}
 
 test.describe("adding a creator by email", () => {
   test("creates the owner, organization and creator, and sends the invite", async ({
@@ -139,53 +125,6 @@ test.describe("creator stage", () => {
 
     await expect(verifiedRow).toBeVisible();
     await expect(invitedRow).toHaveCount(0);
-  });
-});
-
-test.describe("creator overview details", () => {
-  test("edits the owner's name and country before a Stripe account exists", async ({
-    page,
-  }) => {
-    const email = `creator-owner-${uniqueSuffix()}@example.com`;
-    const organizationId = await addCreatorByEmail(page, email);
-
-    const saveButton = page.getByRole("button", { name: "Save changes" });
-    await page.getByPlaceholder("Full name").fill("Jo Devletters");
-    await selectComboboxOption(page, "Country", "Germany", /Germany/);
-    await expect(saveButton).toBeEnabled();
-    await saveButton.click();
-    await expectToast(page, "Changes saved");
-
-    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    expect(user.name).toBe("Jo Devletters");
-    const creator = await prisma.creator.findUniqueOrThrow({
-      where: { organizationId },
-    });
-    expect(creator.taxCountry).toBe("DE");
-
-    await page.reload();
-    const main = page.getByRole("main");
-    await expect(main.getByPlaceholder("Full name")).toHaveValue(
-      "Jo Devletters",
-    );
-    await expect(main.getByPlaceholder("Country")).toHaveValue(/Germany/);
-  });
-
-  test("locks the country once a Stripe account exists", async ({
-    page,
-    stripe,
-  }) => {
-    const creator = await seedCreator({
-      stripeAccountId: await stripe.seedConnectAccount(),
-    });
-
-    await page.goto(`/admin/creators/${creator.organizationId}`);
-
-    const main = page.getByRole("main");
-    await expect(main.getByPlaceholder("Country")).toBeDisabled();
-    await expect(
-      main.getByText("Stripe owns the country once an account exists."),
-    ).toBeVisible();
   });
 });
 

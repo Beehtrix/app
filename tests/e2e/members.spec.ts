@@ -1,12 +1,15 @@
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 import { prisma } from "../helpers/db";
 import {
   seedBrand,
   seedCampaign,
   seedCreator,
+  seedCreatorOwner,
   uniqueSuffix,
 } from "../helpers/seed";
 import {
+  addCreatorByEmail,
   confirm,
   expectToast,
   expectTooltip,
@@ -14,6 +17,18 @@ import {
   openRowMenu,
   tabPanel,
 } from "../helpers/ui";
+import { ADMIN_EMAIL } from "../setup/sandbox";
+
+function peopleRow(page: Page, text: string) {
+  return tabPanel(page, "people").getByRole("row").filter({ hasText: text });
+}
+
+async function openEditor(page: Page, row: Locator) {
+  const dialog = page.getByRole("dialog");
+  await row.getByRole("cell").first().click();
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
 
 test.describe("members and organization deletion", () => {
   test("invites a platform member from settings", async ({ page }) => {
@@ -89,6 +104,149 @@ test.describe("members and organization deletion", () => {
       where: { id: invitation.id },
     });
     expect(unchanged.status).toBe("pending");
+  });
+
+  test("deletes a user from the people row menu", async ({ page }) => {
+    const creator = await seedCreator();
+    const owner = await seedCreatorOwner(creator.organizationId);
+
+    await page.goto(`/admin/creators/${creator.organizationId}?tab=people`);
+    const row = tabPanel(page, "people")
+      .getByRole("row")
+      .filter({ hasText: owner.email });
+    await expect(row).toBeVisible();
+
+    const menu = page.getByRole("menu");
+    await row.getByRole("button", { name: "Member actions" }).click();
+    await expect(menu).toBeVisible();
+
+    await confirm(page, {
+      trigger: page.getByRole("menuitem", { name: "Delete user" }),
+      title: "Delete this user?",
+      confirm: "Delete user",
+    });
+    await expectToast(page, "User deleted");
+
+    expect(
+      await prisma.user.findUnique({ where: { id: owner.userId } }),
+    ).toBeNull();
+
+    // No reload: the admin layout revalidation must drop the row in place.
+    await expect(row).toHaveCount(0);
+  });
+
+  test("opens the edit user dialog from a member row", async ({ page }) => {
+    const creator = await seedCreator();
+    const owner = await seedCreatorOwner(creator.organizationId);
+
+    await page.goto(`/admin/creators/${creator.organizationId}?tab=people`);
+    const row = tabPanel(page, "people")
+      .getByRole("row")
+      .filter({ hasText: owner.email });
+    await expect(row).toBeVisible();
+
+    const dialog = page.getByRole("dialog");
+    await row.getByText(owner.email).click();
+    await expect(dialog).toBeVisible();
+
+    await expect(
+      dialog.getByRole("heading", { name: "Edit user" }),
+    ).toBeVisible();
+    await expect(dialog.getByText("Name", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Email", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Role", { exact: true })).toHaveCount(0);
+
+    const renamed = `Renamed Owner ${uniqueSuffix()}`;
+    await dialog.getByPlaceholder("Full name").fill(renamed);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expectToast(page, "User updated");
+
+    // No reload: the admin layout revalidation must refresh the row in place.
+    await expect(row.getByText(renamed)).toBeVisible();
+  });
+
+  test("changes an invited creator's email and re-sends the invite", async ({
+    page,
+  }) => {
+    const suffix = uniqueSuffix();
+    const email = `edit-owner-${suffix}@example.com`;
+    const newEmail = `edited-owner-${suffix}@example.com`;
+    const organizationId = await addCreatorByEmail(page, email);
+
+    const owner = await prisma.user.findUniqueOrThrow({ where: { email } });
+
+    await page.goto(`/admin/creators/${organizationId}?tab=people`);
+    const row = peopleRow(page, email);
+    await expect(row).toBeVisible();
+
+    const dialog = await openEditor(page, row);
+    await dialog.getByLabel("Email", { exact: true }).fill(newEmail);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expectToast(page, "User updated");
+
+    // No reload: the admin layout revalidation must refresh the row in place.
+    await expect(peopleRow(page, newEmail)).toBeVisible();
+
+    await expect(peopleRow(page, newEmail).getByText(newEmail)).toHaveCount(2);
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: newEmail },
+    });
+    expect(user.id).toBe(owner.id);
+    expect(user.name).toBe(newEmail);
+
+    const organization = await prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+    });
+    expect(organization.name).toBe(newEmail);
+
+    const invitation = await prisma.verification.findFirst({
+      where: { value: { contains: `"email":"${newEmail}"` } },
+    });
+    expect(invitation).not.toBeNull();
+  });
+
+  test("locks the email once a Stripe account exists", async ({
+    page,
+    stripe,
+  }) => {
+    const creator = await seedCreator({
+      stripeAccountId: await stripe.seedConnectAccount(),
+    });
+    const owner = await seedCreatorOwner(creator.organizationId);
+
+    await page.goto(`/admin/creators/${creator.organizationId}?tab=people`);
+    const row = peopleRow(page, owner.email);
+    await expect(row).toBeVisible();
+
+    const dialog = await openEditor(page, row);
+    await expect(dialog.getByLabel("Email", { exact: true })).toBeDisabled();
+    await expect(
+      dialog.getByText("Locked once a payment account exists."),
+    ).toBeVisible();
+  });
+
+  test("rejects an email that already has an account", async ({ page }) => {
+    const creator = await seedCreator();
+    const owner = await seedCreatorOwner(creator.organizationId);
+
+    await page.goto(`/admin/creators/${creator.organizationId}?tab=people`);
+    const row = peopleRow(page, owner.email);
+    await expect(row).toBeVisible();
+
+    const dialog = await openEditor(page, row);
+    await dialog.getByLabel("Email", { exact: true }).fill(ADMIN_EMAIL);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(
+      dialog.getByText("An account with this email already exists."),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
+
+    const unchanged = await prisma.user.findUniqueOrThrow({
+      where: { id: owner.userId },
+    });
+    expect(unchanged.email).toBe(owner.email);
   });
 
   test("blocks deleting a brand with an active campaign", async ({ page }) => {

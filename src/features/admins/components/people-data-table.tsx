@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ interface PeopleDataTableProps {
   members: Member[];
   invitations: Invitation[];
   organizationId: string;
+  emailLocked?: boolean;
 }
 
 function invitationStatusToPersonStatus(
@@ -31,13 +32,13 @@ type EditTarget = {
   id: string;
   name: string | null;
   email: string;
-  role: string | null;
 };
 
 export function PeopleDataTable({
   members,
   invitations,
   organizationId,
+  emailLocked,
 }: PeopleDataTableProps) {
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
 
@@ -46,7 +47,6 @@ export function PeopleDataTable({
       kind: "member",
       id: m.id,
       userId: m.user.id,
-      userRole: m.user.role,
       name: m.user.name,
       email: m.user.email,
       role: m.role,
@@ -73,17 +73,19 @@ export function PeopleDataTable({
     return [...memberRows, ...invitationRows];
   }, [members, invitations]);
 
+  const openEditor = useCallback(
+    (person: Extract<Person, { kind: "member" }>) =>
+      setEditTarget({
+        id: person.userId,
+        name: person.name,
+        email: person.email,
+      }),
+    [],
+  );
+
   const columns = useMemo(
-    () =>
-      createPeopleColumns(organizationId, (person) =>
-        setEditTarget({
-          id: person.userId,
-          name: person.name,
-          email: person.email,
-          role: person.userRole,
-        }),
-      ),
-    [organizationId],
+    () => createPeopleColumns(organizationId, openEditor),
+    [organizationId, openEditor],
   );
 
   const { table } = useDataTable({
@@ -98,7 +100,13 @@ export function PeopleDataTable({
 
   return (
     <>
-      <DataTable table={table}>
+      <DataTable
+        table={table}
+        onRowClick={(row) => {
+          if (row.original.kind === "member") openEditor(row.original);
+        }}
+        isRowClickable={(row) => row.original.kind === "member"}
+      >
         <DataTableToolbar table={table}>
           <InviteMemberDialog organizationId={organizationId}>
             <Button size="sm">
@@ -110,6 +118,7 @@ export function PeopleDataTable({
       </DataTable>
       <EditUserDialog
         user={editTarget}
+        emailLocked={emailLocked}
         open={editTarget !== null}
         onOpenChange={(open) => {
           if (!open) setEditTarget(null);
