@@ -6,19 +6,28 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { connectStripeAction } from "@/features/creator-app/actions/connect-stripe";
 
-export function ConnectStripeButton({ label }: { label: string }) {
-  const { execute, isPending, hasSucceeded } = useAction(connectStripeAction, {
-    onSuccess: ({ data }) => {
-      if (data) window.location.assign(data.url);
-    },
-    onError: ({ error }) => {
-      toast.error(error.serverError ?? "Could not reach Stripe");
-    },
-  });
+export function ConnectStripeButton({
+  label,
+  className,
+}: {
+  label: string;
+  className?: string;
+}) {
+  const { executeAsync, isPending, hasSucceeded } =
+    useAction(connectStripeAction);
   const isBusy = isPending || hasSucceeded;
 
+  async function connect() {
+    const result = await executeAsync();
+    if (!result.data) {
+      toast.error(result.serverError ?? "Could not reach Stripe");
+      return;
+    }
+    window.location.assign(result.data.url);
+  }
+
   return (
-    <Button size="sm" onClick={() => execute()} disabled={isBusy}>
+    <Button size="sm" onClick={connect} disabled={isBusy} className={className}>
       {label}
       {isBusy ? <Loader2 className="animate-spin" /> : <ExternalLink />}
     </Button>

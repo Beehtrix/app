@@ -1,4 +1,8 @@
 import { expect, test } from "../fixtures";
+import {
+  setPasswordFromInvitation,
+  stubStripeHostedPages,
+} from "../helpers/creator-onboarding";
 import { prisma } from "../helpers/db";
 import { uniqueSuffix } from "../helpers/seed";
 import { addCreatorByEmail, waitForHydration } from "../helpers/ui";
@@ -6,9 +10,6 @@ import {
   connectAccountNotification,
   deliverConnectWebhook,
 } from "../helpers/webhooks";
-import { BASE_URL } from "../setup/sandbox";
-
-const PASSWORD = "Creator-Pass1!";
 
 test.describe("creator app", () => {
   test("an invited creator sets a password, connects Stripe and gets verified", async ({
@@ -27,32 +28,15 @@ test.describe("creator app", () => {
       where: { email },
       data: { name: "Sam Rivera" },
     });
-
-    const invitation = await prisma.verification.findFirstOrThrow({
-      where: {
-        identifier: { startsWith: "magic-link:" },
-        value: { contains: `"email":"${email}"` },
-      },
+    await prisma.channel.create({
+      data: { creatorId: creator.id, platform: "youtube", handle: "samrivera" },
     });
-    const token = invitation.identifier.slice("magic-link:".length);
 
-    const context = await browser.newContext({ baseURL: BASE_URL });
-    const creatorPage = await context.newPage();
-    await creatorPage.route("https://fake.stripe.local/**", (route) =>
-      route.fulfill({ contentType: "text/html", body: "Stripe onboarding" }),
+    const { context, creatorPage } = await setPasswordFromInvitation(
+      browser,
+      email,
     );
-
-    await creatorPage.goto(
-      `/api/auth/magic-link/verify?token=${token}&callbackURL=${encodeURIComponent("/set-password")}&errorCallbackURL=${encodeURIComponent("/invitation-expired")}`,
-    );
-    await waitForHydration(creatorPage);
-    await expect(creatorPage).toHaveURL(/\/set-password$/);
-    await expect(creatorPage.getByLabel("Email")).toHaveValue(email);
-    await expect(creatorPage.getByLabel("Email")).toBeDisabled();
-
-    await creatorPage.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await creatorPage.getByLabel("Confirm Password").fill(PASSWORD);
-    await creatorPage.getByRole("button", { name: "Set Password" }).click();
+    await stubStripeHostedPages(creatorPage);
 
     await expect(creatorPage).toHaveURL(/\/creator$/, { timeout: 15_000 });
     const main = creatorPage.getByRole("main");
