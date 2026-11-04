@@ -160,6 +160,22 @@ test.describe("tracked links", () => {
         filteredClickCount: 3,
       },
     });
+    await prisma.trackedLinkDailyClicks.createMany({
+      data: [
+        {
+          trackedLinkId: seeded.id,
+          day: new Date("2026-01-01T00:00:00.000Z"),
+          clickCount: 3,
+          filteredClickCount: 2,
+        },
+        {
+          trackedLinkId: seeded.id,
+          day: new Date("2026-01-02T00:00:00.000Z"),
+          clickCount: 2,
+          filteredClickCount: 1,
+        },
+      ],
+    });
 
     await page.goto(
       `/admin/campaigns/${scenario.campaign.campaignId}/deliverables/${deliverable.id}`,
@@ -191,6 +207,11 @@ test.describe("tracked links", () => {
     });
     expect(reset.slug).toBe(seeded.slug);
     expect(reset.destinationUrl).toBe("https://brand.test/counted");
+    expect(
+      await prisma.trackedLinkDailyClicks.count({
+        where: { trackedLinkId: seeded.id },
+      }),
+    ).toBe(0);
 
     await expect(main.getByText("0 clicks", { exact: true })).toBeVisible();
     await expect(
@@ -313,6 +334,14 @@ test.describe("tracked links", () => {
         slug: `zz${Math.random().toString(36).slice(2, 8)}`.slice(0, 8),
       },
     });
+    await prisma.trackedLinkDailyClicks.create({
+      data: {
+        trackedLinkId: original.id,
+        day: new Date("2026-01-01T00:00:00.000Z"),
+        clickCount: 1,
+        filteredClickCount: 1,
+      },
+    });
 
     await expect(
       prisma.trackedLink.create({
@@ -361,6 +390,11 @@ test.describe("tracked links", () => {
     expect(
       await prisma.trackedLink.count({
         where: { deliverableId: deliverable.id },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.trackedLinkDailyClicks.count({
+        where: { trackedLinkId: original.id },
       }),
     ).toBe(0);
 
