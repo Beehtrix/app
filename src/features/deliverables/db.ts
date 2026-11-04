@@ -136,7 +136,13 @@ export const getDeliverablePublicationContext = async (
       channelId: true,
       publishedAt: true,
       lineItem: {
-        select: { creatorId: true, campaign: { select: { status: true } } },
+        select: {
+          creatorId: true,
+          campaign: { select: { status: true } },
+          creator: {
+            select: { channels: { select: { id: true, platform: true } } },
+          },
+        },
       },
     },
   });
@@ -146,6 +152,7 @@ export const getDeliverablePublicationContext = async (
     publishedAt: deliverable.publishedAt,
     creatorId: deliverable.lineItem.creatorId,
     campaignStatus: deliverable.lineItem.campaign.status,
+    channels: deliverable.lineItem.creator.channels,
   };
 };
 

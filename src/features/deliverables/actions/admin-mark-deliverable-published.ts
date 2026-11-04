@@ -5,6 +5,7 @@ import {
   getDeliverablePublicationContext,
   markDeliverablePublished,
 } from "@/features/deliverables/db";
+import { resolveChannelForPostUrl } from "@/features/deliverables/post-url";
 import { markDeliverablePublishedSchema } from "@/features/deliverables/schema";
 import { canMarkPublished } from "@/features/deliverables/status";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
@@ -22,19 +23,21 @@ export const adminMarkDeliverablePublishedAction = adminActionClient
       );
     }
 
-    const channelId = ctx.channelId ?? parsedInput.channelId ?? null;
-    if (!channelId) {
-      throw new ActionError(
-        "Select the channel this deliverable was published on.",
+    if (parsedInput.channelId) {
+      const owned = await creatorOwnsChannel(
+        parsedInput.channelId,
+        ctx.creatorId,
       );
-    }
-
-    if (channelId !== ctx.channelId) {
-      const owned = await creatorOwnsChannel(channelId, ctx.creatorId);
       if (!owned) {
         throw new ActionError("That channel does not belong to this creator.");
       }
     }
+
+    const channelId =
+      parsedInput.channelId ??
+      resolveChannelForPostUrl(parsedInput.publishedUrl, ctx.channels)
+        .channelId;
+    if (!channelId) throw new ActionError("Pick a channel for this post");
 
     const publishedAt = ctx.publishedAt ?? new Date();
     await markDeliverablePublished(parsedInput.deliverableId, {

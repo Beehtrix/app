@@ -4,6 +4,7 @@ vi.mock("@/lib/safe-action");
 vi.mock("@/lib/prisma");
 
 import { adminMarkDeliverablePublishedAction } from "@/features/deliverables/actions/admin-mark-deliverable-published";
+import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { db } from "@/lib/prisma";
 import { setActor } from "@/test/actor";
 import { resolve } from "@/test/helpers";
@@ -16,6 +17,7 @@ function setDeliverable(
     creatorId?: string;
     publishedAt?: Date | null;
     campaignStatus?: string;
+    channels?: { id: string; platform: ChannelPlatform }[];
   } = {},
 ) {
   resolve(db.deliverable.findUnique, {
@@ -24,6 +26,7 @@ function setDeliverable(
     lineItem: {
       creatorId: overrides.creatorId ?? "crt_1",
       campaign: { status: overrides.campaignStatus ?? "active" },
+      creator: { channels: overrides.channels ?? [] },
     },
   });
 }
@@ -169,58 +172,178 @@ describe("adminMarkDeliverablePublishedAction", () => {
     });
   });
 
-  it("refuses to publish when no channel is set and none was picked", async () => {
-    setDeliverable({ channelId: null });
+  it("refuses a first save when no channel resolves and none was picked", async () => {
+    setDeliverable({
+      channels: [{ id: "chn_ig", platform: "instagram" }],
+    });
 
     const result = await adminMarkDeliverablePublishedAction({
       deliverableId: "del_1",
       publishedUrl: "https://youtube.com/watch?v=1",
     });
 
-    expect(result?.serverError).toBe(
-      "Select the channel this deliverable was published on.",
-    );
+    expect(result?.serverError).toBe("Pick a channel for this post");
     expect(db.deliverable.update).not.toHaveBeenCalled();
   });
 
-  it("publishes without a picked channel when the deliverable already has one", async () => {
-    setDeliverable({ channelId: "chn_existing" });
+  it("auto-resolves the channel from the url on a first save", async () => {
+    setDeliverable({
+      channels: [
+        { id: "chn_ig", platform: "instagram" },
+        { id: "chn_yt", platform: "youtube" },
+      ],
+    });
 
     const result = await adminMarkDeliverablePublishedAction({
       deliverableId: "del_1",
-      publishedUrl: "https://youtube.com/watch?v=1",
+      publishedUrl: "https://youtu.be/1",
     });
 
     expect(result?.data).toEqual({
       deliverableId: "del_1",
-      publishedUrl: "https://youtube.com/watch?v=1",
+      publishedUrl: "https://youtu.be/1",
       publishedAt: NOW,
-      channelId: "chn_existing",
+      channelId: "chn_yt",
     });
     expect(db.channel.findFirst).not.toHaveBeenCalled();
     expect(db.deliverable.update).toHaveBeenCalledWith({
       where: { id: "del_1" },
       data: {
-        publishedUrl: "https://youtube.com/watch?v=1",
+        publishedUrl: "https://youtu.be/1",
         publishedAt: NOW,
-        channelId: "chn_existing",
+        channelId: "chn_yt",
       },
     });
   });
 
-  it("keeps the channel already set on the deliverable over a picked one", async () => {
-    setDeliverable({ channelId: "chn_existing" });
+  it("prefers the picked channel over the resolved one on a first save", async () => {
+    setDeliverable({
+      channels: [
+        { id: "chn_yt", platform: "youtube" },
+        { id: "chn_1", platform: "instagram" },
+      ],
+    });
 
     await adminMarkDeliverablePublishedAction({
       deliverableId: "del_1",
       publishedUrl: "https://youtube.com/watch?v=1",
-      channelId: "chn_other",
+      channelId: "chn_1",
     });
 
     expect(db.deliverable.update).toHaveBeenCalledWith({
       where: { id: "del_1" },
-      data: expect.objectContaining({ channelId: "chn_existing" }),
+      data: expect.objectContaining({ channelId: "chn_1" }),
     });
+  });
+
+  it("re-resolves the channel on an edit when exactly one matches", async () => {
+    const originallyPublishedAt = new Date("2026-01-02T08:00:00.000Z");
+    setDeliverable({
+      channelId: "chn_yt",
+      publishedAt: originallyPublishedAt,
+      channels: [
+        { id: "chn_yt", platform: "youtube" },
+        { id: "chn_ig", platform: "instagram" },
+      ],
+    });
+
+    const result = await adminMarkDeliverablePublishedAction({
+      deliverableId: "del_1",
+      publishedUrl: "https://www.instagram.com/p/abc",
+    });
+
+    expect(result?.data).toMatchObject({
+      channelId: "chn_ig",
+      publishedAt: originallyPublishedAt,
+    });
+    expect(db.deliverable.update).toHaveBeenCalledWith({
+      where: { id: "del_1" },
+      data: {
+        publishedUrl: "https://www.instagram.com/p/abc",
+        publishedAt: originallyPublishedAt,
+        channelId: "chn_ig",
+      },
+    });
+  });
+
+  it.each([
+    ["no channel matches", [{ id: "chn_ig", platform: "instagram" }]],
+    [
+      "several channels match",
+      [
+        { id: "chn_yt_a", platform: "youtube" },
+        { id: "chn_yt_b", platform: "youtube" },
+      ],
+    ],
+  ] as const)("requires a picked channel on an edit when %s", async (_, channels) => {
+    setDeliverable({
+      channelId: "chn_existing",
+      publishedAt: new Date("2026-01-02T08:00:00.000Z"),
+      channels: [...channels],
+    });
+
+    const result = await adminMarkDeliverablePublishedAction({
+      deliverableId: "del_1",
+      publishedUrl: "https://youtube.com/watch?v=2",
+    });
+
+    expect(result?.serverError).toBe("Pick a channel for this post");
+    expect(db.deliverable.update).not.toHaveBeenCalled();
+  });
+
+  it("saves a picked channel on an edit and keeps the publication date", async () => {
+    const originallyPublishedAt = new Date("2026-01-02T08:00:00.000Z");
+    setDeliverable({
+      channelId: "chn_existing",
+      publishedAt: originallyPublishedAt,
+      channels: [
+        { id: "chn_existing", platform: "youtube" },
+        { id: "chn_1", platform: "substack" },
+        { id: "chn_2", platform: "substack" },
+      ],
+    });
+
+    const result = await adminMarkDeliverablePublishedAction({
+      deliverableId: "del_1",
+      publishedUrl: "https://example.substack.com/p/hello",
+      channelId: "chn_1",
+    });
+
+    expect(result?.data).toMatchObject({
+      channelId: "chn_1",
+      publishedAt: originallyPublishedAt,
+    });
+    expect(db.channel.findFirst).toHaveBeenCalledWith({
+      where: { id: "chn_1", creatorId: "crt_1" },
+      select: { id: true },
+    });
+    expect(db.deliverable.update).toHaveBeenCalledWith({
+      where: { id: "del_1" },
+      data: {
+        publishedUrl: "https://example.substack.com/p/hello",
+        publishedAt: originallyPublishedAt,
+        channelId: "chn_1",
+      },
+    });
+  });
+
+  it("refuses a foreign picked channel on an edit", async () => {
+    setDeliverable({
+      channelId: "chn_existing",
+      publishedAt: new Date("2026-01-02T08:00:00.000Z"),
+    });
+    resolve(db.channel.findFirst, null);
+
+    const result = await adminMarkDeliverablePublishedAction({
+      deliverableId: "del_1",
+      publishedUrl: "https://example.substack.com/p/hello",
+      channelId: "chn_foreign",
+    });
+
+    expect(result?.serverError).toBe(
+      "That channel does not belong to this creator.",
+    );
+    expect(db.deliverable.update).not.toHaveBeenCalled();
   });
 
   it("refuses a channel that belongs to another creator", async () => {
@@ -276,6 +399,7 @@ describe("adminMarkDeliverablePublishedAction", () => {
     setDeliverable({
       channelId: "chn_existing",
       publishedAt: originallyPublishedAt,
+      channels: [{ id: "chn_existing", platform: "youtube" }],
     });
 
     const result = await adminMarkDeliverablePublishedAction({
