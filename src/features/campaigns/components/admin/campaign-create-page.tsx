@@ -51,6 +51,7 @@ import {
   CampaignLineItemsTableEditable,
   type CampaignTableCreator,
 } from "@/features/campaigns/components/admin/campaign-line-items-table";
+import { PaymentTermsField } from "@/features/campaigns/components/admin/payment-terms-field";
 import {
   campaignInvoiceTotals,
   grossCents,
@@ -62,6 +63,7 @@ import {
 } from "@/features/campaigns/platform-fee";
 import {
   createCampaignSchema,
+  paymentTermsDaysSchema,
   platformFeePercentSchema,
 } from "@/features/campaigns/schema";
 import { brandHasStripeCustomer } from "@/features/campaigns/stripe-customer-gate";
@@ -95,6 +97,7 @@ export interface CampaignCreateBrand {
   stripeCustomerId: string | null;
   taxId: string | null;
   billingAddress: Address;
+  paymentTerms: number | null;
 }
 
 export interface CampaignCreateCreator {
@@ -114,6 +117,7 @@ const formSchema = createCampaignSchema.extend({
   status: z.enum(["draft", "active"]),
   platformFeeAmount: z.number().min(0),
   platformFeePercent: platformFeePercentSchema.nullable(),
+  paymentTermsDays: paymentTermsDaysSchema.nullable(),
   lineItems: z.array(
     z.object({
       description: z.string(),
@@ -135,6 +139,7 @@ function emptyDefaults(): FormValues {
     status: "draft",
     platformFeeAmount: 0,
     platformFeePercent: DEFAULT_PLATFORM_FEE_PERCENT,
+    paymentTermsDays: null,
     lineItems: [],
   };
 }
@@ -142,11 +147,15 @@ function emptyDefaults(): FormValues {
 interface CampaignCreatePageProps {
   brands: CampaignCreateBrand[];
   creators: CampaignCreateCreator[];
+  locale: string;
+  timeZone: string;
 }
 
 export function CampaignCreatePage({
   brands,
   creators,
+  locale,
+  timeZone,
 }: CampaignCreatePageProps) {
   const router = useRouter();
   const [pendingBrandSwap, setPendingBrandSwap] = React.useState<{
@@ -286,6 +295,7 @@ export function CampaignCreatePage({
         status: values.status,
         platformFeeAmount: values.platformFeeAmount,
         platformFeePercent: values.platformFeePercent,
+        paymentTermsDays: values.paymentTermsDays,
         lineItems: values.lineItems.length
           ? values.lineItems.map((li) => ({
               description: li.description,
@@ -324,12 +334,16 @@ export function CampaignCreatePage({
       });
       return;
     }
+    selectBrand(nextBrandId);
+  }
+
+  function selectBrand(nextBrandId: string) {
     form.setValue("brandId", nextBrandId, { shouldDirty: true });
   }
 
   function confirmBrandSwap() {
     if (!pendingBrandSwap) return;
-    form.setValue("brandId", pendingBrandSwap.brandId, { shouldDirty: true });
+    selectBrand(pendingBrandSwap.brandId);
     replace([]);
     setPendingBrandSwap(null);
     toast.success(
@@ -355,10 +369,7 @@ export function CampaignCreatePage({
           <p className="text-xs text-muted-foreground">Draft until created</p>
         </header>
 
-        <SectionShell
-          title="Details"
-          description="Name, brief, and an optional reference for your records."
-        >
+        <SectionShell title="Details">
           <FieldGroup>
             <Controller
               control={form.control}
@@ -411,6 +422,23 @@ export function CampaignCreatePage({
                 </Field>
               )}
             />
+            <Controller
+              control={form.control}
+              name="paymentTermsDays"
+              render={({ field, fieldState }) => (
+                <PaymentTermsField
+                  name={field.name}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  inputRef={field.ref}
+                  error={fieldState.error?.message}
+                  brand={selectedBrand}
+                  locale={locale}
+                  timeZone={timeZone}
+                />
+              )}
+            />
           </FieldGroup>
         </SectionShell>
 
@@ -418,132 +446,134 @@ export function CampaignCreatePage({
           title="Brand"
           description="Pick the customer for this campaign."
         >
-          {brands.length === 0 ? (
-            <div className="rounded-lg border border-dashed py-10 text-center">
-              <p className="text-sm font-medium">No brands yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Create one to start a campaign{" "}
-                <Link
-                  href="/admin/brands/new"
-                  className="text-foreground underline underline-offset-2"
-                >
-                  →
-                </Link>
-              </p>
-            </div>
-          ) : !selectedBrand ? (
-            <Controller
-              control={form.control}
-              name="brandId"
-              render={({ field }) => (
-                <Combobox
-                  items={brands}
-                  itemToStringValue={(b: CampaignCreateBrand) => b.id}
-                  itemToStringLabel={(b: CampaignCreateBrand) =>
-                    `${b.name} · ${b.currency}`
-                  }
-                  value={brands.find((b) => b.id === field.value) ?? null}
-                  onValueChange={(v) =>
-                    handleBrandChange(v ? (v as CampaignCreateBrand).id : "")
-                  }
-                >
-                  <ComboboxInput placeholder="Select a brand…" />
-                  <ComboboxContent>
-                    <ComboboxList>
-                      {(b: CampaignCreateBrand) => (
-                        <ComboboxItem key={b.id} value={b}>
-                          <span className="font-medium">{b.name}</span>
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            {b.currency}
-                          </span>
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                    <ComboboxEmpty>No brands match.</ComboboxEmpty>
-                  </ComboboxContent>
-                </Combobox>
-              )}
-            />
-          ) : (
-            <div className="rounded-lg border bg-muted/20 p-4">
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
-                    BRAND
-                  </p>
-                  <p className="text-sm font-medium">{selectedBrand.name}</p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {selectedBrand.slug}
-                  </p>
-                  <div className="flex items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        form.setValue("brandId", "", { shouldDirty: true });
-                        replace([]);
-                      }}
-                      className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    >
-                      Change brand
-                    </button>
-                    <Link
-                      href={`/admin/brands/${selectedBrand.organizationId}`}
-                      target="_blank"
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      View brand
-                      <ArrowUpRight className="size-3" />
-                    </Link>
+          <div className="space-y-6">
+            {brands.length === 0 ? (
+              <div className="rounded-lg border border-dashed py-10 text-center">
+                <p className="text-sm font-medium">No brands yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Create one to start a campaign{" "}
+                  <Link
+                    href="/admin/brands/new"
+                    className="text-foreground underline underline-offset-2"
+                  >
+                    →
+                  </Link>
+                </p>
+              </div>
+            ) : !selectedBrand ? (
+              <Controller
+                control={form.control}
+                name="brandId"
+                render={({ field }) => (
+                  <Combobox
+                    items={brands}
+                    itemToStringValue={(b: CampaignCreateBrand) => b.id}
+                    itemToStringLabel={(b: CampaignCreateBrand) =>
+                      `${b.name} · ${b.currency}`
+                    }
+                    value={brands.find((b) => b.id === field.value) ?? null}
+                    onValueChange={(v) =>
+                      handleBrandChange(v ? (v as CampaignCreateBrand).id : "")
+                    }
+                  >
+                    <ComboboxInput placeholder="Select a brand…" />
+                    <ComboboxContent>
+                      <ComboboxList>
+                        {(b: CampaignCreateBrand) => (
+                          <ComboboxItem key={b.id} value={b}>
+                            <span className="font-medium">{b.name}</span>
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {b.currency}
+                            </span>
+                          </ComboboxItem>
+                        )}
+                      </ComboboxList>
+                      <ComboboxEmpty>No brands match.</ComboboxEmpty>
+                    </ComboboxContent>
+                  </Combobox>
+                )}
+              />
+            ) : (
+              <div className="rounded-lg border bg-muted/20 p-4">
+                <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
+                      BRAND
+                    </p>
+                    <p className="text-sm font-medium">{selectedBrand.name}</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {selectedBrand.slug}
+                    </p>
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          form.setValue("brandId", "", { shouldDirty: true });
+                          replace([]);
+                        }}
+                        className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                      >
+                        Change brand
+                      </button>
+                      <Link
+                        href={`/admin/brands/${selectedBrand.organizationId}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        View brand
+                        <ArrowUpRight className="size-3" />
+                      </Link>
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
+                      BILLING ADDRESS
+                    </p>
+                    {selectedBrand.billingAddress ? (
+                      <div className="space-y-0.5 text-sm">
+                        <p>{selectedBrand.billingAddress.line1}</p>
+                        {selectedBrand.billingAddress.line2 ? (
+                          <p>{selectedBrand.billingAddress.line2}</p>
+                        ) : null}
+                        <p>
+                          {selectedBrand.billingAddress.city},{" "}
+                          {selectedBrand.billingAddress.state
+                            ? `${selectedBrand.billingAddress.state} `
+                            : ""}
+                          {selectedBrand.billingAddress.postalCode}
+                        </p>
+                        <p>{selectedBrand.billingAddress.country}</p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-destructive">
+                        No billing address
+                      </p>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
+                      TAX · STRIPE CUSTOMER
+                    </p>
+                    {selectedBrand.taxId ? (
+                      <p className="text-sm">{selectedBrand.taxId}</p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No tax ID</p>
+                    )}
+                    {selectedBrand.stripeCustomerId ? (
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {selectedBrand.stripeCustomerId}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
-                    BILLING ADDRESS
-                  </p>
-                  {selectedBrand.billingAddress ? (
-                    <div className="space-y-0.5 text-sm">
-                      <p>{selectedBrand.billingAddress.line1}</p>
-                      {selectedBrand.billingAddress.line2 ? (
-                        <p>{selectedBrand.billingAddress.line2}</p>
-                      ) : null}
-                      <p>
-                        {selectedBrand.billingAddress.city},{" "}
-                        {selectedBrand.billingAddress.state
-                          ? `${selectedBrand.billingAddress.state} `
-                          : ""}
-                        {selectedBrand.billingAddress.postalCode}
-                      </p>
-                      <p>{selectedBrand.billingAddress.country}</p>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-destructive">
-                      No billing address
-                    </p>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
-                    TAX · STRIPE CUSTOMER
-                  </p>
-                  {selectedBrand.taxId ? (
-                    <p className="text-sm">{selectedBrand.taxId}</p>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">No tax ID</p>
-                  )}
-                  {selectedBrand.stripeCustomerId ? (
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {selectedBrand.stripeCustomerId}
-                    </p>
-                  ) : null}
-                </div>
+                {brandBlocked && (
+                  <BrandStripeCustomerError
+                    organizationId={selectedBrand.organizationId}
+                  />
+                )}
               </div>
-              {brandBlocked && (
-                <BrandStripeCustomerError
-                  organizationId={selectedBrand.organizationId}
-                />
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </SectionShell>
 
         <SectionShell
@@ -551,7 +581,7 @@ export function CampaignCreatePage({
           description={
             selectedBrand
               ? `One row per creator engagement, billed in ${currency}. Tax comes from the brand.`
-              : "Pick a brand first — currency and tax come from the brand record."
+              : "Pick a brand first. Currency and tax come from the brand record."
           }
         >
           {!selectedBrand ? (

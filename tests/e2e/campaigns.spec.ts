@@ -606,6 +606,106 @@ test.describe("campaign lifecycle", () => {
     const row = await filterByName(page, campaign.name);
     await expect(row).toContainText(otherBrand.name);
   });
+
+  test("a draft created with empty payment terms stores no override, and clearing an override removes it", async ({
+    page,
+    stripe,
+  }) => {
+    const brand = await seedBrand({
+      paymentTerms: 21,
+      stripeCustomerId: await stripe.seedCustomer(),
+    });
+    const name = `E2E No Override ${uniqueSuffix()}`;
+
+    await page.goto("/admin/campaigns/new");
+    const termsInput = page.getByLabel("Payment terms (days)");
+    await expect(page.getByText(/^Estimated due date: /)).toHaveCount(0);
+
+    await page.getByLabel("Campaign name").fill(name);
+    await selectComboboxOption(
+      page,
+      "Select a brand…",
+      brand.name,
+      new RegExp(brand.name),
+    );
+
+    await expect(termsInput).toHaveValue("");
+    await expect(termsInput).toHaveAttribute("placeholder", "21");
+    await expect(page.getByText(/^Estimated due date: /)).toBeVisible();
+
+    const saveDraft = page.getByRole("button", { name: "Save draft" });
+    await expect(saveDraft).toBeEnabled();
+    await saveDraft.click();
+    await expect(page).toHaveURL(/\/admin\/campaigns\/[0-9a-f]{24}$/, {
+      timeout: 30_000,
+    });
+
+    const campaignId = new URL(page.url()).pathname.split("/").pop();
+    if (!campaignId) throw new Error("Missing campaign id in URL");
+
+    const created = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaignId },
+    });
+    expect(created.paymentTermsDays).toBeNull();
+
+    await expect(termsInput).toHaveValue("");
+    await termsInput.fill("21");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expectToast(page, "Campaign updated successfully");
+    const overridden = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaignId },
+    });
+    expect(overridden.paymentTermsDays).toBe(21);
+
+    await termsInput.fill("");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expectToast(page, "Campaign updated successfully");
+    const cleared = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaignId },
+    });
+    expect(cleared.paymentTermsDays).toBeNull();
+  });
+
+  test("a draft overrides the brand's payment terms, then locks them on activation", async ({
+    page,
+    stripe,
+  }) => {
+    const { campaign } = await seedBillableCampaign(stripe, {
+      brand: { paymentTerms: 45 },
+    });
+
+    await page.goto(`/admin/campaigns/${campaign.campaignId}`);
+
+    const termsInput = page.getByLabel("Payment terms (days)");
+    await expect(termsInput).toHaveValue("");
+    await expect(termsInput).toHaveAttribute("placeholder", "45");
+    const estimate = page.getByText(/^Estimated due date: /);
+    await expect(estimate).toBeVisible();
+    const brandEstimate = await estimate.textContent();
+
+    await termsInput.fill("7");
+    await expect(estimate).not.toHaveText(brandEstimate ?? "");
+
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expectToast(page, "Campaign updated successfully");
+
+    const saved = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaign.campaignId },
+    });
+    expect(saved.paymentTermsDays).toBe(7);
+
+    await page.getByRole("button", { name: "Activate campaign" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("7-day terms");
+    await dialog.getByRole("button", { name: "Activate", exact: true }).click();
+    await expectToast(page, "Campaign activated");
+
+    await page.goto(`/admin/campaigns/${campaign.campaignId}`);
+    await expect(statusBadge(page)).toHaveText("active");
+    await expect(page.getByLabel("Payment terms (days)")).toHaveCount(0);
+    await expect(page.getByText("7 days")).toBeVisible();
+    await expect(page.getByText("Due", { exact: true })).toBeVisible();
+  });
 });
 
 test.describe("draft invoice", () => {

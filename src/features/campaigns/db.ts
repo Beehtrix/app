@@ -207,6 +207,7 @@ export const getCampaignForDraftInvoice = async (id: string) => {
       name: true,
       referenceId: true,
       platformFeeAmount: true,
+      paymentTermsDays: true,
       platformFeePercent: true,
       status: true,
       brand: {
@@ -297,6 +298,9 @@ export const createCampaign = async (
       ...(typeof campaignData.platformFeePercent === "number" && {
         platformFeePercent: campaignData.platformFeePercent,
       }),
+      ...(typeof campaignData.paymentTermsDays === "number" && {
+        paymentTermsDays: campaignData.paymentTermsDays,
+      }),
       ...(lineItems &&
         lineItems.length > 0 && {
           lineItems: {
@@ -335,7 +339,8 @@ export const updateCampaign = async (
     data.referenceId !== undefined ||
     data.lineItems !== undefined ||
     data.platformFeeAmount !== undefined ||
-    data.platformFeePercent !== undefined;
+    data.platformFeePercent !== undefined ||
+    data.paymentTermsDays !== undefined;
   if (touchesLockedFields && existing.status !== "draft") {
     return { kind: "locked" as const };
   }
@@ -381,6 +386,9 @@ export const updateCampaign = async (
   }
   if (data.platformFeePercent !== undefined) {
     scalarData.platformFeePercent = data.platformFeePercent;
+  }
+  if (data.paymentTermsDays !== undefined) {
+    scalarData.paymentTermsDays = data.paymentTermsDays;
   }
   if (Object.keys(scalarData).length > 0) {
     operations.push(db.campaign.update({ where: { id }, data: scalarData }));

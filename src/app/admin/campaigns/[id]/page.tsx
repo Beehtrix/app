@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EntityHeader } from "@/components/shared/admin/shared/entity-header";
 import { BreadcrumbOverride } from "@/components/shared/navigation/breadcrumb-context";
-import { DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { getAllBrands } from "@/features/brands/db";
 import { deriveBrandVatTreatment } from "@/features/brands/vat-treatment";
@@ -37,6 +36,7 @@ import {
   getInvoiceSummaryByCampaignId,
   getVoidedInvoicesForCampaign,
 } from "@/features/invoices/db";
+import { paymentTermsDaysFor } from "@/features/invoices/payment-terms";
 import {
   getPayoutsByCampaignId,
   toEnrichedPayouts,
@@ -47,7 +47,7 @@ import { deriveVatTreatment } from "@/features/self-billed-invoices/vat-treatmen
 import { requireAdmin } from "@/lib/auth-helpers";
 import { formatDate } from "@/lib/format";
 import { getRatesForBase } from "@/lib/fx";
-import { getLocale } from "@/lib/locale";
+import { getLocale, getTimeZone } from "@/lib/locale";
 
 export default async function CampaignDetailPage({
   params,
@@ -58,9 +58,10 @@ export default async function CampaignDetailPage({
 
   const { id } = await params;
 
-  const [campaign, locale] = await Promise.all([
+  const [campaign, locale, timeZone] = await Promise.all([
     getAdminCampaignWithRelations(id),
     getLocale(),
+    getTimeZone(),
   ]);
 
   if (!campaign) {
@@ -69,8 +70,7 @@ export default async function CampaignDetailPage({
 
   const isDraft = campaign.status === "draft";
   const brandName = campaign.brand.organization.name;
-  const paymentTerms =
-    campaign.brand.paymentTerms ?? DEFAULT_PAYMENT_TERMS_DAYS;
+  const paymentTerms = paymentTermsDaysFor(campaign, campaign.brand);
   const brandVatTreatment = deriveBrandVatTreatment(campaign.brand);
 
   const campaignSummary = {
@@ -179,8 +179,9 @@ export default async function CampaignDetailPage({
           }))}
           fxRates={fxRates}
           brandName={brandName}
-          paymentTerms={paymentTerms}
           invoiceTotal={draftTotals.invoiceTotal}
+          locale={locale}
+          timeZone={timeZone}
           brandVatTreatment={brandVatTreatment}
         />
         {voidedInvoices.length > 0 && (
@@ -339,6 +340,9 @@ export default async function CampaignDetailPage({
                     <InvoiceFacts
                       referenceId={campaign.referenceId}
                       paymentTermsDays={paymentTerms}
+                      dueDate={invoice?.stripeInvoiceDueDate ?? null}
+                      paid={invoice?.stripeInvoiceStatus === "paid"}
+                      locale={locale}
                     />
                   ),
                 }}

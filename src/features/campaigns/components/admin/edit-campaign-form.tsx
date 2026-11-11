@@ -40,7 +40,6 @@ import {
   StickyFooter,
   StickyFooterStatus,
 } from "@/components/ui/sticky-footer";
-import { DEFAULT_PAYMENT_TERMS_DAYS } from "@/config/money";
 import type { getAllBrands } from "@/features/brands/db";
 import type { BrandVatTreatment } from "@/features/brands/vat-treatment";
 import {
@@ -53,9 +52,14 @@ import {
   type CampaignTableCreator,
 } from "@/features/campaigns/components/admin/campaign-line-items-table";
 import { DeleteDraftDialog } from "@/features/campaigns/components/admin/delete-draft-dialog";
-import { updateCampaignSchema } from "@/features/campaigns/schema";
+import { PaymentTermsField } from "@/features/campaigns/components/admin/payment-terms-field";
+import {
+  paymentTermsDaysSchema,
+  updateCampaignSchema,
+} from "@/features/campaigns/schema";
 import { brandHasStripeCustomer } from "@/features/campaigns/stripe-customer-gate";
 import { useCampaignFxRates } from "@/features/campaigns/use-campaign-fx-rates";
+import { paymentTermsDaysFor } from "@/features/invoices/payment-terms";
 import type { Campaign } from "@/generated/prisma/client";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { formatCurrency } from "@/lib/format";
@@ -69,6 +73,7 @@ type BrandWithOrg = {
 const schema = updateCampaignSchema.extend({
   brandId: z.string(),
   id: z.string(),
+  paymentTermsDays: paymentTermsDaysSchema.nullable(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -85,9 +90,10 @@ interface EditCampaignFormProps {
   }[];
   fxRates: Record<string, number> | null;
   brandName: string;
-  paymentTerms: number;
   invoiceTotal: number;
   brandVatTreatment: BrandVatTreatment;
+  locale: string;
+  timeZone: string;
 }
 
 const FORM_ID = "edit-campaign-form";
@@ -99,9 +105,10 @@ export function EditCampaignForm({
   lineItems,
   fxRates,
   brandName,
-  paymentTerms,
   invoiceTotal,
   brandVatTreatment,
+  locale,
+  timeZone,
 }: EditCampaignFormProps) {
   const defaultValues: FormValues = React.useMemo(
     () => ({
@@ -113,6 +120,7 @@ export function EditCampaignForm({
       referenceId: initialData.referenceId || "",
       platformFeeAmount: toMajor(initialData.platformFeeAmount),
       platformFeePercent: initialData.platformFeePercent,
+      paymentTermsDays: initialData.paymentTermsDays,
       lineItems: lineItems.map((li) => ({
         id: li.id,
         description: li.description,
@@ -141,9 +149,11 @@ export function EditCampaignForm({
   );
   const currency = selectedBrand?.currency ?? initialData.currency;
   const selectedBrandName = selectedBrand?.name ?? brandName;
-  const selectedPaymentTerms = selectedBrand
-    ? (selectedBrand.paymentTerms ?? DEFAULT_PAYMENT_TERMS_DAYS)
-    : paymentTerms;
+  const termsBrand = selectedBrand ?? initialData.brand;
+  const effectivePaymentTerms = paymentTermsDaysFor(
+    { paymentTermsDays: form.watch("paymentTermsDays") },
+    termsBrand,
+  );
   const vatTreatment = selectedBrand?.vatTreatment ?? brandVatTreatment;
   const savedCurrency = currency === initialData.currency;
   const liveFxRates = useCampaignFxRates(savedCurrency ? null : currency);
@@ -292,6 +302,24 @@ export function EditCampaignForm({
                   </Field>
                 )}
               />
+
+              <Controller
+                control={form.control}
+                name="paymentTermsDays"
+                render={({ field, fieldState }) => (
+                  <PaymentTermsField
+                    name={field.name}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    inputRef={field.ref}
+                    error={fieldState.error?.message}
+                    brand={termsBrand}
+                    locale={locale}
+                    timeZone={timeZone}
+                  />
+                )}
+              />
             </FieldGroup>
           </FieldSet>
         </SectionShell>
@@ -356,7 +384,7 @@ export function EditCampaignForm({
           campaignId={initialData.id}
           brandId={initialData.brandId}
           brandName={selectedBrandName}
-          paymentTerms={selectedPaymentTerms}
+          paymentTerms={effectivePaymentTerms}
           invoiceTotal={invoiceTotal}
           currency={currency}
         />
