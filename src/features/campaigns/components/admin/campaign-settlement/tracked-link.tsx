@@ -197,7 +197,7 @@ export function TrackedLink({
     <LabeledRow
       label="Short link"
       end={
-        <div className="flex items-center gap-1">
+        <>
           <InlineEditPopover
             title="Edit destination URL"
             ariaLabel={`Edit short link destination for ${creatorName}`}
@@ -211,13 +211,13 @@ export function TrackedLink({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="-my-2 shrink-0 text-muted-foreground hover:text-destructive"
+            className="shrink-0 text-muted-foreground hover:text-destructive"
             aria-label={`Delete short link for ${creatorName}`}
             onClick={() => setDeleteOpen(true)}
           >
             <Trash2 className="size-3.5" />
           </Button>
-        </div>
+        </>
       }
     >
       <div className="flex items-center gap-1">
@@ -230,36 +230,34 @@ export function TrackedLink({
           className="-my-1"
         />
       </div>
-      <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-        {shownClicks.tracked && (
-          <>
-            <ClicksCount clicks={shownClicks} className="shrink-0" />
-            {shownClicks.clicks + shownClicks.excluded > 0 && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="-my-2 shrink-0 text-muted-foreground hover:text-foreground"
-                aria-label={`Reset clicks for ${creatorName}`}
-                onClick={() => setResetOpen(true)}
-              >
-                <RotateCcw className="size-3.5" />
-              </Button>
-            )}
-            <span aria-hidden className="shrink-0">
-              ·
-            </span>
-          </>
-        )}
-        <span className="shrink-0">points to</span>
+      {shownClicks.tracked && (
+        <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          <ClicksCount clicks={shownClicks} className="shrink-0" />
+          {shownClicks.clicks + shownClicks.excluded > 0 && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="-my-2 shrink-0 text-muted-foreground hover:text-foreground"
+              aria-label={`Reset clicks for ${creatorName}`}
+              onClick={() => setResetOpen(true)}
+            >
+              <RotateCcw className="size-3.5" />
+            </Button>
+          )}
+        </div>
+      )}
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+        points to{" "}
         <a
           href={destination}
+          title={destination}
           target="_blank"
           rel="noreferrer"
-          className="truncate underline-offset-4 hover:text-foreground hover:underline"
+          className="underline-offset-4 hover:text-foreground hover:underline"
         >
           {destination}
         </a>
-      </div>
+      </p>
       <TrackedLinkDestinationDialog
         open={pendingDestination !== null}
         onOpenChange={(open) => {

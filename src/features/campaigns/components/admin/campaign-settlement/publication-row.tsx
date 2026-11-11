@@ -13,6 +13,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  detectPlatformFromPostUrl,
+  formatPostUrlText,
+} from "@/features/deliverables/post-url";
 import type {
   DeliverablePublication,
   PublicationChannel,
@@ -20,15 +24,6 @@ import type {
 import { formatDate } from "@/lib/format";
 import { LabeledRow } from "./labeled-row";
 import { PostUrlForm, type SavedPublication } from "./post-url-form";
-
-function shortenUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.host.replace(/^www\./, "")}${parsed.pathname === "/" ? "" : parsed.pathname}`;
-  } catch {
-    return url;
-  }
-}
 
 export function PublicationRow({
   deliverableId,
@@ -83,6 +78,7 @@ export function PublicationRow({
   }
 
   const { channel } = current;
+  const platform = detectPlatformFromPostUrl(current.url) ?? channel?.platform;
 
   return (
     <LabeledRow
@@ -94,9 +90,9 @@ export function PublicationRow({
             <PopoverTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 aria-label={`Edit ${creatorName}'s publication`}
-                className="-my-1.5 text-muted-foreground hover:text-foreground"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
               >
                 <Pencil className="size-3.5" />
               </Button>
@@ -121,37 +117,38 @@ export function PublicationRow({
         href={current.url}
         target="_blank"
         rel="noreferrer"
-        className="text-[15px] font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline"
+        title={current.url}
+        className="flex w-fit max-w-full items-start gap-0.5 text-sm font-medium underline-offset-4 hover:underline"
       >
-        {shortenUrl(current.url)}
-        <ArrowUpRight className="ml-0.5 inline size-3.5 align-[-2px] text-muted-foreground" />
+        <span className="line-clamp-2 min-w-0 break-all">
+          {formatPostUrlText(current.url)}
+        </span>
+        <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
       </a>
-      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
-        {channel && (
-          <span className="flex items-center gap-1.5">
-            <span
-              role="img"
-              aria-label={PLATFORM_LABELS[channel.platform]}
-              className="flex"
-            >
-              <PlatformIcon platform={channel.platform} size={14} />
+      <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+        {channel && platform && (
+          <>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                role="img"
+                aria-label={PLATFORM_LABELS[platform]}
+                className="flex shrink-0"
+              >
+                <PlatformIcon platform={platform} size={14} />
+              </span>
+              <ChannelHandleLink
+                platform={channel.platform}
+                handle={channel.handle}
+                url={channel.url}
+              />
             </span>
-            <ChannelHandleLink
-              platform={channel.platform}
-              handle={channel.handle}
-              url={channel.url}
-            />
-          </span>
+            <span aria-hidden>·</span>
+          </>
         )}
-        <span className="whitespace-nowrap">
-          {channel && (
-            <span aria-hidden className="mr-2">
-              ·
-            </span>
-          )}
+        <span className="shrink-0">
           Published {formatDate(current.publishedAt)}
         </span>
-      </p>
+      </div>
     </LabeledRow>
   );
 }
