@@ -40,6 +40,8 @@ interface MoneyInputProps {
   ref?: React.Ref<HTMLInputElement>;
   currencySymbol: string;
   className?: string;
+  disabled?: boolean;
+  "aria-label"?: string;
 }
 
 export function MoneyInput({
@@ -50,6 +52,8 @@ export function MoneyInput({
   ref,
   currencySymbol,
   className,
+  disabled,
+  "aria-label": ariaLabel,
 }: MoneyInputProps) {
   const [raw, setRaw] = useState(() => (value ? String(value) : ""));
   const [prevValue, setPrevValue] = useState(value);
@@ -60,7 +64,7 @@ export function MoneyInput({
   }
   const padding = decimalsPadding(raw);
   return (
-    <InputGroup className={cn("w-auto", className)}>
+    <InputGroup className={cn("w-auto", className)} data-disabled={disabled}>
       <InputGroupAddon>{currencySymbol}</InputGroupAddon>
       <InputGroupInput
         type="text"
@@ -79,6 +83,8 @@ export function MoneyInput({
         }}
         name={name}
         ref={ref}
+        aria-label={ariaLabel}
+        disabled={disabled}
         placeholder="0.00"
         className={cn(
           "w-auto flex-none field-sizing-content text-right text-sm tabular-nums",

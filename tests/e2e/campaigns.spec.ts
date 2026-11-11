@@ -64,6 +64,7 @@ async function createDraftWithStripeInvoiceThroughUi(
     brand.name,
     new RegExp(brand.name),
   );
+  await page.getByLabel("Platform fee percentage").fill("");
   await page.getByRole("button", { name: "Add line" }).click();
   await selectComboboxOption(
     page,
@@ -156,6 +157,82 @@ test.describe("campaign lifecycle", () => {
     expect(await stripe.requestCount(STRIPE_ROUTES.sendInvoice)).toBe(1);
   });
 
+  test("a new draft charges a 25% platform fee that follows the line items", async ({
+    page,
+    stripe,
+  }) => {
+    const customerId = await stripe.seedCustomer();
+    const brand = await seedBrand({ stripeCustomerId: customerId });
+    const creator = await seedCreatorWithVerifiedConnect(stripe);
+    const name = `E2E Percent Fee ${uniqueSuffix()}`;
+
+    await page.goto("/admin/campaigns/new");
+    await page.getByLabel("Campaign name").fill(name);
+    await selectComboboxOption(
+      page,
+      "Select a brand…",
+      brand.name,
+      new RegExp(brand.name),
+    );
+
+    const percentInput = page.getByLabel("Platform fee percentage");
+    const feeInput = page.getByLabel("Platform fee amount");
+    await expect(percentInput).toHaveValue("25");
+    await expect(feeInput).toBeDisabled();
+
+    await page.getByRole("button", { name: "Add line" }).click();
+    await selectComboboxOption(
+      page,
+      "Select creator",
+      creator.name,
+      new RegExp(creator.name),
+    );
+    const row = page
+      .locator("tbody tr")
+      .filter({ has: page.getByPlaceholder("Select creator") })
+      .first();
+    await row.getByPlaceholder("e.g. YouTube integration").fill("Launch reel");
+    const amountInput = row.getByPlaceholder("0.00");
+    await amountInput.fill("400");
+    await expect(amountInput).toHaveValue("400");
+
+    await expect(feeInput).toHaveValue("100");
+
+    await percentInput.fill("10");
+    await expect(feeInput).toHaveValue("40");
+
+    const saveDraft = page.getByRole("button", { name: "Save draft" });
+    await expect(saveDraft).toBeEnabled();
+    await saveDraft.click();
+    await expect(page).toHaveURL(/\/admin\/campaigns\/[0-9a-f]{24}$/, {
+      timeout: 30_000,
+    });
+
+    const campaignId = new URL(page.url()).pathname.split("/").pop();
+    if (!campaignId) throw new Error("Missing campaign id in URL");
+    const draft = await prisma.campaign.findUniqueOrThrow({
+      where: { id: campaignId },
+    });
+    expect(draft.platformFeePercent).toBe(10);
+    expect(draft.platformFeeAmount).toBe(4_000);
+
+    await expect(percentInput).toHaveValue("10");
+    await expect(feeInput).toBeDisabled();
+
+    await percentInput.fill("");
+    await expect(feeInput).toBeEnabled();
+    await expect(feeInput).toHaveValue("");
+    await feeInput.fill("55");
+    await expect(percentInput).toBeDisabled();
+    await expect(percentInput).toHaveValue("");
+
+    await feeInput.fill("");
+    await expect(percentInput).toBeEnabled();
+    await percentInput.fill("20");
+    await expect(feeInput).toBeDisabled();
+    await expect(feeInput).toHaveValue("80");
+  });
+
   test("saves a fee-only draft but refuses to activate it without a creator line item", async ({
     page,
     stripe,
@@ -175,7 +252,8 @@ test.describe("campaign lifecycle", () => {
 
     await expect(page.getByRole("button", { name: "Add line" })).toBeVisible();
 
-    const feeInput = page.getByPlaceholder("0.00");
+    await page.getByLabel("Platform fee percentage").fill("");
+    const feeInput = page.getByLabel("Platform fee amount");
     await feeInput.fill("100");
     await expect(feeInput).toHaveValue("100");
 

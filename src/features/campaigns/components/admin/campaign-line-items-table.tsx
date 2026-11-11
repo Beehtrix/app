@@ -1,7 +1,7 @@
 "use client";
 
 import { CornerDownRight, Plus, Trash2 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import {
   type Control,
   Controller,
@@ -9,9 +9,13 @@ import {
   type FieldValues,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
+  useController,
   useWatch,
 } from "react-hook-form";
-import { MoneyInputController } from "@/components/shared/money-input";
+import {
+  MoneyInput,
+  MoneyInputController,
+} from "@/components/shared/money-input";
 import { PlatformIcon } from "@/components/shared/platform-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,20 +28,31 @@ import {
   ComboboxSeparator,
 } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import { InputGroupAddon } from "@/components/ui/input-group";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { getCurrencySymbol } from "@/config/currencies";
 import type { BrandVatTreatment } from "@/features/brands/vat-treatment";
 import {
   campaignInvoiceTotals,
   grossCents,
+  lineItemsSubtotalCents,
   NL_VAT_RATE_PERCENT,
   vatCents,
 } from "@/features/campaigns/invoice-totals";
+import {
+  percentFromText,
+  platformFeeAmountAfterPercentChange,
+  platformFeeCents,
+  platformFeeFieldsDisabled,
+} from "@/features/campaigns/platform-fee";
 import type { VatTreatment } from "@/features/self-billed-invoices/vat-treatment";
 import type { ChannelPlatform } from "@/generated/prisma/enums";
 import { formatCurrency } from "@/lib/format";
 import { estimateInCreatorCurrency } from "@/lib/fx-estimate";
-import { toCents } from "@/lib/money";
+import { toCents, toMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 export interface CampaignTableCreator {
@@ -240,6 +255,63 @@ function EstimateLine({
   );
 }
 
+function percentFromRaw(raw: string) {
+  return raw === "" ? null : Number(raw) || 0;
+}
+
+const FEE_BOX_DISABLED =
+  "data-[disabled=true]:bg-muted data-[disabled=true]:shadow-none dark:data-[disabled=true]:bg-input/80 [&_input:disabled]:text-muted-foreground [&_input:disabled]:opacity-100 [&_[data-slot=input-group-addon]]:opacity-100!";
+
+function PercentInput({
+  value,
+  onChange,
+  onBlur,
+  disabled,
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  onBlur: () => void;
+  disabled: boolean;
+}) {
+  const [raw, setRaw] = useState(() => (value === null ? "" : String(value)));
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (percentFromRaw(raw) !== value)
+      setRaw(value === null ? "" : String(value));
+  }
+  return (
+    <InputGroup
+      className={cn("w-19 shrink-0", FEE_BOX_DISABLED)}
+      data-disabled={disabled}
+    >
+      <InputGroupInput
+        type="text"
+        inputMode="decimal"
+        aria-label="Platform fee percentage"
+        value={raw}
+        onChange={(e) => {
+          const next = e.target.value.replace(",", ".");
+          const percent = next === "" ? null : percentFromText(next);
+          if (next !== "" && percent === null) return;
+          setRaw(next);
+          onChange(percent);
+        }}
+        onBlur={onBlur}
+        disabled={disabled}
+        placeholder={disabled ? undefined : "0"}
+        className="min-w-0 pr-0! pl-0 text-right text-sm tabular-nums"
+      />
+      <InputGroupAddon
+        align="inline-end"
+        className="pr-2.5 pl-px font-normal text-muted-foreground"
+      >
+        %
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
 function Th({
   children,
   align = "left",
@@ -284,21 +356,44 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
     (useWatch({ control, name: "lineItems" }) as
       | LineItemFormValue[]
       | undefined) ?? [];
-  const platformFeeValue =
-    (useWatch({ control, name: "platformFeeAmount" }) as number | undefined) ??
-    0;
-
-  const totals = campaignInvoiceTotals({
-    lines: lineItemsValue.map((li) => ({
-      amountCents: toCents(Number(li.amount) || 0),
-      vatTreatment:
-        creators.find((c) => c.id === li.creatorId)?.vatTreatment ?? "none",
-    })),
-    platformFeeAmount: toCents(Number(platformFeeValue) || 0),
+  const { field: feeAmountField } = useController({
+    control,
+    name: "platformFeeAmount",
   });
+  const { field: feePercentField } = useController({
+    control,
+    name: "platformFeePercent",
+  });
+  const feePercent =
+    typeof feePercentField.value === "number" ? feePercentField.value : null;
+
+  const lines = lineItemsValue.map((li) => ({
+    amountCents: toCents(Number(li.amount) || 0),
+    vatTreatment:
+      creators.find((c) => c.id === li.creatorId)?.vatTreatment ?? "none",
+  }));
+  const subtotalCents = lineItemsSubtotalCents(lines);
+  const feeCents = platformFeeCents({
+    subtotalCents,
+    platformFeePercent: feePercent,
+    platformFeeAmount: toCents(Number(feeAmountField.value) || 0),
+  });
+  const totals = campaignInvoiceTotals({ lines, platformFeeAmount: feeCents });
   const brandVat = vatCents(totals.total, brandVatTreatment);
   const gross = grossCents(totals.total, brandVatTreatment);
   const currencySymbol = getCurrencySymbol(campaignCurrency);
+
+  const feeDisabled = platformFeeFieldsDisabled({
+    percent: feePercent,
+    amountCents: feeCents,
+  });
+
+  function changeFeePercent(percent: number | null) {
+    feeAmountField.onChange(
+      toMajor(platformFeeAmountAfterPercentChange(percent, feeCents)),
+    );
+    feePercentField.onChange(percent);
+  }
 
   return (
     <div className="rounded-lg border">
@@ -306,7 +401,7 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
         <colgroup>
           <col className="w-[36%]" />
           <col />
-          <col className="w-[200px]" />
+          <col className="w-[216px]" />
         </colgroup>
         <thead className="border-b text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">
           <tr>
@@ -418,11 +513,26 @@ export function CampaignLineItemsTableEditable<T extends FieldValues>(
               Platform fee
             </td>
             <td className="px-3 pt-2 pb-1 align-middle">
-              <div className="flex justify-end">
-                <MoneyInputController
-                  control={control}
-                  name="platformFeeAmount"
+              <div className="flex items-center justify-end gap-1.5">
+                <PercentInput
+                  value={feePercent}
+                  onChange={changeFeePercent}
+                  onBlur={feePercentField.onBlur}
+                  disabled={feeDisabled.percent}
+                />
+                <MoneyInput
+                  value={toMajor(feeCents)}
+                  onChange={feeAmountField.onChange}
+                  onBlur={feeAmountField.onBlur}
+                  name={feeAmountField.name}
+                  ref={feeAmountField.ref}
+                  aria-label="Platform fee amount"
                   currencySymbol={currencySymbol}
+                  className={cn(
+                    "w-27 shrink-0 [&_input]:flex-1",
+                    FEE_BOX_DISABLED,
+                  )}
+                  disabled={feeDisabled.amount}
                 />
               </div>
             </td>
