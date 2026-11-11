@@ -27,6 +27,7 @@ import { buildSettlementTotals } from "@/features/campaigns/components/admin/cam
 import type { SettlementRow } from "@/features/campaigns/components/admin/campaign-settlement/types";
 import { EditCampaignForm } from "@/features/campaigns/components/admin/edit-campaign-form";
 import { getAdminCampaignWithRelations } from "@/features/campaigns/db";
+import { campaignDisplayStatus } from "@/features/campaigns/display-status";
 import {
   getCreatorsForCampaignCreate,
   verifiedCreatorsOnly,
@@ -69,6 +70,7 @@ export default async function CampaignDetailPage({
   }
 
   const isDraft = campaign.status === "draft";
+  const isArchived = campaign.archivedAt != null;
   const brandName = campaign.brand.organization.name;
   const paymentTerms = paymentTermsDaysFor(campaign, campaign.brand);
   const brandVatTreatment = deriveBrandVatTreatment(campaign.brand);
@@ -91,7 +93,10 @@ export default async function CampaignDetailPage({
   ) => (
     <EntityHeader
       name={campaign.name}
-      status={campaign.status}
+      status={campaignDisplayStatus({
+        status: campaign.status,
+        archived: isArchived,
+      })}
       fact={
         <Link
           href={`/admin/brands/${campaign.brand.organizationId}`}
@@ -106,6 +111,7 @@ export default async function CampaignDetailPage({
           campaignId={campaign.id}
           campaignStatus={campaign.status}
           brandId={campaign.brandId}
+          archived={isArchived}
           stripeInvoiceUrl={invoice?.stripeDashboardUrl ?? null}
           invoice={
             invoice

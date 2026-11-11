@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertTriangle, CopyPlus, MoreVertical, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
+  CopyPlus,
+  MoreVertical,
+  Trash2,
+} from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,6 +33,7 @@ import {
   adminDeleteCampaignAction,
   adminDuplicateCampaignAction,
 } from "@/features/campaigns/actions";
+import { useSetCampaignArchived } from "@/features/campaigns/components/admin/use-set-campaign-archived";
 import { awaitRedirect } from "@/lib/await-redirect";
 
 interface CampaignRowMenuProps {
@@ -33,6 +41,7 @@ interface CampaignRowMenuProps {
   brandId: string;
   campaignName: string;
   isDraft: boolean;
+  archived: boolean;
 }
 
 export function CampaignRowMenu({
@@ -40,6 +49,7 @@ export function CampaignRowMenu({
   brandId,
   campaignName,
   isDraft,
+  archived,
 }: CampaignRowMenuProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -63,7 +73,10 @@ export function CampaignRowMenu({
     },
   });
 
-  const isPending = duplicate.isPending || deleteAction.isPending;
+  const archive = useSetCampaignArchived(campaignId);
+
+  const isPending =
+    duplicate.isPending || deleteAction.isPending || archive.isPending;
 
   return (
     <div className="flex justify-end">
@@ -111,6 +124,12 @@ export function CampaignRowMenu({
             <CopyPlus />
             Duplicate
           </DropdownMenuItem>
+          {!isDraft && (
+            <DropdownMenuItem onSelect={() => archive.setArchived(!archived)}>
+              {archived ? <ArchiveRestore /> : <Archive />}
+              {archived ? "Unarchive" : "Archive"}
+            </DropdownMenuItem>
+          )}
           {isDraft && (
             <DropdownMenuItem
               variant="destructive"

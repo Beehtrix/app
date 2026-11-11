@@ -34,7 +34,7 @@ export function EntityHeader({
           </h1>
           {titleAction}
           {status && (
-            <span data-testid="detail-status">
+            <span data-testid="detail-status" className="flex">
               <StatusBadge status={status} />
             </span>
           )}

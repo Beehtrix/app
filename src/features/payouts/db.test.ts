@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { toEnrichedPayout, toEnrichedPayouts } from "./db";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/prisma");
+
+import { db } from "@/lib/prisma";
+import { resolve } from "@/test/helpers";
+import {
+  getPendingPayoutsSummary,
+  toEnrichedPayout,
+  toEnrichedPayouts,
+} from "./db";
 
 type PayoutRow = Parameters<typeof toEnrichedPayout>[0];
 
@@ -263,5 +272,22 @@ describe("toEnrichedPayouts", () => {
     expect(() =>
       toEnrichedPayouts([buildPayout(), buildPayout({ lineItem: null })]),
     ).toThrow(/has no creator linked via line item/);
+  });
+});
+
+describe("getPendingPayoutsSummary", () => {
+  it("keeps the pending payouts of archived campaigns in the summary", async () => {
+    resolve(db.payout.findMany, [
+      { currency: "eur", lineItem: { amount: 40_000 } },
+    ]);
+
+    const summary = await getPendingPayoutsSummary();
+
+    expect(
+      vi.mocked(db.payout.findMany).mock.calls[0][0]?.where?.campaign,
+    ).toEqual({
+      invoices: { some: { stripeInvoiceStatus: "paid" } },
+    });
+    expect(summary).toMatchObject({ count: 1, total: 40_000, currency: "EUR" });
   });
 });

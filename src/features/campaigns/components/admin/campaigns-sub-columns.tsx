@@ -5,13 +5,19 @@ import { Text } from "lucide-react";
 import Link from "next/link";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { StatusBadge } from "@/components/shared/status-badge";
+import {
+  ARCHIVED_DISPLAY_STATUS,
+  campaignDisplayStatus,
+} from "@/features/campaigns/display-status";
 import { formatDate } from "@/lib/format";
+import { matchesCampaignStatusFilter } from "./campaign-status-filter";
 
 interface Campaign {
   id: string;
   name: string;
   status: string;
   createdAt: Date | string;
+  archived: boolean;
 }
 
 export type CampaignRow = Campaign & {
@@ -88,12 +94,15 @@ export function createColumns(
     },
     {
       id: "status",
-      accessorKey: "status",
+      accessorFn: campaignDisplayStatus,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Status" />
       ),
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
-      filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
+      cell: ({ row }) => (
+        <StatusBadge status={campaignDisplayStatus(row.original)} />
+      ),
+      filterFn: (row, _id, value: string[]) =>
+        matchesCampaignStatusFilter(row.original, value),
       meta: {
         label: "Status",
         variant: "multiSelect",
@@ -101,6 +110,8 @@ export function createColumns(
           { label: "Draft", value: "draft" },
           { label: "Active", value: "active" },
           { label: "Completed", value: "completed" },
+          { label: "Cancelled", value: "cancelled" },
+          { label: "Archived", value: ARCHIVED_DISPLAY_STATUS },
         ],
       },
       enableColumnFilter: true,

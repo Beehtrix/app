@@ -7,12 +7,20 @@ import { DateCell } from "@/components/shared/date-cell";
 import { MoneyCell } from "@/components/shared/money-cell";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { CampaignRowMenu } from "@/features/campaigns/components/admin/campaign-row-menu";
+import {
+  matchesCampaignStatusFilter,
+  STATUS_COLUMN_ID,
+} from "@/features/campaigns/components/admin/campaign-status-filter";
 import { CreatorsCell } from "@/features/campaigns/components/admin/creators-cell";
 import {
   WAITING_ON_OPTIONS,
   WAITING_ON_PRIORITY,
   WaitingOnCell,
 } from "@/features/campaigns/components/admin/waiting-on-cell";
+import {
+  ARCHIVED_DISPLAY_STATUS,
+  campaignDisplayStatus,
+} from "@/features/campaigns/display-status";
 import type { CampaignStatus } from "@/features/campaigns/status";
 import type { WaitingOn } from "@/features/campaigns/waiting-on";
 
@@ -28,13 +36,18 @@ export type CampaignRow = {
   createdAt: Date;
   totalCents: number;
   currency: string;
+  archived: boolean;
 };
 
-const CAMPAIGN_STATUS_PRIORITY: Record<CampaignStatus, number> = {
+const CAMPAIGN_STATUS_PRIORITY: Record<
+  CampaignStatus | typeof ARCHIVED_DISPLAY_STATUS,
+  number
+> = {
   draft: 0,
   active: 1,
   completed: 2,
   cancelled: 3,
+  [ARCHIVED_DISPLAY_STATUS]: 4,
 };
 
 export const columns: ColumnDef<CampaignRow>[] = [
@@ -85,16 +98,19 @@ export const columns: ColumnDef<CampaignRow>[] = [
     size: 190,
   },
   {
-    id: "status",
-    accessorKey: "status",
+    id: STATUS_COLUMN_ID,
+    accessorFn: campaignDisplayStatus,
     header: ({ column }) => (
       <DataTableColumnHeader column={column} label="Status" />
     ),
-    cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    cell: ({ row }) => (
+      <StatusBadge status={campaignDisplayStatus(row.original)} />
+    ),
     sortingFn: (a, b) =>
-      CAMPAIGN_STATUS_PRIORITY[a.original.status] -
-      CAMPAIGN_STATUS_PRIORITY[b.original.status],
-    filterFn: (row, id, value: string[]) => value.includes(row.getValue(id)),
+      CAMPAIGN_STATUS_PRIORITY[campaignDisplayStatus(a.original)] -
+      CAMPAIGN_STATUS_PRIORITY[campaignDisplayStatus(b.original)],
+    filterFn: (row, _id, value: string[]) =>
+      matchesCampaignStatusFilter(row.original, value),
     meta: {
       label: "Status",
       variant: "multiSelect",
@@ -103,6 +119,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
         { label: "Active", value: "active" },
         { label: "Completed", value: "completed" },
         { label: "Cancelled", value: "cancelled" },
+        { label: "Archived", value: ARCHIVED_DISPLAY_STATUS },
       ],
     },
     enableColumnFilter: true,
@@ -176,6 +193,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
         brandId={row.original.brandId}
         campaignName={row.original.name}
         isDraft={row.original.status === "draft"}
+        archived={row.original.archived}
       />
     ),
     enableSorting: false,
