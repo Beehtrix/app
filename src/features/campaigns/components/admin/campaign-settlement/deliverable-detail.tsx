@@ -30,7 +30,11 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { ActivityLog } from "./activity-log";
 import { DeliverableBrief } from "./deliverable-brief";
 import { deriveDeliverableNextAction } from "./derive-deliverable-next-action";
-import { deriveOptimisticStatus, willAutoRelease } from "./derive-row-action";
+import {
+  deriveHeaderStatus,
+  deriveOptimisticStatus,
+  willAutoRelease,
+} from "./derive-row-action";
 import { PublicationRow } from "./publication-row";
 import { RailFact, RailFacts } from "./rail-card";
 import { SectionLabel } from "./section-label";
@@ -46,6 +50,7 @@ export function DeliverableDetail({
   row,
   currency,
   campaignStatus,
+  locked,
   brandName,
   locale,
   publication,
@@ -58,6 +63,7 @@ export function DeliverableDetail({
   row: SettlementRow;
   currency: string;
   campaignStatus: CampaignStatus;
+  locked: boolean;
   brandName: string;
   locale: string;
   publication: {
@@ -154,12 +160,13 @@ export function DeliverableDetail({
   });
   const next = deriveDeliverableNextAction(optimisticRow, {
     campaignStatus,
+    locked,
     brandName,
     amountLabel,
   });
 
   const runApprove = () => approve.execute({ deliverableId });
-  const showUndo = active && approved && !released;
+  const showUndo = active && !locked && approved && !released;
 
   const cta =
     next.cta === "approve" ? (
@@ -221,7 +228,11 @@ export function DeliverableDetail({
     <div className="container mx-auto space-y-6">
       <EntityHeader
         name={title}
-        status={released ? undefined : (optimisticStatus ?? undefined)}
+        status={
+          released
+            ? undefined
+            : deriveHeaderStatus(optimisticStatus, row.campaignCancelled)
+        }
         fact={
           <Link
             href={`/admin/creators/${row.creatorOrganizationId}`}
@@ -266,8 +277,13 @@ export function DeliverableDetail({
             stages={stages}
             slots={slotStage ? { [slotStage]: ctaSlot } : undefined}
           />
+          {!cta && locked && (
+            <p className="mt-3 text-sm font-medium">{next.title}</p>
+          )}
           {!cta && next.description && (
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p
+              className={`text-xs text-muted-foreground ${locked ? "mt-1" : "mt-3"}`}
+            >
               {next.description}
             </p>
           )}
@@ -292,6 +308,7 @@ export function DeliverableDetail({
           <DeliverableBrief
             deliverableId={deliverableId}
             description={description}
+            readOnly={locked}
           />
 
           <section>
@@ -302,6 +319,7 @@ export function DeliverableDetail({
                 creatorName={row.creatorName}
                 link={row.trackedLink}
                 clicks={row.clicks}
+                readOnly={locked}
               />
               <PublicationRow
                 deliverableId={deliverableId}
@@ -309,7 +327,7 @@ export function DeliverableDetail({
                 publication={publication.current}
                 channels={publication.channels}
                 channelId={publication.channelId}
-                interactive={canMarkPublished({ campaignStatus })}
+                interactive={!locked && canMarkPublished({ campaignStatus })}
               />
             </div>
           </section>

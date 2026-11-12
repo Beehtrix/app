@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EnrichedPayout } from "@/features/payouts/db";
 import { formatCurrency } from "@/lib/format";
-import { buildCampaignActivity } from "./activity";
+import { buildCampaignActivity, voidedInvoicesForActivity } from "./activity";
 import { makeInvoice } from "./fixtures";
 
 type ActivityInput = Parameters<typeof buildCampaignActivity>[0];
@@ -25,6 +25,7 @@ function makeCampaign(overrides: Partial<ActivityCampaign> = {}) {
     updatedAt: UPDATED_AT,
     activatedAt: null,
     completedAt: null,
+    cancelledAt: null,
     lineItems: [],
     ...overrides,
   } satisfies ActivityCampaign;
@@ -324,7 +325,20 @@ describe("buildCampaignActivity", () => {
     });
   });
 
-  it("emits cancelled from updatedAt when the campaign is cancelled", () => {
+  it("emits cancelled at cancelledAt, not at a later updatedAt", () => {
+    const cancelledAt = new Date("2026-01-06T12:00:00.000Z");
+    const events = build({
+      campaign: makeCampaign({ status: "cancelled", cancelledAt }),
+    });
+
+    expect(events[1]).toEqual({
+      id: "cancelled",
+      at: cancelledAt,
+      label: "Campaign cancelled",
+    });
+  });
+
+  it("falls back to updatedAt for a campaign cancelled before cancelledAt existed", () => {
     const events = build({
       campaign: makeCampaign({ status: "cancelled" }),
     });
@@ -435,5 +449,37 @@ describe("buildCampaignActivity", () => {
       new Date("2026-01-15T00:00:00.000Z").getTime(),
       new Date("2026-01-01T00:00:00.000Z").getTime(),
     ]);
+  });
+});
+
+describe("voidedInvoicesForActivity", () => {
+  const invoice = (id: string, stripeInvoiceStatus: string) => ({
+    id,
+    stripeInvoiceStatus,
+    stripeInvoiceNumber: null,
+    stripeInvoiceVoidedAt: null,
+    updatedAt: UPDATED_AT,
+  });
+
+  it.each([
+    {
+      rule: "keeps the current invoice once a cancel voided it",
+      history: [invoice("inv_current", "void")],
+      expected: ["inv_current"],
+    },
+    {
+      rule: "keeps a voided invoice that a new invoice replaced",
+      history: [invoice("inv_current", "open"), invoice("inv_old", "void")],
+      expected: ["inv_old"],
+    },
+    {
+      rule: "keeps both when the replacement was voided too, each once",
+      history: [invoice("inv_current", "void"), invoice("inv_old", "void")],
+      expected: ["inv_current", "inv_old"],
+    },
+  ])("$rule", ({ history, expected }) => {
+    expect(voidedInvoicesForActivity(history).map((i) => i.id)).toEqual(
+      expected,
+    );
   });
 });
