@@ -58,7 +58,9 @@ export const columns: ColumnDef<CampaignRow>[] = [
       <DataTableColumnHeader column={column} label="Name" />
     ),
     cell: ({ row }) => (
-      <div className="truncate font-medium">{row.original.name}</div>
+      <div className="truncate font-medium" title={row.original.name}>
+        {row.original.name}
+      </div>
     ),
     meta: {
       label: "Name",
@@ -67,7 +69,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
       icon: Text,
     },
     enableColumnFilter: true,
-    size: 190,
+    size: 180,
   },
   {
     id: "waitingOn",
@@ -95,7 +97,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
       options: WAITING_ON_OPTIONS,
     },
     enableColumnFilter: true,
-    size: 190,
+    size: 180,
   },
   {
     id: STATUS_COLUMN_ID,
@@ -123,7 +125,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
       ],
     },
     enableColumnFilter: true,
-    size: 110,
+    size: 100,
   },
   {
     id: "brand",
@@ -132,12 +134,15 @@ export const columns: ColumnDef<CampaignRow>[] = [
       <DataTableColumnHeader column={column} label="Brand" />
     ),
     cell: ({ row }) => (
-      <div className="truncate text-muted-foreground">
+      <div
+        className="truncate text-muted-foreground"
+        title={row.original.brandName ?? undefined}
+      >
         {row.original.brandName}
       </div>
     ),
     meta: { label: "Brand" },
-    size: 160,
+    size: 110,
   },
   {
     id: "creators",
@@ -148,7 +153,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
     cell: ({ row }) => <CreatorsCell names={row.original.creatorNames} />,
     enableSorting: false,
     meta: { label: "Creators" },
-    size: 150,
+    size: 110,
   },
   {
     id: "lastActivity",
@@ -158,7 +163,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
     ),
     cell: ({ row }) => <DateCell date={row.original.lastActivity} />,
     meta: { label: "Last activity" },
-    size: 120,
+    size: 116,
   },
   {
     id: "createdAt",
@@ -183,7 +188,7 @@ export const columns: ColumnDef<CampaignRow>[] = [
       />
     ),
     meta: { label: "Total" },
-    size: 120,
+    size: 110,
   },
   {
     id: "actions",
