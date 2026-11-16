@@ -12,7 +12,7 @@ vi.mock("@/features/payouts/release-payout", () => ({
 }));
 
 vi.mock("@/features/payouts/db", () => ({
-  getPayoutCampaignId: vi.fn(),
+  getPayoutCampaign: vi.fn(),
 }));
 
 vi.mock("@/features/campaigns/reconcile", () => ({
@@ -21,7 +21,7 @@ vi.mock("@/features/campaigns/reconcile", () => ({
 
 import { reconcileCampaign } from "@/features/campaigns/reconcile";
 import { adminReleaseSinglePayoutAction } from "@/features/payouts/actions/admin-release-single-payout";
-import { getPayoutCampaignId } from "@/features/payouts/db";
+import { getPayoutCampaign } from "@/features/payouts/db";
 import type { ReleasePayoutResult } from "@/features/payouts/release-payout";
 import { releasePayout } from "@/features/payouts/release-payout";
 import { resolve } from "@/test/helpers";
@@ -32,7 +32,11 @@ function setResult(result: ReleasePayoutResult) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resolve(getPayoutCampaignId, "cmp_1");
+  resolve(getPayoutCampaign, {
+    id: "cmp_1",
+    status: "active",
+    archivedAt: null,
+  });
 });
 
 describe("adminReleaseSinglePayoutAction", () => {
@@ -41,6 +45,27 @@ describe("adminReleaseSinglePayoutAction", () => {
 
     expect(result?.validationErrors).toBeDefined();
     expect(releasePayout).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "archived",
+      { status: "active", archivedAt: new Date("2026-01-01") },
+      "This campaign is archived. Unarchive it to release payouts.",
+    ],
+    [
+      "cancelled",
+      { status: "cancelled", archivedAt: null },
+      "This campaign is cancelled. Payouts can't be released.",
+    ],
+  ])("refuses to release a payout of a %s campaign", async (_label, lock, message) => {
+    resolve(getPayoutCampaign, { id: "cmp_1", ...lock });
+
+    const result = await adminReleaseSinglePayoutAction({ payoutId: "po_1" });
+
+    expect(result?.serverError).toBe(message);
+    expect(releasePayout).not.toHaveBeenCalled();
+    expect(reconcileCampaign).not.toHaveBeenCalled();
   });
 
   it("delegates to releasePayout with the parsed id", async () => {
@@ -156,17 +181,13 @@ describe("adminReleaseSinglePayoutAction", () => {
     expect(reconcileCampaign).not.toHaveBeenCalled();
   });
 
-  it("does not reconcile when the payout has no campaign id", async () => {
-    resolve(getPayoutCampaignId, null);
-    setResult({
-      kind: "released",
-      payoutId: "po_1",
-      transferId: "tr_1",
-      amountCents: 5000,
-    });
+  it("refuses to release a payout that is not found", async () => {
+    resolve(getPayoutCampaign, null);
 
-    await adminReleaseSinglePayoutAction({ payoutId: "po_1" });
+    const result = await adminReleaseSinglePayoutAction({ payoutId: "po_1" });
 
+    expect(result?.serverError).toBe("Payout not found");
+    expect(releasePayout).not.toHaveBeenCalled();
     expect(reconcileCampaign).not.toHaveBeenCalled();
   });
 });
