@@ -1,0 +1,51 @@
+# Eggflame app
+
+The ops console for an influencer marketing agency: admins run campaigns, invoice brands and pay creators; creators use their own app at `/creator`. Next.js 16 (App Router, server actions via next-safe-action), React 19, Prisma 6 on MongoDB, Better Auth, Stripe Invoicing and Connect. Real money moves through Stripe, so take extra care in payment code.
+
+## Commands
+
+- `pnpm install`, then `pnpm db:generate`. Typecheck and tests need the generated Prisma client in `generated/prisma/`.
+- `pnpm dev`: needs a `.env` from `env.example` and a MongoDB.
+- `pnpm typecheck`: runs `next typegen`, then `tsc`.
+- `pnpm lint`: Biome. `pnpm format` writes fixes.
+- `pnpm test`: Vitest. No database, Stripe or network needed.
+- `pnpm build`
+- `services/redirect/` is a separate package with its own lockfile and scripts. Run `pnpm install`, `pnpm typecheck` and `pnpm test` inside it. The root commands and `tsconfig.json` do not see it.
+
+## Structure
+
+- `src/features/<feature>/`: the domain code. `db.ts`, `stripe.ts`, `webhooks.ts`, `schema.ts`, server actions in `actions/`, UI in `components/`.
+- `src/app/`: pages only fetch and compute. JSX lives in feature components.
+- `src/api/`: the public Hono API, served at `/api/v0`.
+- `src/lib/`: infrastructure seams (`prisma`, `stripe`, `logger`, `safe-action`, `money`).
+- `services/redirect/`: the short link redirect service for tracked links.
+- `docs/domain/`: decisions per domain (billing, campaigns, Stripe Connect, tracked links, API). Read the matching file before you change that domain.
+- `docs/engineering/`: frontend, testing, rich text and releasing conventions. `DESIGN.md` holds the design tokens.
+
+## Conventions and gotchas
+
+- Mount every server action on the right client from `src/lib/safe-action.ts`: `actionClient`, `sessionActionClient` or `adminActionClient`. `src/features/action-clients.test.ts` pins each action file to its client, so update its table when you add one.
+- Money is stored as integer cents. Cross between form values and cents only with `toCents` and `toMajor` in `src/lib/money.ts`.
+- Stripe is the source of truth for invoices and transfers. Call Stripe first, then mirror to the database. Build idempotency keys with `stripeIdempotencyKey` in `src/lib/stripe-idempotency.ts`. Tests assert the exact key, because it makes a retry safe.
+- The Stripe API version is pinned in `src/config/stripe-api-version.ts`. Fakes and fixtures must match it.
+- Unit tests mock `@/lib/prisma`, `@/lib/stripe`, `@/lib/logger` and `@/lib/safe-action` with `vi.mock` and no factory. The shared mocks live in `src/lib/__mocks__/`. Build fixtures with `resolve()` from `src/test/helpers.ts`.
+- `src/lib/component-canon.test.ts` enforces shared UI components such as `StatusBadge` and `EntityHeader`. See `src/lib/component-canon-checklist.md`.
+- Data tables navigate with one `onRowClick` on the table. Cells never hold links.
+- `next dev` writes the Next.js block at the end of this file. Keep it as is, or `next dev` adds it back.
+
+## Shipping
+
+- Pull requests run `app-ci.yaml`: lint, typecheck, unit tests and the Playwright suite. Changes under `services/redirect/` run `redirect-devserver.yaml` instead.
+- A merge to `main` deploys the app to the devserver on Cloud Run (`app-devserver.yaml`) and the redirect service to its devserver (`redirect-devserver.yaml`).
+- A published GitHub release deploys both to production (`app-production.yaml`, `redirect-production.yaml`). See `docs/engineering/releasing.md`.
+- Agents never deploy, publish releases or touch production data by hand.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
