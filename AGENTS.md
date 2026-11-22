@@ -19,6 +19,7 @@ The ops console for an influencer marketing agency: admins run campaigns, invoic
 - `src/api/`: the public Hono API, served at `/api/v0`.
 - `src/lib/`: infrastructure seams (`prisma`, `stripe`, `logger`, `safe-action`, `money`).
 - `services/redirect/`: the short link redirect service for tracked links.
+- `PRODUCT.md`: product principles, scope boundaries, and domain glossary.
 - `docs/domain/`: decisions per domain (billing, campaigns, Stripe Connect, tracked links, API). Read the matching file before you change that domain.
 - `docs/engineering/`: frontend, testing, rich text and releasing conventions. `DESIGN.md` holds the design tokens.
 
