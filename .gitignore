@@ -43,13 +43,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# agent skills
-.claude
+# agent tools
+.claude/settings.local.json
+.claude/worktrees/
 .kilocode
 .opencode
-CLAUDE.md
 GEMINI.md
-.agents/*
 skills-lock.json
 
 /generated/prisma
@@ -60,5 +59,3 @@ skills-lock.json
 /auth.json
 # verification sandbox
 /.sandbox/
-
-AGENTS.md
