@@ -20,7 +20,8 @@ Internal operations console (`/admin`) and creator portal (`/creator`) for Eggfl
 
 ## Documentation
 
-- [`PRODUCT.md`](./PRODUCT.md): product purpose, principles, scope boundaries, and the domain glossary.
+- [`docs/PRODUCT.md`](./docs/PRODUCT.md): product purpose, principles, and scope boundaries.
+- [`docs/GLOSSARY.md`](./docs/GLOSSARY.md): canonical domain terminology and banned synonyms.
 - [`docs/domain/`](./docs/domain/): domain decisions, lifecycles, and invariants:
   - [`billing.md`](./docs/domain/billing.md)
   - [`campaigns.md`](./docs/domain/campaigns.md)

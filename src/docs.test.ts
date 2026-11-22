@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 function collectDocFiles(): string[] {
-  const roots = ["AGENTS.md", "CLAUDE.md", "PRODUCT.md", "README.md"];
-  const docDirs = ["docs/domain", "docs/engineering"];
+  const roots = ["AGENTS.md", "CLAUDE.md", "README.md"];
+  const docDirs = ["docs", "docs/domain", "docs/engineering"];
   const files = roots.map((rel) => path.join(ROOT, rel));
 
   for (const dir of docDirs) {

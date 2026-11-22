@@ -1,6 +1,6 @@
 # Public API
 
-Decisions behind the read-only REST API for brand and creator organizations, served at `/api/v0`. See [`PRODUCT.md#glossary`](../../PRODUCT.md#glossary) for the definitions of **API key** and **Organization kind**.
+Decisions behind the read-only REST API for brand and creator organizations, served at `/api/v0`. See [`../GLOSSARY.md`](../GLOSSARY.md) for the definitions of **API key** and **Organization kind**.
 
 ## Why `v0` and key lifecycle
 
