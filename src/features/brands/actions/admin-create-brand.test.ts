@@ -245,7 +245,7 @@ describe("adminCreateBrandAction", () => {
 
     expect(result).toEqual({ serverError: "Failed to create user" });
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ ownerEmail: "owner@acme.test" }),
+      expect.objectContaining({ email: "owner@acme.test" }),
       "Failed to create user",
     );
   });

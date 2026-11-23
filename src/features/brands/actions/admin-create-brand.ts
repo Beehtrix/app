@@ -48,7 +48,10 @@ export const adminCreateBrandAction = adminActionClient
           headers: await headers(),
         });
       } catch (error: unknown) {
-        logger.error({ err: error, ownerEmail }, "Failed to create user");
+        logger.error(
+          { err: error, email: ownerEmail },
+          "Failed to create user",
+        );
         if (isAPIError(error)) {
           const msg = error.message;
           if (msg.includes("already exists") || msg.includes("duplicate")) {
