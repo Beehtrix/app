@@ -65,7 +65,7 @@ export const adminCreateBrandAction = adminActionClient
         throw new ActionError("Failed to create user");
       }
 
-      logger.info(`Creating brand ${name} with owner ${ownerEmail}`);
+      logger.info(`Creating brand ${name} for owner ${result.user.id}`);
       const organization = await auth.api.createOrganization({
         body: {
           name,

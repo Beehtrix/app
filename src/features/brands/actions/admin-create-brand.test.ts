@@ -297,4 +297,25 @@ describe("adminCreateBrandAction", () => {
     expect(result).toEqual({ serverError: "Unauthorized" });
     expect(auth.api.createUser).not.toHaveBeenCalled();
   });
+
+  it("never logs the owner email or name in a message", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+
+    const messages = [logger.info, logger.warn, logger.error]
+      .flatMap((fn) => vi.mocked(fn).mock.calls)
+      .flatMap((args) => args.filter((arg) => typeof arg === "string"));
+    expect(messages.length).toBeGreaterThan(0);
+    for (const message of messages) {
+      expect(message).not.toContain(VALID_INPUT.ownerEmail);
+      expect(message).not.toContain(VALID_INPUT.ownerName);
+    }
+  });
+
+  it("logs the owner by user ID", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+
+    expect(logger.info).toHaveBeenCalledWith(
+      "Creating brand Acme Studios for owner usr_1",
+    );
+  });
 });
