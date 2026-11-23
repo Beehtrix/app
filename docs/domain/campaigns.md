@@ -4,13 +4,28 @@ Decision-only notes. For the payout/invoice mechanics activation sets up, see [`
 
 ## Status lifecycle
 
-`draft -> active -> completed`, with `cancelled` reachable only from `active`. `active -> draft` also exists, but only as the effect of voiding the brand invoice (see [Void-revert](#void-revert-void-revertts)); it is not offered as a status change of its own.
+```mermaid
+stateDiagram-v2
+    [*] --> draft: Create / Duplicate
+    draft --> [*]: Delete draft
+    draft --> active: Activate (finalizes Stripe invoice, seeds payouts)
+    active --> draft: Void brand invoice (drops pending payouts, mints fresh draft invoice)
+    active --> cancelled: Cancel (voids open invoice, drops pending payouts)
+    active --> completed: Auto via reconcileCampaign (invoice paid + all deliverables approved + all payouts transferred)
 
-Only two transitions are manual: `draft -> active` (activate) and `active -> cancelled` (cancel). `active -> completed` is never manual: `reconcileCampaign` auto-derives it once every deliverable is `approved`, the brand invoice is `paid`, and every payout on the campaign has a Stripe transfer id. `adminTransitionCampaignStatusAction` rejects any attempt to set `completed` directly, and `VALID_TRANSITIONS[active]` only lists `cancelled`.
+    state "Non-draft campaigns (active, completed, cancelled)" as NonDraft {
+        unarchived --> archived: Archive (locks all edits except internal notes; blocks payout release)
+        archived --> unarchived: Unarchive
+    }
+```
 
-`draft -> cancelled` is not a valid transition. A draft has no invoice or payout to unwind, so cancelling a draft just deletes the row (`adminDeleteCampaignAction`) instead of flipping status.
+`draft -> active -> completed`, with `cancelled` reachable only from `active`. `active -> draft` also exists, but only as the effect of voiding the brand invoice (see [Void-revert](#void-revert)); it is not offered as a status change of its own. Non-draft campaigns (`active`, `completed`, `cancelled`) can also be archived and unarchived (`Campaign.archivedAt`, `adminSetCampaignArchivedAction`).
 
-Completion requires payout release: a campaign with everything else done still stays `active` while any payout, manual or auto, is unreleased. Activation does not wait on payment either: the invoice is finalized and sent (it already exists as a Stripe draft, see the Draft invoice section below) and pending payouts are seeded, both up front, and payment is what later unblocks release.
+Only two status transitions are manual: `draft -> active` (activate) and `active -> cancelled` (cancel). `active -> completed` is never manual: `reconcileCampaign` auto-derives it once every deliverable is `approved`, the brand invoice is `paid`, and every payout on the campaign has a Stripe transfer id. `adminTransitionCampaignStatusAction` rejects any attempt to set `completed` directly, and `VALID_TRANSITIONS[active]` only lists `cancelled`.
+
+`draft -> cancelled` is not a valid transition. A draft has no invoice or payout to unwind, so abandoning a draft deletes the row (`adminDeleteCampaignAction`) instead of flipping status.
+
+Completion requires payout release: a campaign with everything else done still stays `active` while any payout, manual or auto, is unreleased. Activation does not wait on payment either: the invoice is finalized and sent (it already exists as a Stripe draft, see [Draft invoice](#draft-invoice)) and pending payouts are seeded, both up front, and payment is what later unblocks release.
 
 ## Currency snapshot
 
@@ -18,7 +33,9 @@ Completion requires payout release: a campaign with everything else done still s
 
 ## Editing rules
 
-Financial fields (line items, platform fee, `referenceId`) lock the moment a campaign leaves draft. `name`, `brief`, and internal notes stay editable in every status. Enforced twice: disabled inputs in the UI, and a draft-status check inside the server actions (`requireDraftCampaign()` for line items/fee, an equivalent check in `adminUpdateCampaignAction` for `referenceId`).
+- **In `draft`:** all fields (`brandId`, `name`, `referenceId`, payment terms, line items, platform fee percentage/amount, `brief`, and internal notes) are editable.
+- **Once a campaign leaves `draft` (`active` or `completed`, unarchived):** financial and billing fields (`brandId`, line items, platform fee, `referenceId`, payment terms) lock because the brand has been invoiced. `name`, `brief`, and internal notes stay editable. Enforced both in the UI and in the server actions (`requireDraftCampaign()`).
+- **When `cancelled` or `archived` (`isCampaignLocked` in `src/features/campaigns/lock.ts`):** every campaign and deliverable mutation is locked except internal notes. Deliverable brief edits, approval/unapproval, publication, tracked-link changes, and single or bulk payout releases are all rejected until the campaign is unarchived.
 
 ## Draft footer
 
@@ -33,9 +50,9 @@ The sticky footer on the draft campaign page follows the form's validity and dir
 "Activatable" mirrors the preconditions activation itself checks: at least one creator line item, invoice total above zero, plus a valid form. A platform fee alone never makes a campaign activatable; a campaign exists to pay creators, so a fee-only draft stays a draft. A clean draft that is not yet activatable has nothing useful to submit or activate, so both footer buttons stay disabled and the footer status says what is missing, rather than showing a dead-end "Activate campaign" button with an explanatory tooltip. "Delete draft" is available from both the footer and the header overflow menu, since a draft can be abandoned at any point while it is being filled in; both share the same confirm dialog and delete action (`DeleteDraftDialog`).
 `brandId` follows the same draft-only rule: a draft can be moved to any other existing brand, but once a campaign has left draft its brand is locked, since it has already been invoiced to that brand. `updateCampaign` treats the incoming `brandId` as an editable field rather than a lookup scope: it looks the campaign up by id alone, and if the incoming brand differs from the stored one, it requires `status: "draft"` (`brand_locked` otherwise) and that the target brand exists (`brand_not_found` otherwise). A brand with no Stripe customer is also refused, with the same message the create form shows (`BRAND_WITHOUT_STRIPE_CUSTOMER_MESSAGE`). Otherwise the switch deletes the current Stripe draft invoice (tolerating one already deleted in the dashboard), removes the local draft `Invoice` row, re-snapshots `Campaign.currency` from the new brand (see [Currency snapshot](#currency-snapshot)), then creates and syncs a fresh draft for the new customer. Line item amounts are untouched; only the currency label and the invoice they're billed on change.
 
-## Draft invoice (`ensureDraftInvoice`, `src/features/campaigns/draft-invoice.ts`)
+## Draft invoice
 
-A draft campaign and a Stripe draft invoice are the same fact. Creating a draft campaign (the create form, create-and-activate, duplicate) creates a Stripe draft invoice on the brand's Stripe customer. Every draft save that touches `name`, `referenceId`, line items, platform fee or `brandId` syncs the Stripe draft first and only then writes the campaign; if the Stripe call fails, the save fails and nothing about the campaign, line items or invoice row is persisted. A save touching only `brief` or internal notes does not call Stripe at all.
+A draft campaign and a Stripe draft invoice are the same fact (`ensureDraftInvoice` in `src/features/campaigns/draft-invoice.ts`). Creating a draft campaign (the create form, create-and-activate, duplicate) creates a Stripe draft invoice on the brand's Stripe customer. Every draft save that touches `name`, `referenceId`, line items, platform fee or `brandId` syncs the Stripe draft first and only then writes the campaign; if the Stripe call fails, the save fails and nothing about the campaign, line items or invoice row is persisted. A save touching only `brief` or internal notes does not call Stripe at all.
 
 The draft holds exactly one invoice item at all times: amount equal to the campaign's invoice total (line items, creator VAT and platform fee, the same total activation bills), description the campaign name. A zero total is mirrored as a zero-amount item, so an empty draft still has a Stripe counterpart. `referenceId` is mirrored as the "Reference Number" custom field and the brand's VAT treatment as the invoice's default tax rates, both re-derived from current data on every sync (see [`./billing.md`](./billing.md) for the VAT derivation), so a brand billing-address change is picked up on the next save.
 
@@ -67,9 +84,9 @@ Refuses up front if the brand invoice is already `paid` (needs a refund first) o
 
 Unwind steps: `open`/`uncollectible` invoices are voided. Pending (not-yet-transferred) `Payout` rows are deleted. The status flip to `cancelled` is an atomic update guarded by current status, preventing a concurrent double-cancel. The whole sequence is retry-safe: a partial failure leaves state the next run can skip or re-handle idempotently.
 
-## Void-revert (`voidRevertCampaign`, `src/features/campaigns/void-revert.ts`)
+## Void-revert
 
-Voiding the brand invoice is how an active campaign is unlocked, which is what makes the edit lock message ("void the invoice to edit line items, fees, or reference ID") true.
+Voiding the brand invoice (`voidRevertCampaign` in `src/features/campaigns/void-revert.ts`) is how an active campaign is unlocked, which is what makes the edit lock message ("void the invoice to edit line items, fees, or reference ID") true.
 
 One routine serves both entry points: the `invoice.voided` webhook (from Stripe itself or from our own void call) and the in-app void action on the campaign header and the invoice detail page. Both sync the invoice mirror from Stripe first, so the campaign is judged on what Stripe currently says, and only then revert.
 
@@ -102,15 +119,6 @@ Status flips (`approveDeliverable` / `unapproveDeliverable`) are guarded atomic 
 Publication can be recorded while the campaign is `active` **or** `completed` (draft and cancelled are rejected): a campaign auto-completes as soon as its payouts release, which is routinely before anyone gets round to recording where the post went live, and without the late window that deliverable's clicks could never be attributed.
 
 Accepted gap: deleting a creator channel nulls `channelId` on any deliverable published to it (the relation is optional, so Prisma applies `SetNull`, and channel edits delete dropped rows unguarded), silently breaking the attribution chain. Judged rare enough to live with rather than block channel edits or soft-delete channels.
-
-### Backfill status keying
-
-The one-off backfill script assigns status by campaign state, not a blanket default:
-
-| Campaign state | Backfilled status | Why |
-|---|---|---|
-| `completed` | `approved` | Keeps historical records self-consistent with the new gate |
-| everything else (`active`, `draft`, `cancelled`) | `pending` | No surprise payouts firing on deploy |
 
 ## Detail page layout
 
