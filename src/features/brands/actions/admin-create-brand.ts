@@ -55,9 +55,7 @@ export const adminCreateBrandAction = adminActionClient
         if (isAPIError(error)) {
           const msg = error.message;
           if (msg.includes("already exists") || msg.includes("duplicate")) {
-            throw new ActionError(
-              `A user with email "${ownerEmail}" already exists`,
-            );
+            throw new ActionError("A user with this email already exists");
           }
           throw new ActionError(msg);
         }

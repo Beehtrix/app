@@ -23,7 +23,7 @@ import { logger } from "@/lib/logger";
 import { db } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { setActor } from "@/test/actor";
-import { resolve } from "@/test/helpers";
+import { loggedText, resolve } from "@/test/helpers";
 
 const VALID_INPUT = {
   name: "Acme Studios",
@@ -220,7 +220,7 @@ describe("adminCreateBrandAction", () => {
     const result = await adminCreateBrandAction(VALID_INPUT);
 
     expect(result).toEqual({
-      serverError: 'A user with email "owner@acme.test" already exists',
+      serverError: "A user with this email already exists",
     });
     expect(auth.api.createOrganization).not.toHaveBeenCalled();
     expect(db.brand.create).not.toHaveBeenCalled();
@@ -298,17 +298,16 @@ describe("adminCreateBrandAction", () => {
     expect(auth.api.createUser).not.toHaveBeenCalled();
   });
 
-  it("never logs the owner email or name in a message", async () => {
+  it("never logs the owner email or name outside a redacted field", async () => {
+    await adminCreateBrandAction(VALID_INPUT);
+    vi.mocked(auth.api.createUser).mockRejectedValue(
+      new Error("socket hangup"),
+    );
     await adminCreateBrandAction(VALID_INPUT);
 
-    const messages = [logger.info, logger.warn, logger.error]
-      .flatMap((fn) => vi.mocked(fn).mock.calls)
-      .flatMap((args) => args.filter((arg) => typeof arg === "string"));
-    expect(messages.length).toBeGreaterThan(0);
-    for (const message of messages) {
-      expect(message).not.toContain(VALID_INPUT.ownerEmail);
-      expect(message).not.toContain(VALID_INPUT.ownerName);
-    }
+    const text = loggedText(logger);
+    expect(text).not.toContain(VALID_INPUT.ownerEmail);
+    expect(text).not.toContain(VALID_INPUT.ownerName);
   });
 
   it("logs the owner by user ID", async () => {
