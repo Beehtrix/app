@@ -2,6 +2,7 @@ import {
   flipCampaignStatus,
   getCampaignForActivation,
   getCampaignForDraftInvoice,
+  getCampaignForPayoutSeeding,
   getCampaignWithBrandAndLineItems,
 } from "@/features/campaigns/db";
 import {
@@ -20,7 +21,7 @@ import {
   finalizeAndSendStripeInvoice,
 } from "@/features/invoices/stripe";
 import { snapshotPayoutCurrency } from "@/features/payouts/currency-snapshot";
-import { createPayoutRecord } from "@/features/payouts/db";
+import { ensurePayoutRecords } from "@/features/payouts/db";
 import type { Invoice } from "@/generated/prisma/client";
 import { logger } from "@/lib/logger";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
@@ -28,6 +29,11 @@ import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 type ActivatedCampaign = NonNullable<
   Awaited<ReturnType<typeof loadActivatedCampaign>>
 >;
+
+const ALREADY_ACTIVATED = {
+  kind: "failed",
+  reason: "Campaign was already activated by another request.",
+} as const;
 
 export type ActivationResult =
   | { kind: "activated"; campaign: ActivatedCampaign; invoice: Invoice }
@@ -84,7 +90,8 @@ export async function issueCampaignInvoice(
 /**
  * Atomically activates a draft campaign: validates preconditions, issues the
  * brand-side Stripe invoice (reusing its already-synced draft), seeds payout
- * rows, and flips status `draft → active`.
+ * rows (one per line item, reused on a retry, from the campaign as re-read
+ * right before the flip), and flips status `draft → active`.
  * User-fixable preconditions (brand without Stripe customer, no creator line
  * item, zero total amount, creator not verified) return
  * `{ kind: "failed", reason }` instead.
@@ -112,16 +119,6 @@ export async function activateCampaign(
   const issued = await issueCampaignInvoice(campaign.id, opts.dueDate);
   if (issued.kind === "failed") return issued;
 
-  await Promise.all(
-    campaign.lineItems.map((lineItem) =>
-      createPayoutRecord({
-        campaignId: campaign.id,
-        lineItemId: lineItem.id,
-        currency: snapshotPayoutCurrency(campaign),
-      }),
-    ),
-  );
-
   const createdDeliverables = await ensureDeliverablesForCampaign(campaign.id);
   if (createdDeliverables > 0) {
     logger.warn(
@@ -130,13 +127,24 @@ export async function activateCampaign(
     );
   }
 
-  const flipped = await flipCampaignStatus(campaign.id, "draft", "active");
-  if (flipped === 0) {
+  const current = await getCampaignForPayoutSeeding(campaign.id);
+  if (!current) return { kind: "failed", reason: "Campaign not found" };
+  if (current.status === "active") return ALREADY_ACTIVATED;
+  if (current.status !== "draft") {
     return {
       kind: "failed",
-      reason: "Campaign was already activated by another request.",
+      reason: `Campaign cannot be activated from status "${current.status}"`,
     };
   }
+
+  await ensurePayoutRecords({
+    campaignId: current.id,
+    lineItemIds: current.lineItems.map((lineItem) => lineItem.id),
+    currency: snapshotPayoutCurrency(current),
+  });
+
+  const flipped = await flipCampaignStatus(campaign.id, "draft", "active");
+  if (flipped === 0) return ALREADY_ACTIVATED;
 
   const activated = await loadActivatedCampaign(campaign.id);
   if (!activated) {
