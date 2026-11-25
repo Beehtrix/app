@@ -37,7 +37,7 @@ describe("CampaignsTable", () => {
 
     expect(html).toContain("Vectorbase 2.0 launch");
     expect(html).toContain("Nov 2, 2026");
-    expect(html).toContain("active");
+    expect(html).toMatch(/active/i);
   });
 
   it("renders an empty cell when targetDateIso is null", () => {

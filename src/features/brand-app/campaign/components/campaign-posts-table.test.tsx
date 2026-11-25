@@ -149,6 +149,6 @@ describe("CampaignPostsTable", () => {
       }),
     ]);
     expect(html).toContain("Nov 10");
-    expect(html).toContain("overdue");
+    expect(html).toContain("Overdue");
   });
 });

@@ -52,7 +52,6 @@ export function NavMain({
                   tooltip={item.title}
                   isActive={checkIsActive(item.url || "")}
                   asChild
-                  className="data-active:before:bg-primary relative before:absolute before:left-0 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-r-full before:bg-transparent before:transition-colors group-data-[collapsible=icon]:before:hidden"
                 >
                   <Link href={item.url || ""} onClick={closeMobile}>
                     {item.icon && <item.icon />}
@@ -88,7 +87,6 @@ export function NavMain({
                         <SidebarMenuSubButton
                           asChild
                           isActive={checkIsActive(subItem.url)}
-                          className="data-active:before:bg-primary relative before:absolute before:left-[-9px] before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-r-full before:bg-transparent before:transition-colors"
                         >
                           <Link href={subItem.url} onClick={closeMobile}>
                             <span>{subItem.title}</span>

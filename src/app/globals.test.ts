@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -41,8 +41,39 @@ describe("font theme tokens", () => {
     const layout = readFileSync(LAYOUT_TSX_PATH, "utf8");
     const htmlTag = layout.match(/<html\b[^>]*>/)?.[0] ?? "";
 
-    for (const font of ["inter", "geistMono", "blinker"]) {
+    for (const font of ["instrumentSans", "geistMono", "bricolage"]) {
       expect(htmlTag).toContain(`\${${font}.variable}`);
     }
+  });
+});
+
+describe("status tone tokens", () => {
+  it("defines danger, warning and ok with a tint each, and no info tone", () => {
+    const css = readFileSync(GLOBALS_CSS_PATH, "utf8");
+
+    for (const token of ["destructive", "warning", "success"]) {
+      expect(css.match(new RegExp(`^  --${token}: `, "gm"))).toHaveLength(2);
+      expect(css.match(new RegExp(`^  --${token}-tint: `, "gm"))).toHaveLength(
+        2,
+      );
+    }
+    expect(css).not.toMatch(/--(color-)?info\b/);
+  });
+});
+
+describe("primary text colour", () => {
+  it("uses text-primary-text, never the primary fill, for orange text", () => {
+    const sourceFiles = readdirSync(join(process.cwd(), "src"), {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"));
+
+    const offenders = sourceFiles.filter((file) =>
+      /\btext-primary(?![-\w])/.test(
+        readFileSync(join(process.cwd(), "src", file), "utf8"),
+      ),
+    );
+
+    expect(offenders).toEqual([]);
   });
 });

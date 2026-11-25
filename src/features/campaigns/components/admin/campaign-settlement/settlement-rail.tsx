@@ -164,8 +164,8 @@ export function StageDot({ state }: { state: StageDotState }) {
         "flex size-[17px] shrink-0 items-center justify-center rounded-full ring-1",
         state === "done" && "bg-success/15 text-success ring-success/40",
         (state === "current" || state === "loading") &&
-          "bg-primary/10 text-primary ring-primary/40",
-        state === "waiting" && "bg-info/10 text-info ring-info/40",
+          "bg-primary/10 text-primary-text ring-primary/40",
+        state === "waiting" && "bg-accent text-foreground ring-input",
         state === "pending" && "text-muted-foreground ring-border",
         state === "error" &&
           "bg-destructive/15 text-destructive ring-destructive/50",

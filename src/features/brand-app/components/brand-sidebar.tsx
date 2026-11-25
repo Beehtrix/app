@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, Megaphone, ReceiptText, Settings } from "lucide-react";
+import { FileText, Home, Settings, Workflow } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Brand from "@/components/shared/navigation/brand";
@@ -21,9 +21,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { BrandThemeSwitch } from "./brand-theme-switch";
-
-const NAV_ACTIVE =
-  "data-[active=true]:bg-foreground/[0.07] dark:data-[active=true]:bg-foreground/[0.08] data-[active=true]:text-foreground data-[active=true]:font-semibold data-[active=true]:before:hidden";
 
 export interface BrandNavCampaign {
   id: string;
@@ -63,12 +60,7 @@ export function BrandSidebar({
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip="Home"
-                isActive={isHome}
-                className={NAV_ACTIVE}
-                asChild
-              >
+              <SidebarMenuButton tooltip="Home" isActive={isHome} asChild>
                 <Link href="/brand" onClick={closeMobile}>
                   <Home />
                   <span>Home</span>
@@ -80,11 +72,10 @@ export function BrandSidebar({
               <SidebarMenuButton
                 tooltip="Campaigns"
                 isActive={isCampaignsIndex}
-                className={NAV_ACTIVE}
                 asChild
               >
                 <Link href="/brand/campaigns" onClick={closeMobile}>
-                  <Megaphone />
+                  <Workflow />
                   <span>Campaigns</span>
                 </Link>
               </SidebarMenuButton>
@@ -95,11 +86,7 @@ export function BrandSidebar({
                     const active = pathname === href;
                     return (
                       <SidebarMenuSubItem key={campaign.id}>
-                        <SidebarMenuSubButton
-                          asChild
-                          isActive={active}
-                          className={NAV_ACTIVE}
-                        >
+                        <SidebarMenuSubButton asChild isActive={active}>
                           <Link href={href} onClick={closeMobile}>
                             <span className="truncate">{campaign.name}</span>
                           </Link>
@@ -115,11 +102,10 @@ export function BrandSidebar({
               <SidebarMenuButton
                 tooltip="Invoices"
                 isActive={isInvoices}
-                className={NAV_ACTIVE}
                 asChild
               >
                 <Link href="/brand/invoices" onClick={closeMobile}>
-                  <ReceiptText />
+                  <FileText />
                   <span>Invoices</span>
                   {unpaidInvoiceCount > 0 && (
                     <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/[0.08] px-1.5 text-xs font-semibold tabular-nums text-foreground">
@@ -135,7 +121,6 @@ export function BrandSidebar({
               <SidebarMenuButton
                 tooltip="Settings"
                 isActive={isSettings}
-                className={NAV_ACTIVE}
                 asChild
               >
                 <Link href="/brand/settings" onClick={closeMobile}>

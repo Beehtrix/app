@@ -40,7 +40,7 @@ describe("WorkTable", () => {
     expect(mobileList).toContain("Vectorbase");
     expect(mobileList).toContain("Short LinkedIn carousel");
     expect(mobileList).toContain("Nov 18, 2026");
-    expect(mobileList).toContain("overdue");
+    expect(mobileList).toMatch(/overdue/i);
     expect(mobileList).toContain("€2,000.00");
     expect(mobileList).toContain("Processing");
     expect(mobileList).toContain("€4,000.00");
