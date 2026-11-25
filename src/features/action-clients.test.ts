@@ -10,9 +10,12 @@ type Client =
   | "adminActionClient"
   | "creatorContextClient"
   | "creatorActionClient"
-  | "brandActionClient";
+  | "brandActionClient"
+  | "organizationActionClient";
 
 const EXPECTED: Record<string, Client> = {
+  "account/actions/change-password.ts": "organizationActionClient",
+  "account/actions/update-name.ts": "organizationActionClient",
   "admins/actions/admin-cancel-invitation.ts": "adminActionClient",
   "admins/actions/admin-delete-organization.ts": "adminActionClient",
   "admins/actions/admin-invite-member.ts": "adminActionClient",
@@ -20,13 +23,11 @@ const EXPECTED: Record<string, Client> = {
   "admins/actions/admin-update-organization.ts": "adminActionClient",
   "auth/actions/admin-delete-user.ts": "adminActionClient",
   "auth/actions/admin-update-user.ts": "adminActionClient",
-  "auth/actions/change-password.ts": "sessionActionClient",
   "auth/actions/login.ts": "actionClient",
   "auth/actions/request-invitation-link.ts": "actionClient",
   "auth/actions/request-password-reset.ts": "actionClient",
   "auth/actions/resend-invitation.ts": "adminActionClient",
   "auth/actions/set-password.ts": "sessionActionClient",
-  "auth/actions/update-account.ts": "sessionActionClient",
   "brand-app/actions/update-billing-info.ts": "brandActionClient",
   "brands/actions/admin-create-brand.ts": "adminActionClient",
   "brands/actions/admin-save-billing-info.ts": "adminActionClient",
@@ -39,7 +40,6 @@ const EXPECTED: Record<string, Client> = {
   "creator-app/actions/update-channels.ts": "creatorActionClient",
   "creator-app/actions/update-country.ts": "creatorActionClient",
   "creator-app/actions/update-creator-name.ts": "creatorActionClient",
-  "creator-app/actions/update-your-name.ts": "creatorActionClient",
   "creators/actions/admin-add-creator.ts": "adminActionClient",
   "creators/actions/admin-update-creator-channels.ts": "adminActionClient",
   "creators/actions/admin-update-creator-settings.ts": "adminActionClient",
@@ -71,6 +71,7 @@ const MATCHERS: Record<Client, RegExp> = {
   creatorContextClient: /\bcreatorContextClient\b/,
   creatorActionClient: /\bcreatorActionClient\b/,
   brandActionClient: /\bbrandActionClient\b/,
+  organizationActionClient: /\borganizationActionClient\b/,
 };
 
 function actionFiles(): string[] {

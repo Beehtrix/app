@@ -62,19 +62,28 @@ describe("updateStripeBillingDetails", () => {
     });
   });
 
-  it("turns missing and empty-string line2/state into undefined (|| coalescing)", async () => {
+  it("sends empty and missing line2/state as empty strings so Stripe clears them", async () => {
     await updateStripeBillingDetails(
       "cus_1",
-      address({ line2: "", state: "" }),
+      address({ line2: "", state: "   " }),
     );
 
-    expect(stripe.customers.update).toHaveBeenCalledWith(
+    expect(stripe.customers.update).toHaveBeenLastCalledWith(
       "cus_1",
       expect.objectContaining({
-        address: expect.objectContaining({
-          line2: undefined,
-          state: undefined,
-        }),
+        address: expect.objectContaining({ line2: "", state: "" }),
+      }),
+    );
+
+    await updateStripeBillingDetails(
+      "cus_1",
+      address({ line2: null, state: undefined }),
+    );
+
+    expect(stripe.customers.update).toHaveBeenLastCalledWith(
+      "cus_1",
+      expect.objectContaining({
+        address: expect.objectContaining({ line2: "", state: "" }),
       }),
     );
   });
@@ -129,19 +138,22 @@ describe("createStripeCustomer", () => {
     expect(result).toEqual({ id: "cus_new" });
   });
 
-  it("forwards an empty-string line2 verbatim (?? not ||, unlike update)", async () => {
+  it("turns empty and whitespace-only line2/state into undefined", async () => {
     resolve(stripe.customers.create, {});
 
     await createStripeCustomer({
       email: "billing@acme.com",
       name: "Acme",
-      billingAddress: address({ line2: "" }),
+      billingAddress: address({ line2: "", state: "   " }),
       currency: "EUR",
     });
 
     expect(stripe.customers.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        address: expect.objectContaining({ line2: "" }),
+        address: expect.objectContaining({
+          line2: undefined,
+          state: undefined,
+        }),
       }),
     );
   });

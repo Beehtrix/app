@@ -98,9 +98,9 @@ describe("handleBrandCustomerUpdated", () => {
         billingEmail: "billing@acme.test",
         billingAddress: {
           line1: "10 New Road",
-          line2: "Floor 2",
+          line2: null,
           city: "Munich",
-          state: "BE",
+          state: null,
           postalCode: "80331",
           country: "DE",
         },
@@ -110,7 +110,33 @@ describe("handleBrandCustomerUpdated", () => {
     });
   });
 
-  it("falls back to the stored address for fields Stripe left null", async () => {
+  it("mirrors non-null line2 and state from Stripe onto the brand", async () => {
+    setBrand({ id: "brand_1", billingAddress: existingAddress });
+
+    await handleBrandCustomerUpdated(
+      customer({
+        address: {
+          line1: "10 New Road",
+          line2: "Suite 8",
+          city: "Munich",
+          state: "BY",
+          postal_code: "80331",
+          country: "DE",
+        },
+      }),
+    );
+
+    expect(updateData().billingAddress).toEqual({
+      line1: "10 New Road",
+      line2: "Suite 8",
+      city: "Munich",
+      state: "BY",
+      postalCode: "80331",
+      country: "DE",
+    });
+  });
+
+  it("clears line2 and state when Stripe cleared them, and keeps stored required fields", async () => {
     setBrand({ id: "brand_1", billingAddress: existingAddress });
 
     await handleBrandCustomerUpdated(
@@ -126,7 +152,11 @@ describe("handleBrandCustomerUpdated", () => {
       }),
     );
 
-    expect(updateData().billingAddress).toEqual(existingAddress);
+    expect(updateData().billingAddress).toEqual({
+      ...existingAddress,
+      line2: null,
+      state: null,
+    });
   });
 
   it("falls back to empty strings when neither Stripe nor the brand has an address", async () => {

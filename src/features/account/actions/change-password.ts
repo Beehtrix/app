@@ -2,12 +2,12 @@
 
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
-import { changePasswordSchema } from "@/features/auth/schema";
+import { changePasswordSchema } from "@/features/account/schema";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
-import { ActionError, sessionActionClient } from "@/lib/safe-action";
+import { ActionError, organizationActionClient } from "@/lib/safe-action";
 
-export const changePasswordAction = sessionActionClient
+export const changeAccountPasswordAction = organizationActionClient
   .inputSchema(changePasswordSchema)
   .action(async ({ parsedInput }) => {
     const { currentPassword, newPassword } = parsedInput;
