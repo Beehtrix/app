@@ -1,4 +1,6 @@
 import { dailyClicksScaleMax } from "@/features/deliverables/components/daily-clicks-scale";
+import { isDeliverableOverdue } from "@/features/deliverables/deadline";
+import type { DeliverableStatus } from "@/features/deliverables/status";
 import {
   fillFilteredDailyClicksForPeriod,
   utcDayKey,
@@ -38,7 +40,7 @@ export function deliverableColor(index: number): string {
   return DELIVERABLE_PALETTE[index % DELIVERABLE_PALETTE.length];
 }
 
-export type BrandPostStatus = "published" | "in_progress";
+export type BrandPostStatus = "published" | "in_progress" | "overdue";
 
 export function isDeliverablePublished(
   publishedUrl: string | null | undefined,
@@ -47,9 +49,12 @@ export function isDeliverablePublished(
 }
 
 export function deliverableBrandStatus(
-  publishedUrl: string | null | undefined,
+  deliverable: Parameters<typeof isDeliverableOverdue>[0],
+  today: Date = new Date(),
 ): BrandPostStatus {
-  return isDeliverablePublished(publishedUrl) ? "published" : "in_progress";
+  if (isDeliverablePublished(deliverable.publishedUrl)) return "published";
+  if (isDeliverableOverdue(deliverable, today)) return "overdue";
+  return "in_progress";
 }
 
 export type PostsPublishedCount = {
@@ -178,6 +183,7 @@ export type BrandPostRow = {
   channelLabel: string | null;
   label: string;
   status: BrandPostStatus;
+  deadlineIso: string | null;
   publishedAtIso: string | null;
   publishedUrl: string | null;
   clicks: number | null;
@@ -310,6 +316,8 @@ export function buildBrandCampaignViewModel(
     label: string;
     publishedUrl: string | null;
     publishedAt: Date | null;
+    deadline: Date | null;
+    status: DeliverableStatus | null;
     isPublished: boolean;
     brief: string;
     trackedLinkId: string | null;
@@ -332,6 +340,8 @@ export function buildBrandCampaignViewModel(
         label: deliverableDisplayLabel(creatorName, channel),
         publishedUrl,
         publishedAt: deliverable?.publishedAt ?? null,
+        deadline: deliverable?.deadline ?? null,
+        status: deliverable?.status ?? null,
         isPublished: isDeliverablePublished(publishedUrl),
         brief: deliverable?.description ?? "",
         trackedLinkId: trackedLink?.id ?? null,
@@ -389,7 +399,8 @@ export function buildBrandCampaignViewModel(
     channel: item.channel,
     channelLabel: item.channel ? CHANNEL_LABELS[item.channel] : null,
     label: item.label,
-    status: deliverableBrandStatus(item.publishedUrl),
+    status: deliverableBrandStatus(item, today),
+    deadlineIso: item.deadline?.toISOString() ?? null,
     publishedAtIso: item.publishedAt?.toISOString() ?? null,
     publishedUrl: item.publishedUrl,
     clicks: item.filteredClickCount,
@@ -399,7 +410,15 @@ export function buildBrandCampaignViewModel(
   }));
 
   const chartDays: BrandChartDay[] = [];
-  const chartPeriod = campaignChartPeriod(campaign, today);
+  const chartPeriod = campaignChartPeriod(
+    {
+      status: campaign.status,
+      activatedAt: campaign.activatedAt,
+      completedAt: campaign.completedAt,
+      deadlines: rawDeliverables.map((item) => item.deadline),
+    },
+    today,
+  );
 
   if (trackedDeliverables.length > 0 && chartPeriod) {
     const { start, end } = chartPeriod;
