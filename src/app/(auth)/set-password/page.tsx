@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { CreatePasswordForm } from "@/features/auth/components/ui/create-password-form";
-import { getOrganizationKindForUser, hasPassword } from "@/features/auth/db";
+import { getOrganizationKindForUser } from "@/features/auth/db";
 import { homePathFor } from "@/features/auth/home-path";
-import { isAuthenticated } from "@/lib/auth-helpers";
+import { hasPassword, isAuthenticated } from "@/lib/auth-helpers";
 
 async function SetPasswordPage() {
   const session = await isAuthenticated();

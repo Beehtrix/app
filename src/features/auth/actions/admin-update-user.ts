@@ -7,12 +7,12 @@ import {
   belongsToOrganizationWithPaymentAccount,
   getUserByEmail,
   getUserById,
-  hasPassword,
   updateUser,
 } from "@/features/auth/db";
 import { invitationMagicLinkBody } from "@/features/auth/invitation-link";
 import { updateUserSchema } from "@/features/auth/schema";
 import { auth } from "@/lib/auth";
+import { hasPassword } from "@/lib/auth-helpers";
 import { logger } from "@/lib/logger";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 

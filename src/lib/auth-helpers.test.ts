@@ -11,15 +11,10 @@ vi.mock("@/lib/auth", () => ({
   },
 }));
 
-vi.mock("@/features/auth/db", () => ({
-  hasPassword: vi.fn(),
-}));
+vi.mock("@/lib/prisma");
 
-vi.mock("@/features/brands/db", () => ({
+vi.mock("@/lib/organization", () => ({
   getBrandByOrganizationId: vi.fn(),
-}));
-
-vi.mock("@/features/creators/db", () => ({
   getCreatorByOrganizationId: vi.fn(),
 }));
 
@@ -37,13 +32,16 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { notFound, redirect } from "next/navigation";
-import { hasPassword } from "@/features/auth/db";
-import { getBrandByOrganizationId } from "@/features/brands/db";
-import { getCreatorByOrganizationId } from "@/features/creators/db";
 import { auth } from "@/lib/auth";
+import {
+  getBrandByOrganizationId,
+  getCreatorByOrganizationId,
+} from "@/lib/organization";
+import { db } from "@/lib/prisma";
 import { resolve } from "@/test/helpers";
 import {
   getActiveOrganization,
+  hasPassword,
   isAuthenticated,
   requireAdmin,
   requireAuth,
@@ -77,7 +75,34 @@ beforeEach(() => {
   vi.clearAllMocks();
   setSession(session());
   resolve(auth.api.getFullOrganization, ORG);
-  vi.mocked(hasPassword).mockResolvedValue(true);
+  resolve(db.account.findFirst, { id: "acc_1" });
+});
+
+describe("hasPassword", () => {
+  it("looks for a credential account for the user", async () => {
+    resolve(db.account.findFirst, {
+      id: "acc_1",
+    });
+
+    await hasPassword("usr_1");
+
+    expect(db.account.findFirst).toHaveBeenCalledWith({
+      where: { userId: "usr_1", providerId: "credential" },
+      select: { id: true },
+    });
+  });
+
+  it("returns true when a credential account exists", async () => {
+    resolve(db.account.findFirst, {
+      id: "acc_1",
+    });
+    expect(await hasPassword("usr_1")).toBe(true);
+  });
+
+  it("returns false when no credential account exists", async () => {
+    resolve(db.account.findFirst, null);
+    expect(await hasPassword("usr_1")).toBe(false);
+  });
 });
 
 describe("isAuthenticated", () => {
@@ -169,15 +194,18 @@ describe("requireAuth", () => {
 
   it("redirects a non-admin without a password to /set-password", async () => {
     setSession(session({ user: { id: "usr_2", role: "member" } }));
-    vi.mocked(hasPassword).mockResolvedValue(false);
+    resolve(db.account.findFirst, null);
 
     await expect(requireAuth()).rejects.toThrow("NEXT_REDIRECT:/set-password");
-    expect(hasPassword).toHaveBeenCalledWith("usr_2");
+    expect(db.account.findFirst).toHaveBeenCalledWith({
+      where: { userId: "usr_2", providerId: "credential" },
+      select: { id: true },
+    });
   });
 
   it("skips the password check entirely for admins", async () => {
     await requireAuth();
-    expect(hasPassword).not.toHaveBeenCalled();
+    expect(db.account.findFirst).not.toHaveBeenCalled();
   });
 
   it("returns session, user and the active organization", async () => {
@@ -260,7 +288,7 @@ describe("requireAdmin", () => {
 
   it("redirects a non-admin without a password to /set-password before the 404", async () => {
     setSession(session({ user: { id: "usr_2", role: "member" } }));
-    vi.mocked(hasPassword).mockResolvedValue(false);
+    resolve(db.account.findFirst, null);
 
     await expect(requireAdmin()).rejects.toThrow("NEXT_REDIRECT:/set-password");
     expect(notFound).not.toHaveBeenCalled();

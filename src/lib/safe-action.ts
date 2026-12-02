@@ -4,11 +4,13 @@ import {
   createSafeActionClient,
   DEFAULT_SERVER_ERROR_MESSAGE,
 } from "next-safe-action";
-import { getBrandForMember } from "@/features/brand-app/db";
-import { getCreatorForMember } from "@/features/creator-app/db";
-import { getPlatformByOrganizationId } from "@/features/platform/db";
 import { auth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import {
+  getBrandForMember,
+  getCreatorForMember,
+  getPlatformByOrganizationId,
+} from "@/lib/organization";
 
 export class ActionError extends Error {}
 
