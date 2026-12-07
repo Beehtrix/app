@@ -9,9 +9,20 @@ function publicationCell(page: Page): Locator {
 }
 
 function postLink(cell: Locator, url: string): Locator {
-  const { host, pathname } = new URL(url);
-  const shortened = `${host.replace(/^www\./, "")}${pathname === "/" ? "" : pathname}`;
-  return cell.getByRole("link", { name: shortened });
+  return cell.locator(`a[href="${url}"]`);
+}
+
+async function expectShortLink(
+  cell: Locator,
+  name: string,
+  url: string | RegExp,
+): Promise<void> {
+  const link = cell.getByRole("link", { name, exact: true });
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("href", url);
+  await expect(link).toHaveText(name, { useInnerText: true });
+  await expect(cell).not.toContainText("@");
+  await expect(cell).not.toContainText("https://");
 }
 
 function approveButton(page: Page): Locator {
@@ -66,8 +77,12 @@ test.describe("deliverable publication facts", () => {
     await expectToast(page, "Deliverable published");
 
     const cell = publicationCell(page);
-    await expect(postLink(cell, url)).toHaveAttribute("href", url);
-    await expect(cell).toContainText(channel.handle);
+    await expectShortLink(cell, "Instagram post", url);
+    await expectShortLink(
+      cell,
+      channel.handle.slice(1),
+      `https://instagram.com/${channel.handle.slice(1)}`,
+    );
     await expect(approveButton(page)).toBeVisible();
 
     const deliverable = await prisma.deliverable.findUniqueOrThrow({
@@ -130,18 +145,24 @@ test.describe("deliverable publication facts", () => {
 
     await channelSelect.click();
     await page
-      .getByRole("option", { name: new RegExp(`Substack · ${first.handle}`) })
+      .getByRole("option", {
+        name: new RegExp(`Substack · ${first.handle.slice(1)}`),
+      })
       .click();
     await expect(save).toBeEnabled();
     await clickAndAwaitServerAction(page, save);
 
     await expectToast(page, "Post URL updated");
     const cell = publicationCell(page);
-    await expect(cell.getByRole("img", { name: "Substack" })).toBeVisible();
-    await expect(cell).toContainText(first.handle);
-    await expect(postLink(cell, substackUrl)).toHaveAttribute(
-      "href",
+    await expectShortLink(
+      cell,
+      `${new URL(substackUrl).hostname.split(".")[0]} · Substack post`,
       substackUrl,
+    );
+    await expectShortLink(
+      cell,
+      first.handle.slice(1),
+      `https://${first.handle.slice(1)}.substack.com`,
     );
 
     const deliverable = await prisma.deliverable.findUniqueOrThrow({

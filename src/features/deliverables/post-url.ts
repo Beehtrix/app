@@ -37,13 +37,37 @@ export function resolveChannelForPostUrl(
   };
 }
 
-export function formatPostUrlText(url: string): string {
-  try {
-    const parsed = new URL(url.trim());
-    const host = parsed.host.replace(/^www\./, "");
-    const path = parsed.pathname === "/" ? "" : parsed.pathname;
-    return `${host}${path}${parsed.search}${parsed.hash}`;
-  } catch {
-    return url;
+const POST_KINDS: Partial<Record<ChannelPlatform, string>> = {
+  youtube: "YouTube video",
+  instagram: "Instagram post",
+  tiktok: "TikTok video",
+  twitter: "X post",
+  linkedin: "LinkedIn post",
+  substack: "Substack post",
+};
+
+export function postLinkLabel(url: string): {
+  platform: ChannelPlatform | null;
+  label: string;
+} {
+  const platform = detectPlatformFromPostUrl(url);
+  const kind = platform && POST_KINDS[platform];
+  if (!platform || !kind) return { platform: null, label: "View post" };
+  const { hostname, pathname } = new URL(url.trim());
+  const [first, second] = pathname.split("/").filter(Boolean);
+  const host = hostname.toLowerCase().replace(/^(www|m)\./, "");
+  const subdomain = host.match(/^([^.]+)\.substack\.com$/)?.[1];
+  const atName = first?.startsWith("@") ? first.slice(1) : null;
+  let handle = atName;
+  if (platform === "substack") {
+    if (host !== "substack.com") {
+      handle = subdomain && subdomain !== "open" ? subdomain : null;
+    }
+  } else if (platform === "twitter") {
+    handle = second === "status" && first !== "i" ? first : null;
   }
+  return {
+    platform,
+    label: handle ? `${handle} · ${kind}` : kind,
+  };
 }
