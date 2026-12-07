@@ -9,12 +9,7 @@ export function BrandPageTitle({
   className?: string;
 }) {
   return (
-    <h1
-      className={cn(
-        "text-[26px]/8 font-bold tracking-[-0.025em] md:text-[30px]/9",
-        className,
-      )}
-    >
+    <h1 className={cn("text-[26px]/8 font-bold md:text-[30px]/9", className)}>
       {children}
     </h1>
   );
@@ -28,7 +23,7 @@ export function BrandSectionHeading({
   count?: number;
 }) {
   return (
-    <h2 className="flex items-baseline gap-2 text-lg/6 font-bold tracking-[-0.015em]">
+    <h2 className="flex items-baseline gap-2 text-lg/6 font-bold">
       <span>{children}</span>
       {count !== undefined && (
         <span className="font-sans text-sm font-medium tracking-normal text-muted-foreground tabular-nums">
