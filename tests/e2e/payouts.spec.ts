@@ -32,6 +32,10 @@ async function payInvoiceAndDeliverWebhook(
   );
 }
 
+function releaseStatus(page: Page): Locator {
+  return page.locator("#payout-release-status").getByRole("listitem");
+}
+
 async function approveDeliverableViaCampaignPage(
   page: Page,
   campaignId: string,
@@ -118,9 +122,10 @@ test.describe("payout release", () => {
     const scenario = await seedPayoutScenario(stripe);
 
     await page.goto(`/admin/payouts/${scenario.payoutId}`);
-    await expect(
-      page.getByRole("main").getByText("Waiting on brand invoice payment."),
-    ).toBeVisible();
+    await expect(releaseStatus(page)).toHaveText([
+      "Approve the deliverable before releasing this payout",
+      "Invoice must be paid first",
+    ]);
     await expect(page.getByRole("button", { name: /^Release/ })).toBeDisabled();
 
     await approveDeliverableViaCampaignPage(
@@ -138,9 +143,9 @@ test.describe("payout release", () => {
       .toBe("approved");
 
     await page.goto(`/admin/payouts/${scenario.payoutId}`);
-    await expect(
-      page.getByRole("main").getByText("Waiting on brand invoice payment."),
-    ).toBeVisible();
+    await expect(releaseStatus(page)).toHaveText([
+      "Invoice must be paid first",
+    ]);
     await expect(
       page.getByRole("button", { name: "Release anyway" }),
     ).toBeEnabled();
