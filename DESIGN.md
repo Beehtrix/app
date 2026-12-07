@@ -29,16 +29,30 @@ colors:
   muted-foreground: "oklch(0.45 0.02 260)"
   accent: "oklch(0.15 0.005 48 / 0.07)"
   accent-foreground: "oklch(0.207 0.004 48.53)"
-  # Status tones: danger, warning, ok. Neutral uses accent and foreground.
-  destructive: "oklch(0.51 0.2 25)"
+  # Status roles. Each has four tokens: solid, tint, border, text.
+  destructive: "oklch(0.51 0.2 10)"
   destructive-foreground: "oklch(1 0 0)"
-  destructive-tint: "oklch(0.6 0.2 25 / 0.18)"
+  destructive-tint: "oklch(0.6 0.2 10 / 0.16)"
+  destructive-border: "oklch(0.51 0.2 10 / 0.6)"
+  destructive-text: "oklch(0.51 0.2 10)"
   warning: "oklch(0.5 0.13 62)"
   warning-foreground: "oklch(1 0 0)"
   warning-tint: "oklch(0.75 0.15 70 / 0.26)"
+  warning-border: "oklch(0.5 0.13 62 / 0.7)"
+  warning-text: "oklch(0.5 0.13 62)"
   success: "oklch(0.42 0.12 160)"
   success-foreground: "oklch(1 0 0)"
   success-tint: "oklch(0.62 0.14 162 / 0.22)"
+  success-border: "oklch(0.42 0.12 160 / 0.65)"
+  success-text: "oklch(0.42 0.12 160)"
+  info: "oklch(0.47 0.13 255)"
+  info-tint: "oklch(0.6 0.13 255 / 0.16)"
+  info-border: "oklch(0.47 0.13 255 / 0.7)"
+  info-text: "oklch(0.47 0.13 255)"
+  neutral: "oklch(0.45 0.005 60)"
+  neutral-tint: "oklch(0.15 0.005 48 / 0.07)"
+  neutral-border: "oklch(0.15 0.005 48 / 0.47)"
+  neutral-text: "oklch(0.45 0.02 260)"
   # Lines & focus (alpha-tinted)
   border: "oklch(0.15 0.005 48 / 0.1)"
   input: "oklch(0.15 0.005 48 / 0.47)"
@@ -49,6 +63,14 @@ colors:
   chart-3: "oklch(0.907 0.145 94.75)"
   chart-4: "oklch(0.861 0 89.88)"
   chart-5: "oklch(0.207 0.004 48.53)"
+  chart-series-1: "oklch(0.7 0.16 240)"
+  chart-series-2: "oklch(0.82 0.16 90)"
+  chart-series-3: "oklch(0.5 0.16 270)"
+  chart-series-4: "oklch(0.82 0.13 315)"
+  chart-series-5: "oklch(0.58 0.1 210)"
+  chart-series-6: "oklch(0.74 0.13 15)"
+  chart-series-7: "oklch(0.5 0.1 135)"
+  chart-series-8: "oklch(0.62 0.13 75)"
   # Sidebar / navigation shell
   sidebar: "oklch(0.99 0.001 90)"
   sidebar-foreground: "oklch(0.207 0.004 48.53)"
@@ -61,24 +83,21 @@ colors:
   nav-on: "oklch(0.15 0.005 48 / 0.07)"
   nav-on-foreground: "oklch(0.207 0.004 48.53)"
 typography:
-  brand-display:
-    fontFamily: Blinker
-    fontSize: 30px
-    fontWeight: 600
-    lineHeight: 1.2
-    letterSpacing: -0.025em
-  heading-lg:
+  page-title:
     fontFamily: Blinker
     fontSize: 24px
     fontWeight: 600
     lineHeight: 1.25
-    letterSpacing: -0.02em
-  heading-md:
+  heading:
     fontFamily: Blinker
     fontSize: 18px
     fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: -0.015em
+    lineHeight: 1.33
+  stat:
+    fontFamily: Inter
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: 1.33
   title:
     fontFamily: Inter
     fontSize: 14px
@@ -103,18 +122,23 @@ typography:
     fontFamily: Inter
     fontSize: 13px
     fontWeight: 600
-    lineHeight: 1.2
+    lineHeight: 1.38
   label-sm:
     fontFamily: Inter
     fontSize: 12px
     fontWeight: 600
-    lineHeight: 1
-  label-caps:
+    lineHeight: 1.33
+  micro:
     fontFamily: Inter
-    fontSize: 12px
+    fontSize: 11px
     fontWeight: 500
-    lineHeight: 1
-    letterSpacing: 0.05em
+    lineHeight: 1.45
+  caps:
+    fontFamily: Inter
+    fontSize: 11px
+    fontWeight: 600
+    lineHeight: 1.45
+    letterSpacing: 0.08em
   mono:
     fontFamily: Geist Mono
     fontSize: 13px
@@ -202,7 +226,7 @@ components:
   table-head:
     backgroundColor: "oklch(0.965 0.002 90 / 0.3)"
     textColor: "{colors.muted-foreground}"
-    typography: "{typography.label-caps}"
+    typography: "{typography.caps}"
     height: 44px
   table-cell:
     textColor: "{colors.foreground}"
@@ -273,42 +297,67 @@ exceptions. Roles map directly to shadcn/ui token names.
   only a blue (`info`) or green (`success`) icon, because colour only stands
   out when most rows have none. Amber (`warning`) is not a status colour:
   people read it as "caution, about to change", not as "late". It stays for
-  warnings outside badges. `info` is an icon colour only and has no tint.
+  warnings outside badges.
+- **Status tokens:** each role (`success`, `warning`, `destructive`, `info`,
+  `neutral`) has a solid, a `-tint`, a `-border` and a `-text` token in both
+  themes. Never put an opacity suffix on a status colour. `destructive` sits
+  26° of hue away from Ember, so an overdue mark never reads as the primary
+  button. Each `-border` reaches 3:1 on page, card and popover in both
+  themes. `src/lib/ui-system.test.ts` checks all four rules.
 - **Border / Input (`oklch(... / 0.1)` and `/ 0.47`):** Lines are alpha-tinted
   ink, never solid gray, so they stay quiet on any surface. In dark mode they
-  become alpha-tinted white (`input` is `/ 0.38`). `input` reaches 3:1 against
+  become alpha-tinted white (`border` is `/ 0.11`, `input` is `/ 0.38`). A dark
+  divider keeps at least 1.25:1 on every surface. `input` reaches 3:1 against
   the page in both themes, so fills built from it use low alphas (`bg-input/11`).
 - **Charts:** `chart-1` is the brand Ember; `chart-2`–`chart-5` add a muted blue,
   warm yellow, light gray, and ink for categorical series. A series whose fill
   is under 3:1 against the card (the balance chart's Pending) gets a
-  `muted-foreground` outline on its bar and legend mark.
+  `muted-foreground` outline on its bar and legend mark. A chart with one
+  series per deliverable takes `chart-series-1` to `chart-series-8`. They step
+  in lightness as well as hue, so they stay apart under deuteranopia. The dark
+  theme has its own eight, each at 3:1 or more on every dark surface. The
+  light eight do not all reach 3:1 on the card.
 
 Dark theme keeps identical hue roles at inverted lightness: background
-`oklch(0.155 0.003 60)`, sidebar `0.165`, cards `0.185`, popovers `0.22`,
+`oklch(0.115 0.003 60)`, sidebar `0.135`, cards `0.17`, popovers `0.205`,
 foreground `oklch(0.89 0.003 90)`, muted text `oklch(0.64 0.005 90)`. Primary is
-unchanged so the brand accent stays constant across themes.
+unchanged so the brand accent stays constant across themes. The page is
+darker than before so the card step grows (1.05 to 1.07), and muted text keeps
+4.5:1 on a hovered row in a popover. Cards still need their border.
 
 ## Typography
 
 Three families, each with a clear job. All three load through `next/font` in
 `src/app/layout.tsx`.
 
-- **Blinker (`--font-brand`):** The heading voice. Applied to
-  `h1`–`h3` at normal letter-spacing. A test in `src/app/globals.test.ts`
-  keeps negative tracking off headings.
-  Headings run at weight 600, the only Blinker weight we load.
+- **Blinker (`--font-heading`):** The heading voice, only at 18px and up.
+  It comes only from two utilities: `page-title` (24px) and `heading` (18px).
+  Weight 600 is the only Blinker weight we load.
 - **Inter (`--font-sans`):** All UI and body text, with the `cv11` and `ss01`
   font features. Body copy runs at
-  14px on a 20px line with `font-variant-numeric: tabular-nums`. Muted
-  secondary lines are 13px on 18px. Emphasis is weight 600.
-- **Geist Mono (`--font-mono`):** Money, numbers, IDs and codes. Money is
-  always mono, with the currency sign and two decimals.
+  14px on a 20px line with `font-variant-numeric: tabular-nums`. Section
+  titles are 14px weight 600. Emphasis is weight 600.
+- **Geist Mono (`--font-mono`):** Money in tables and rows, IDs and codes.
+  Money always shows the currency sign and two decimals.
 
-The scale is deliberately small and dense. Card and dialog titles are **14px to
-16px `title`** (semibold), table headers are **12px `label-caps`**, and
-badges/metadata use **12px `label-sm`**. Avoid large hero type; hierarchy comes
-from weight, color, and the Blinker/Inter contrast rather than size
-jumps.
+The scale has named steps only. `src/lib/ui-system.test.ts` refuses any other
+font size, any heading font outside the two utilities and any letter-spacing
+outside `caps`.
+
+| Style | Class | Size |
+| --- | --- | --- |
+| Page title | `page-title`, through `PageTitle` (the only `h1`) | 24px, 600, Blinker |
+| Heading | `heading` | 18px, 600, Blinker |
+| Key figure | `stat` | 24px, 600, Inter, tabular |
+| Large body | `text-lg`, `text-base` | 18px, 16px |
+| Body and section title | `text-sm` | 14px |
+| Muted line | `text-small` | 13px |
+| Label and badge | `text-xs` | 12px |
+| Micro | `text-micro` | 11px |
+| Capital label | `caps` | 11px, 600, 0.08em, uppercase |
+
+List, detail, create, auth and error pages all open with the same
+`PageTitle`. A key figure has one size and one family on every page.
 
 ## Layout
 
@@ -396,7 +445,7 @@ All components are shadcn/ui (`radix-vega` style, `neutral` base), built with th
   view. Row verbs are small, outlined and never coloured.
 - **Inputs:** 36px tall, `rounded-md`, transparent (`dark:bg-input/11`),
   `shadow-xs`, hairline `border-input`. Focus shows `border-ring` +
-  `ring-ring/50 ring-2`; invalid shows `ring-destructive/20 ring-[3px]`. Support
+  `ring-ring/50 ring-2`; invalid shows `ring-destructive-tint ring-[3px]`. Support
   `startAdornment`/`endAdornment` via an input-group wrapper with divider
   borders.
 - **Cards:** `bg-card`, `rounded-xl` (12px), 24px padding, a hairline border
@@ -407,7 +456,7 @@ All components are shadcn/ui (`radix-vega` style, `neutral` base), built with th
   `zoom-in-95`/fade animation, `bg-black/60` overlay. Close is a `ghost`
   `icon-sm` button (lucide `XIcon`) top-right with an `sr-only` label.
 - **Tables:** `text-sm`, `overflow-x-auto`. Header `bg-muted/30`; `TableHead` is
-  `text-xs font-medium uppercase tracking-wider text-muted-foreground`, 44px
+  `caps text-muted-foreground`, 44px
   tall. Rows hover `bg-muted/50`, selected `bg-muted`; cells 48px, `px-3 py-2`.
 - **Badges:** pills (`rounded-full`, 22px tall, `0 9px` padding, 12px weight
   600). The eight status variants (`not-started`, `running`, `done`,
@@ -438,9 +487,9 @@ All components are shadcn/ui (`radix-vega` style, `neutral` base), built with th
 
 **Recurring patterns:** focus rings are always `ring-ring/50` at `ring-[3px]`
 (buttons/badges) or `ring-2` (inputs); invalid state is
-`aria-invalid:ring-destructive/20 dark:.../40`; status pill backgrounds use the
-`-tint` tokens, and other color is modulated with opacity suffixes
-(`/10 /15 /20 /30 /50 /80`) instead of new tokens; transitions run
+`aria-invalid:ring-destructive-tint`; status colours use their `-tint` and
+`-border` tokens, and neutral colour is modulated with opacity suffixes
+(`/10 /15 /20 /30 /50 /80`); transitions run
 100–150ms on `color`/`box-shadow`.
 
 ## Table Cells & Display Primitives
@@ -512,7 +561,8 @@ per column.
     `DataTable` swaps between a search icon ("No results", filtered) and an
     inbox icon ("No data yet", unfiltered) based on `columnFilters`, and the
     dashboard cards use a context icon (bell for notifications, megaphone for
-    campaigns). Replaces two anti-patterns that used to be hand-rolled per
+    campaigns). A `DataTable` with zero rows shows the panel without its
+    border and without the table header. Replaces two anti-patterns that used to be hand-rolled per
     call site: the dead stretched `<div className="... rounded-lg border
     py-8 ...">` box, and the data table's bare `"No results."` text cell with
     no border, icon, or affordance at all.
@@ -597,7 +647,9 @@ one `DropdownMenuSeparator` when both kinds are present (a draft's menu is
 action that is temporarily blocked but will become available once some
 condition resolves (payout release before the brand invoice is paid). There,
 the action stays visible and disabled, with the reasons listed beside it in
-body-size foreground text, see `payout-release-footer.tsx`.
+14px foreground text, each behind a `warning` triangle, see
+`payout-release-footer.tsx`. A save footer marks its status the same way when
+the status is what blocks the submit button.
 This differs from the invoice case above in kind, not just surface: a payout
 either becomes eligible or it doesn't (there's one gate, one action, worth
 explaining while you wait), whereas an invoice's void/delete/edit/finalize
@@ -614,6 +666,16 @@ only populates `hostedInvoiceUrl` on finalize). The link itself is not a
 business action, so it renders as a muted `link`-variant button rather than
 competing with real actions, and it's part of the secondary cluster
 described above, not gated behind the overflow menu.
+
+## Links
+
+- **`TextLink`** (`src/components/shared/text-link.tsx`) is the link inside
+  text. It carries a quiet underline at rest and a full one on hover. An `<a>`
+  that cannot be a `TextLink` takes the same `text-link` class. No link shows
+  its underline only on hover.
+- **`RowLink`** (`src/components/shared/row-link.tsx`) is the action link at
+  the end of a row or heading ("View post", "All campaigns"). It is muted,
+  weight 500 and ends with an icon. Link text is never heavier than 500.
 
 ## Detail Header
 
@@ -677,8 +739,8 @@ information. The slot set is title plus four optional pieces:
 - **Do** lean on tone and hairline alpha borders for hierarchy before adding
   shadow; cards have no shadow (`shadow-md` for menus, `shadow-2xl` only for
   modals).
-- **Do** use Blinker for `h1`–`h3`, Inter for text and
-  Geist Mono for money and numbers; **don't** introduce oversized hero type.
+- **Do** use Blinker only through `page-title` and `heading`, Inter for
+  text and Geist Mono for money in rows; **don't** introduce oversized hero type.
   Density and weight carry hierarchy here.
 - **Do** maintain WCAG AA contrast (4.5:1 body text); the warm neutrals and
   status hues are tuned for it in both themes.

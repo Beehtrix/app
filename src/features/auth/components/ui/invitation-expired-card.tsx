@@ -1,17 +1,17 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
-import Link from "next/link";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PageTitle } from "@/components/shared/page-title";
+import { TextLink } from "@/components/shared/text-link";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { requestInvitationLinkAction } from "@/features/auth/actions";
 
@@ -28,7 +28,7 @@ export function InvitationExpiredCard({ email }: { email: string | null }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>This invitation has expired</CardTitle>
+        <PageTitle>This invitation has expired</PageTitle>
         <CardDescription>
           {email
             ? `Invitation links work for 7 days and only once. We can send a fresh one to ${email}.`
@@ -56,12 +56,12 @@ export function InvitationExpiredCard({ email }: { email: string | null }) {
             </Button>
           ) : null}
           <div className="text-center">
-            <Link
+            <TextLink
               href="/login"
               className="text-sm text-muted-foreground hover:text-foreground"
             >
               Already set a password? Log in
-            </Link>
+            </TextLink>
           </div>
         </div>
       </CardContent>

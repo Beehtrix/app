@@ -104,13 +104,13 @@ export function PayoutSetupCard({
     <Card
       className={cn(
         "gap-0 py-0 rounded-lg shadow-none hover:shadow-none",
-        state === "action-needed" && "border-warning/50",
+        state === "action-needed" && "border-warning-border",
       )}
     >
       <div className="flex items-start justify-between gap-4 p-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">{content.title}</h2>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {content.description}
           </p>
         </div>
@@ -140,7 +140,7 @@ function StepRow({ step, number }: { step: Step; number: number }) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p
             className={cn(
-              "text-[13px] font-medium",
+              "text-small font-medium",
               step.status === "done" && "text-muted-foreground",
             )}
           >
@@ -156,7 +156,7 @@ function StepRow({ step, number }: { step: Step; number: number }) {
 
 function StepBadge({ status, number }: { status: StepStatus; number: number }) {
   const base =
-    "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold";
+    "flex size-5 shrink-0 items-center justify-center rounded-full text-micro font-semibold";
 
   if (status === "done") {
     return (

@@ -2,8 +2,8 @@
 
 import { AlertTriangle, ArrowUpRight, Clock, Loader2 } from "lucide-react";
 import { motion } from "motion/react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { TextLink } from "@/components/shared/text-link";
 import { cn } from "@/lib/utils";
 import type { SettlementStages } from "./settlement-stages";
 
@@ -82,15 +82,12 @@ function ReleasedFact({ stage }: { stage: SettlementStages["released"] }) {
   }
   if (stage.state === "waiting") {
     return (
-      <p className="text-[13px] leading-snug text-muted-foreground">
+      <p className="text-small leading-snug text-muted-foreground">
         {stage.lead}{" "}
         {stage.invoiceHref ? (
-          <Link
-            href={stage.invoiceHref}
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
+          <TextLink href={stage.invoiceHref} className="hover:text-foreground">
             brand invoice
-          </Link>
+          </TextLink>
         ) : (
           "brand invoice"
         )}
@@ -144,7 +141,7 @@ export function RailStage({
             <span
               className={cn(
                 "block h-full w-full",
-                state === "done" ? "bg-success/50" : "bg-border",
+                state === "done" ? "bg-success-border" : "bg-border",
               )}
             />
           </span>
@@ -153,7 +150,7 @@ export function RailStage({
       <div className={cn("min-w-0 flex-1", !isLast && "pb-4")}>
         <p
           className={cn(
-            "text-[13px] leading-none font-medium",
+            "text-small leading-none font-medium",
             muted && "text-muted-foreground",
           )}
         >
@@ -170,13 +167,13 @@ export function StageDot({ state }: { state: StageDotState }) {
     <span
       className={cn(
         "flex size-[17px] shrink-0 items-center justify-center rounded-full ring-1",
-        state === "done" && "bg-success/15 text-success ring-success/40",
+        state === "done" && "bg-success-tint text-success ring-success-border",
         (state === "current" || state === "loading") &&
           "bg-primary/10 text-primary-text ring-primary/40",
         state === "waiting" && "bg-accent text-foreground ring-input",
         state === "pending" && "text-muted-foreground ring-border",
         state === "error" &&
-          "bg-destructive/15 text-destructive ring-destructive/50",
+          "bg-destructive-tint text-destructive ring-destructive-border",
       )}
     >
       {state === "done" && <DrawnCheck />}
@@ -224,7 +221,7 @@ function Fact({
   return (
     <p
       className={cn(
-        "text-[13px] leading-snug",
+        "text-small leading-snug",
         tone === "destructive" ? "text-destructive" : "text-muted-foreground",
       )}
     >
@@ -239,7 +236,7 @@ function RailLink({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="mt-0.5 flex w-fit items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+      className="mt-0.5 flex w-fit items-center gap-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground text-link"
     >
       {children}
       <ArrowUpRight className="size-3" />

@@ -1,4 +1,6 @@
-import { EmptyRows } from "@/features/creator-app/components/empty-rows";
+import { Megaphone } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageTitle } from "@/components/shared/page-title";
 import { WorkTable } from "@/features/creator-app/components/work-table";
 import { getCreatorWorkItems } from "@/features/creator-app/db";
 import { toWorkRows } from "@/features/creator-app/work";
@@ -15,13 +17,15 @@ export default async function CreatorCampaignsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[22px] font-semibold">Campaigns</h1>
+      <PageTitle>Campaigns</PageTitle>
       {rows.length > 0 ? (
         <WorkTable rows={rows} locale={locale} />
       ) : (
-        <EmptyRows
-          title="Nothing booked yet"
-          hint="Campaigns you are booked on appear here."
+        <EmptyState
+          variant="panel"
+          icon={Megaphone}
+          message="Nothing booked yet"
+          description="Campaigns you are booked on appear here."
         />
       )}
     </div>

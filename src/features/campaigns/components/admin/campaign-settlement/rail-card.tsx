@@ -20,7 +20,7 @@ export function ToneEyebrow({
   return (
     <p
       className={cn(
-        "flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]",
+        "flex items-center gap-2 caps",
         tone === "error" ? "text-destructive" : "text-muted-foreground",
       )}
     >
@@ -52,23 +52,21 @@ export function RailCard({
   previousInvoices?: ReactNode;
 }) {
   return (
-    <section className="rounded-lg border bg-card">
-      <div className="p-5">{stages}</div>
-      <div className="border-t p-5">
+    <section className="space-y-6 rounded-lg border bg-card p-5">
+      <div>{stages}</div>
+      <div>
         <ToneEyebrow tone={next.tone}>{next.eyebrow}</ToneEyebrow>
         <p className="mt-2 text-sm font-medium">{next.title}</p>
         {next.description && (
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-small text-muted-foreground">
             {next.description}
           </p>
         )}
         {next.cta && <div className="mt-3.5 *:w-full">{next.cta}</div>}
       </div>
-      {details && <div className="border-t px-5 py-3">{details}</div>}
-      {previousInvoices && (
-        <div className="border-t px-5 py-3">{previousInvoices}</div>
-      )}
-      <div className="border-t px-5 py-3">{facts}</div>
+      {details && <div>{details}</div>}
+      {previousInvoices && <div>{previousInvoices}</div>}
+      <div>{facts}</div>
     </section>
   );
 }
@@ -86,7 +84,7 @@ export function RailFact({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dt className="text-small text-muted-foreground">{label}</dt>
       <dd className="text-sm tabular-nums">{children}</dd>
     </div>
   );

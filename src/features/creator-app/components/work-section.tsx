@@ -1,6 +1,6 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Megaphone } from "lucide-react";
 import Link from "next/link";
-import { EmptyRows } from "@/features/creator-app/components/empty-rows";
+import { EmptyState } from "@/components/shared/empty-state";
 import { WorkTable } from "@/features/creator-app/components/work-table";
 import type { WorkRow } from "@/features/creator-app/work";
 
@@ -18,7 +18,7 @@ export function WorkSection({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-[15px] font-semibold">Your work</h2>
+        <h2 className="text-base font-semibold">Your work</h2>
         {rows.length > HOME_ROW_LIMIT && (
           <Link
             href="/creator/campaigns"
@@ -32,9 +32,11 @@ export function WorkSection({
       {rows.length > 0 ? (
         <WorkTable rows={rows.slice(0, HOME_ROW_LIMIT)} locale={locale} />
       ) : (
-        <EmptyRows
-          title="Nothing booked yet"
-          hint={
+        <EmptyState
+          variant="panel"
+          icon={Megaphone}
+          message="Nothing booked yet"
+          description={
             isVerified
               ? "Campaigns you are booked on appear here."
               : "Campaigns appear here once your Stripe account is verified."

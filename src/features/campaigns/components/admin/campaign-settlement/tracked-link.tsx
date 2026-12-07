@@ -226,7 +226,7 @@ export function TrackedLink({
         data-testid="clicks-headline"
         className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
       >
-        <span className="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+        <span className="stat leading-none">
           {clicksCountLabel(shownClicks.clicks)}
         </span>
         {!readOnly && shownClicks.clicks + shownClicks.excluded > 0 && (
@@ -350,7 +350,7 @@ export function TrackedLink({
             title={destination}
             target="_blank"
             rel="noreferrer"
-            className="underline-offset-4 hover:text-foreground hover:underline"
+            className="hover:text-foreground text-link"
           >
             {destination}
           </a>

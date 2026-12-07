@@ -12,6 +12,7 @@ import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { TextLink } from "@/components/shared/text-link";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -128,7 +129,7 @@ export function NextActionCard({
           <ToneEyebrow tone={content.tone}>{content.eyebrow}</ToneEyebrow>
           <p className="mt-1 text-sm font-medium">{content.title}</p>
           {content.description && (
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="mt-0.5 text-small text-muted-foreground">
               {content.description}
             </p>
           )}
@@ -432,7 +433,7 @@ function BalanceShortfallLine({
         href={stripeBalanceUrl}
         target="_blank"
         rel="noreferrer"
-        className="underline underline-offset-4 hover:text-foreground"
+        className="text-link hover:text-foreground"
       >
         {linkLabel}
       </a>
@@ -450,7 +451,7 @@ function PreviousInvoicesList({
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex w-full items-center justify-between text-[13px] text-muted-foreground hover:text-foreground">
+      <CollapsibleTrigger className="flex w-full items-center justify-between text-small text-muted-foreground hover:text-foreground">
         Previous invoices ({invoices.length})
         <ChevronDown
           className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
@@ -458,10 +459,10 @@ function PreviousInvoicesList({
       </CollapsibleTrigger>
       <CollapsibleContent className="mt-2 space-y-2">
         {invoices.map((invoice) => (
-          <Link
+          <TextLink
             key={invoice.id}
             href={`/admin/invoices/${invoice.id}`}
-            className="flex flex-col text-[13px] hover:underline underline-offset-4"
+            className="flex flex-col text-small"
           >
             <span className="flex items-center justify-between gap-3">
               <span className="truncate">
@@ -481,7 +482,7 @@ function PreviousInvoicesList({
                 Voided {formatDate(invoice.stripeInvoiceVoidedAt)}
               </span>
             )}
-          </Link>
+          </TextLink>
         ))}
       </CollapsibleContent>
     </Collapsible>

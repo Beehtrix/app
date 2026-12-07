@@ -1,4 +1,6 @@
-import { EmptyRows } from "@/features/creator-app/components/empty-rows";
+import { Banknote } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageTitle } from "@/components/shared/page-title";
 import { PayoutsTable } from "@/features/creator-app/components/payouts-table";
 import { formatTotals } from "@/features/creator-app/components/work-stats";
 import { getReleasedPayouts } from "@/features/creator-app/db";
@@ -24,7 +26,7 @@ export default async function CreatorPayoutsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="text-[22px] font-semibold">Payouts</h1>
+        <PageTitle>Payouts</PageTitle>
         {rows.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Paid out this year{" "}
@@ -37,9 +39,11 @@ export default async function CreatorPayoutsPage() {
       {rows.length > 0 ? (
         <PayoutsTable rows={rows} locale={locale} />
       ) : (
-        <EmptyRows
-          title="No payouts yet"
-          hint="Payouts appear here once your approved work is paid."
+        <EmptyState
+          variant="panel"
+          icon={Banknote}
+          message="No payouts yet"
+          description="Payouts appear here once your approved work is paid."
         />
       )}
     </div>

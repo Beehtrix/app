@@ -78,7 +78,7 @@ export function PayoutDetailBody({
           "Line-item payout owed to the creator."
         }
       >
-        <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
+        <dl className="divide-y divide-border text-sm">
           <DetailRow label="Creator amount">
             <div className="flex flex-col items-end leading-tight">
               <span className="font-mono tabular-nums font-medium">
@@ -169,9 +169,7 @@ export function PayoutDetailBody({
             </div>
           </Link>
         ) : (
-          <div className="rounded-lg border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
-            No invoice linked yet.
-          </div>
+          <p className="text-sm text-muted-foreground">Not invoiced yet.</p>
         )}
       </SectionShell>
 
@@ -180,7 +178,7 @@ export function PayoutDetailBody({
         description="Stripe Connect transfer from the platform to the creator's connected account."
       >
         {released ? (
-          <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
+          <dl className="divide-y divide-border text-sm">
             <DetailRow label="Transfer ID">
               <CardLink
                 href={stripeDashboardUrl(
@@ -210,7 +208,7 @@ export function PayoutDetailBody({
             )}
           </dl>
         ) : (
-          <div className="rounded-lg border bg-card/50 px-4 py-3 text-sm">
+          <div className="text-sm">
             <p className="text-muted-foreground">Not released yet.</p>
             <LinkTransferForm
               payoutId={payout.id}
@@ -230,7 +228,7 @@ export function PayoutDetailBody({
         }
       >
         {sbi ? (
-          <dl className="divide-y divide-border/60 rounded-lg border bg-card/50 text-sm">
+          <dl className="divide-y divide-border text-sm">
             {sbi.stripeInvoiceNumber && (
               <DetailRow label="Number">
                 {sbi.stripeInvoiceHostedUrl ? (
@@ -281,11 +279,11 @@ export function PayoutDetailBody({
             )}
           </dl>
         ) : (
-          <div className="rounded-lg border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {payout.selfBillingStatus === "failed"
               ? "Self-billing failed. Retry once the issue is resolved."
               : "Pending, issued automatically after release."}
-          </div>
+          </p>
         )}
       </SectionShell>
     </div>
@@ -304,7 +302,7 @@ function CardLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+      className="inline-flex items-center gap-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground text-link"
     >
       {children}
       <ArrowUpRight className="size-3" />

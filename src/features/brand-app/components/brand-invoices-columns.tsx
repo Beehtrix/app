@@ -8,7 +8,6 @@ import { Placeholder } from "@/components/shared/placeholder";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import type { ColumnDef } from "@/lib/table-features";
-import { cn } from "@/lib/utils";
 import { utcShortDayOptions } from "../home";
 import type { BrandInvoiceRow } from "../invoices";
 
@@ -92,12 +91,7 @@ export function BrandInvoiceDue({
       title={
         row.issuedAt ? `Issued ${shortDay(row.issuedAt, locale)}` : undefined
       }
-      className={cn(
-        "font-mono text-xs tabular-nums",
-        row.isOverdue
-          ? "font-medium text-destructive"
-          : "text-muted-foreground",
-      )}
+      className="font-mono text-xs tabular-nums text-muted-foreground"
     >
       {shortDay(row.dueDate, locale)}
     </span>
@@ -124,7 +118,7 @@ export function BrandInvoiceAction({ row }: { row: BrandInvoiceRow }) {
       href={hostedUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted-foreground hover:text-foreground transition-colors max-md:min-h-9"
+      className="inline-flex items-center gap-1 text-small font-medium text-muted-foreground hover:text-foreground transition-colors max-md:min-h-9"
     >
       View
       <ExternalLink className="size-3.5" aria-hidden />

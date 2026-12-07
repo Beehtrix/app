@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { SectionShell } from "@/components/shared/admin/shared/section-shell";
-import { Separator } from "@/components/ui/separator";
+import { TextLink } from "@/components/shared/text-link";
 import { stripeDashboardUrl } from "@/config/stripe";
 import { DeleteOrganizationSection } from "@/features/admins/components/delete-organization-section";
 import { OrganizationDetailTabs } from "@/features/admins/components/organization-detail-tabs";
@@ -109,18 +108,15 @@ export default async function CreatorDetailPage({
           {invitationSentAt
             ? `Invite sent ${formatDate(invitationSentAt)} · `
             : null}
-          <Link
-            href={payoutsHref}
-            className="hover:text-foreground hover:underline"
-          >
+          <TextLink href={payoutsHref} className="hover:text-foreground">
             {owed
               ? `${formatCurrency(owed.totalCents, owed.currency)} owed · ${owedPayouts.length} pending payout${owedPayouts.length === 1 ? "" : "s"}`
               : "Nothing owed"}
-          </Link>
+          </TextLink>
         </>
       }
       overview={
-        <div className="space-y-8">
+        <div className="space-y-10">
           <CreatorOverviewForm
             organizationId={org.id}
             name={org.name}
@@ -139,9 +135,7 @@ export default async function CreatorDetailPage({
             taxIdTypes={creator.taxIdTypes}
             channels={creator.channels}
           />
-          <Separator />
           <SelfBillingSection agreedAt={creator.selfBillingAgreedAt} />
-          <Separator />
           <SectionShell
             title="API keys"
             description="Members create keys in their Settings. Revoking a key blocks it right away."
@@ -152,7 +146,6 @@ export default async function CreatorDetailPage({
               locale={locale}
             />
           </SectionShell>
-          <Separator />
           <DeleteOrganizationSection
             organizationId={org.id}
             organizationName={org.name}

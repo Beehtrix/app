@@ -335,8 +335,8 @@ export function CampaignClicksChart({
             textAnchor={textAnchor}
             className={
               isToday
-                ? "fill-foreground text-[11px] font-medium"
-                : "fill-muted-foreground text-[11px] font-mono tabular-nums"
+                ? "fill-foreground text-micro font-medium"
+                : "fill-muted-foreground text-micro font-mono tabular-nums"
             }
           >
             {label}
@@ -352,7 +352,7 @@ export function CampaignClicksChart({
         config={chartConfig}
         role="figure"
         aria-label="Daily clicks over the campaign period"
-        className="aspect-auto h-[240px] w-full rounded-md has-[.recharts-surface:focus-visible]:ring-2 has-[.recharts-surface:focus-visible]:ring-ring/50 has-[.recharts-surface:focus-visible]:ring-offset-2 has-[.recharts-surface:focus-visible]:ring-offset-background [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-(--color-cursor) [&_.recharts-yAxis_text]:font-mono [&_.recharts-yAxis_text]:text-[11px] [&_.recharts-yAxis_text]:tabular-nums"
+        className="aspect-auto h-[240px] w-full rounded-md has-[.recharts-surface:focus-visible]:ring-2 has-[.recharts-surface:focus-visible]:ring-ring/50 has-[.recharts-surface:focus-visible]:ring-offset-2 has-[.recharts-surface:focus-visible]:ring-offset-background [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-(--color-cursor) [&_.recharts-yAxis_text]:font-mono [&_.recharts-yAxis_text]:text-micro [&_.recharts-yAxis_text]:tabular-nums"
       >
         <BarChart
           accessibilityLayer
@@ -410,7 +410,7 @@ export function CampaignClicksChart({
               );
 
               return (
-                <div className="grid min-w-44 gap-2 rounded-lg border border-border/60 bg-popover px-3 py-2 text-xs text-popover-foreground shadow-xl">
+                <div className="grid min-w-44 gap-2 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-xl">
                   <div className="flex items-center justify-between gap-4 font-medium">
                     <span>
                       {formatDay(datum.day)}
@@ -443,7 +443,7 @@ export function CampaignClicksChart({
                     </div>
                   )}
                   {publishedToday.length > 0 && (
-                    <div className="border-t border-border/60 pt-1.5 text-muted-foreground">
+                    <div className="border-t border-border pt-1.5 text-muted-foreground">
                       {publishedToday.map((marker) => (
                         <div
                           key={marker.deliverableId}
