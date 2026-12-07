@@ -71,7 +71,7 @@ test.describe("members and organization deletion", () => {
     await expect(row).toBeVisible();
 
     const menu = page.getByRole("menu");
-    await row.getByRole("button", { name: "Member actions" }).click();
+    await row.getByRole("button", { name: /^Actions for / }).click();
     await expect(menu).toBeVisible();
 
     await confirm(page, {
