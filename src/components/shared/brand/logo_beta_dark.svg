@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg width="100%" height="100%" viewBox="0 0 1640 389" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-miterlimit:12;"><title>Eggflame</title>
+<svg width="100%" height="100%" viewBox="0 0 1818 389" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-miterlimit:12;"><title>Eggflame Beta</title>
     <g transform="matrix(1,0,0,1,-1275.78,-1129.85)">
         <g id="Logo---text-orange" serif:id="Logo + text orange" transform="matrix(0.91631,0,0,0.977917,1236.59,677.121)">
             <rect x="42.761" y="462.95" width="1789.32" height="397.181" style="fill:none;"/>
@@ -64,5 +64,8 @@
                 </g>
             </g>
         </g>
+    </g>
+    <g id="edition" style="fill-rule:nonzero;">
+        <path transform="translate(-825.78,0)" d="M2588.27 42.62C2638.16 53.22 2647.11 126.53 2637.43 172.07C2627.75 217.61 2590.49 241.42 2547.94 232.38C2505.39 223.34 2481.03 186.43 2490.71 140.88C2500.39 95.34 2538.39 32.02 2588.27 42.62ZM2539.98 206.23H2557.39Q2559.16 206.23 2559.16 204.35V179.13Q2562.58 180.44 2566.14 181.32Q2570.79 182.48 2575.26 182.48Q2587.88 182.48 2593.99 175.6Q2600.1 168.72 2600.1 154.78V147.81Q2600.1 139.84 2596.11 134.7Q2592.11 129.56 2585.47 128.41V128.13Q2590.14 125.55 2592.81 120.96Q2595.48 116.36 2595.48 109.94V107.13Q2595.48 96.73 2588.51 91.48Q2581.54 86.23 2567.73 86.23Q2552.75 86.23 2545.43 93.35Q2538.11 100.48 2538.11 114.78V204.35Q2538.11 206.23 2539.98 206.23ZM2559.16 163.33V113.58Q2559.16 108.73 2561.2 106.41Q2563.24 104.09 2567.32 104.09Q2571.25 104.09 2573.03 106.01Q2574.81 107.94 2574.81 112.44V115.78Q2574.81 120.92 2573.08 123.21Q2571.34 125.49 2567.17 125.49H2566.14Q2564.54 125.49 2564.54 127.26V136.26Q2564.54 138 2566.17 138H2570.46Q2573.56 138 2575.51 138.89Q2577.46 139.79 2578.36 141.67Q2579.27 143.56 2579.27 146.75V154.38Q2579.27 159.76 2576.69 162.57Q2574.11 165.37 2569.06 165.37Q2566 165.37 2563.15 164.64Q2561.12 164.12 2559.16 163.33Z" style="fill:#FFFFFF;"/>
     </g>
 </svg>
