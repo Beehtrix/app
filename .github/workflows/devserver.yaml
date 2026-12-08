@@ -75,9 +75,40 @@ jobs:
 
     app-image:
         needs: changes
-        if: github.event_name == 'pull_request' && needs.changes.outputs.app_image == 'true'
+        if: github.event_name == 'pull_request' && (needs.changes.outputs.app_checks == 'true' || needs.changes.outputs.app_image == 'true')
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: ./.github/actions/setup-pnpm
+            - uses: ./.github/actions/next-cache
+            - name: Pull the base image while the app builds
+              run: docker pull --quiet "$(sed -n 's/^ARG NODE_IMAGE=//p' Dockerfile)" > /dev/null 2>&1 &
+            - run: scripts/build-standalone.sh
+            - run: docker build --provenance=false --sbom=false -t eggflame-app .
+            - name: Pack the image that the tests run and a merge deploys
+              id: pack
+              run: |
+                  skopeo copy --quiet docker-daemon:eggflame-app:latest oci-archive:app-image.tar
+                  {
+                      echo "artifact=app-image-$(git rev-parse 'HEAD^{tree}')"
+                      echo "digest=$(skopeo inspect --format '{{.Digest}}' oci-archive:app-image.tar)"
+                  } | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ${{ steps.pack.outputs.artifact }}
+                  path: app-image.tar
+                  retention-days: 7
+                  compression-level: 0
+                  if-no-files-found: error
+
+    app-image-smoke:
+        needs: app-image
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            actions: read
         services:
             mongo:
                 image: mongo:8@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa
@@ -86,16 +117,21 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: ./.github/actions/setup-pnpm
-            - run: scripts/build-standalone.sh
-            - run: docker build --provenance=false --sbom=false -t eggflame-app .
+            - run: pnpm install --frozen-lockfile
+            - run: .github/scripts/load-app-image.sh eggflame-app:ci
+              env:
+                  GH_TOKEN: ${{ github.token }}
             - name: Query the database through the built image
-              run: scripts/smoke-image.sh eggflame-app
+              run: scripts/smoke-image.sh eggflame-app:ci
 
     e2e:
         needs: changes
         if: github.event_name == 'pull_request' && needs.changes.outputs.app_checks == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        permissions:
+            contents: read
+            actions: read
         env:
             E2E_MONGO_DB_PATH: /dev/shm
         strategy:
@@ -110,6 +146,10 @@ jobs:
             - uses: ./.github/actions/e2e-tools
             - run: pnpm exec tsx tests/setup/shards.ts plan ${{ matrix.shard }}/4 shard.txt
             - run: pnpm test:e2e --test-list shard.txt
+              env:
+                  E2E_APP_IMAGE: eggflame-app:ci
+                  E2E_APP_IMAGE_LOADER: .github/scripts/load-app-image.sh
+                  GH_TOKEN: ${{ github.token }}
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
               with:
@@ -166,16 +206,53 @@ jobs:
             - run: docker build -t eggflame-redirect .
               if: github.event_name == 'pull_request'
 
-    app-deploy:
+    tested-image:
         needs: changes
+        if: github.event_name == 'push' && needs.changes.outputs.app_deploy == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+            actions: read
+            pull-requests: read
+        outputs:
+            run_id: ${{ steps.find.outputs.run_id }}
+            artifact: ${{ steps.find.outputs.artifact }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: Find the image a pull request built and tested for this tree
+              id: find
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  tree=$(git rev-parse 'HEAD^{tree}')
+                  head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+                      --jq '[.[] | select(.merged_at != null)][0].head.sha // ""') || head=
+                  run_id=
+                  if [[ -n $head ]]; then
+                      run_id=$(.github/scripts/find-pr-image.sh "$tree" "$head")
+                  fi
+                  if [[ -z $run_id ]]; then
+                      echo "::notice::No tested image for tree $tree. The deploy builds from source."
+                  fi
+                  {
+                      echo "run_id=$run_id"
+                      echo "artifact=app-image-$tree"
+                  } | tee -a "$GITHUB_OUTPUT"
+
+    app-deploy:
+        needs: [changes, tested-image]
         if: github.event_name == 'push' && needs.changes.outputs.app_deploy == 'true'
         permissions:
             contents: "read"
             id-token: "write"
+            actions: "read"
         uses: ./.github/workflows/deploy-cloud-run.yaml
         secrets: inherit
         with:
             service: devserver
+            image_run_id: ${{ needs.tested-image.outputs.run_id }}
+            image_artifact: ${{ needs.tested-image.outputs.artifact }}
             flags: "--service-account=run-app-dev@eggflame.iam.gserviceaccount.com"
             env_vars: |
                 NODE_ENV=development
@@ -209,6 +286,7 @@ jobs:
         permissions:
             contents: "read"
             id-token: "write"
+            actions: "read"
         uses: ./.github/workflows/deploy-cloud-run.yaml
         secrets: inherit
         with:
@@ -241,6 +319,10 @@ jobs:
               working-directory: services/redirect
             - id: tools
               uses: ./.github/actions/e2e-tools
+            - id: next
+              uses: ./.github/actions/next-cache
+            - if: steps.next.outputs.hit != 'true'
+              run: scripts/build-standalone.sh
             - if: steps.pnpm.outputs.store-hit != 'true'
               run: pnpm store prune
             - if: steps.pnpm.outputs.store-hit != 'true'
@@ -258,13 +340,18 @@ jobs:
               with:
                   path: ${{ steps.tools.outputs.mongodb-path }}
                   key: ${{ steps.tools.outputs.mongodb-key }}
+            - if: steps.next.outputs.hit != 'true'
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ${{ steps.next.outputs.path }}
+                  key: ${{ steps.next.outputs.key }}
             - name: Delete superseded caches
               env:
                   GH_TOKEN: ${{ github.token }}
-                  KEEP: ${{ steps.pnpm.outputs.store-key }} ${{ steps.tools.outputs.playwright-key }} ${{ steps.tools.outputs.mongodb-key }}
+                  KEEP: ${{ steps.pnpm.outputs.store-key }} ${{ steps.tools.outputs.playwright-key }} ${{ steps.tools.outputs.mongodb-key }} ${{ steps.next.outputs.key }}
               run: |
                   caches=$(gh cache list --ref "$GITHUB_REF" --limit 100 --json id,key \
-                      --jq '.[] | select(.key | test("^(pnpm-store|playwright-chromium|mongodb)-(Linux|macOS|Windows)-")) | "\(.id) \(.key)"')
+                      --jq '.[] | select(.key | test("^(pnpm-store|playwright-chromium|mongodb|next-build)-(Linux|macOS|Windows)-")) | "\(.id) \(.key)"')
                   for key in $KEEP; do
                       grep -q " $key$" <<< "$caches" || { echo "::warning::$key was not saved, so no cache is deleted"; exit 0; }
                   done

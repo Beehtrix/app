@@ -16,12 +16,16 @@
  *   6. per worker: `next start` on that worker's database and fakes
  *   7. the proxy on the public port, which routes by `WORKER_HEADER`
  *
+ * With `E2E_APP_IMAGE` set, steps 5 and 6 run one container of that Docker
+ * image per worker instead, so CI tests the image it deploys. The command in
+ * `E2E_APP_IMAGE_LOADER`, when set, loads that image while steps 1 to 4 run.
+ *
  * Everything runs against dummy secrets from `tests/setup/sandbox.ts`; no
  * external service is contacted. Playwright terminates this process when the
  * run finishes, and the signal handlers below stop every child.
  */
 
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
 import { cpus } from "node:os";
@@ -49,6 +53,9 @@ const env = { ...process.env, ...sandboxEnv };
 
 const REDIRECT_SERVICE_DIR = "services/redirect";
 const NEXT_BIN = "node_modules/.bin/next";
+const APP_IMAGE = process.env.E2E_APP_IMAGE;
+const APP_IMAGE_LOADER = process.env.E2E_APP_IMAGE_LOADER;
+const containerOf = (stack: Stack) => `e2e-app-${process.pid}-${stack.appPort}`;
 
 const stacks = Array.from({ length: WORKERS }, (_, index) => stackFor(index));
 
@@ -100,6 +107,11 @@ const shutdown = async (code: number) => {
   }
 
   for (const child of children) child.kill("SIGTERM");
+  if (APP_IMAGE) {
+    spawnSync("docker", ["rm", "-f", ...stacks.map(containerOf)], {
+      stdio: "ignore",
+    });
+  }
   proxy?.close();
   await Promise.all(fakes.map((fake) => fake.stop()));
   await replSet?.stop();
@@ -177,10 +189,27 @@ const startRedirect = async (stack: Stack) => {
 
 const startApp = async (stack: Stack) => {
   keep(
-    spawn(NEXT_BIN, ["start"], {
-      env: { ...process.env, ...stackEnv(stack) },
-      stdio: "inherit",
-    }),
+    APP_IMAGE
+      ? spawn(
+          "docker",
+          [
+            "run",
+            "--rm",
+            "--init",
+            "--network=host",
+            `--name=${containerOf(stack)}`,
+            ...Object.entries(stackEnv(stack)).flatMap(([key, value]) => [
+              "-e",
+              `${key}=${value}`,
+            ]),
+            APP_IMAGE,
+          ],
+          { stdio: "inherit" },
+        )
+      : spawn(NEXT_BIN, ["start"], {
+          env: { ...process.env, ...stackEnv(stack) },
+          stdio: "inherit",
+        }),
   );
   await waitUntilAnswers(`${stack.appUrl}/login`);
 };
@@ -191,6 +220,15 @@ const main = async () => {
     onWait: () => log(`all ${SLOT_COUNT} sandbox slots are busy, waiting`),
   });
   process.on("exit", release);
+
+  const imageLoaded =
+    APP_IMAGE && APP_IMAGE_LOADER
+      ? run(APP_IMAGE_LOADER, [APP_IMAGE])
+      : Promise.resolve();
+  imageLoaded.catch((error) => {
+    console.error("[e2e] loading the app image failed", error);
+    void shutdown(1);
+  });
 
   await startDatabase();
 
@@ -208,10 +246,14 @@ const main = async () => {
   }
   await Promise.all(stacks.map(startRedirect));
 
-  log("building the app");
-  await run("pnpm", ["exec", "tsx", "tests/setup/build.ts"]);
-
-  log(`starting ${WORKERS} app servers`);
+  if (APP_IMAGE) {
+    await imageLoaded;
+    log(`starting ${WORKERS} app servers from the image ${APP_IMAGE}`);
+  } else {
+    log("building the app");
+    await run("pnpm", ["exec", "tsx", "tests/setup/build.ts"]);
+    log(`starting ${WORKERS} app servers`);
+  }
   await Promise.all(stacks.map(startApp));
 
   proxy = await startProxy(
