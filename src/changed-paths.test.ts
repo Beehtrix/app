@@ -47,15 +47,12 @@ it.each([
     ["src/app/page.tsx"],
     { ...none, codeql: true, app_checks: true, app_deploy: true },
   ],
+  ["e2e specs", ["tests/e2e/login.spec.ts"], { ...none, app_checks: true }],
+  ["unit tests", ["src/lib/money.test.ts"], { ...none, app_checks: true }],
   [
-    "e2e specs",
-    ["tests/e2e/login.spec.ts"],
-    { ...none, codeql: true, app_checks: true },
-  ],
-  [
-    "unit tests",
-    ["src/lib/money.test.ts"],
-    { ...none, codeql: true, app_checks: true },
+    "shared mocks",
+    ["src/lib/__mocks__/prisma.ts"],
+    { ...none, app_checks: true, app_deploy: true },
   ],
   ["lint config", ["biome.json"], { ...none, codeql: true, app_checks: true }],
   [

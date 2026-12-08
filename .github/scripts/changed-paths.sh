@@ -26,6 +26,7 @@ while IFS= read -r file || [[ -n $file ]]; do
 
 	case $file in
 	*.md | docs/* | .vscode/* | .github/dependabot.yml | \
+		tests/* | src/test/* | *.test.ts | *.test.tsx | */__mocks__/* | \
 		.gitignore | .dockerignore | env.example | Dockerfile | docker-compose.yml) ;;
 	*) codeql=true ;;
 	esac
