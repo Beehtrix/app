@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+all=false app_checks=false app_deploy=false redirect=false cache=false
+
+while IFS= read -r file || [[ -n $file ]]; do
+	[[ -z $file ]] && continue
+
+	case $file in
+	.github/workflows/devserver.yaml | .github/workflows/deploy-cloud-run.yaml | .github/scripts/changed-paths.sh)
+		all=true
+		;;
+	esac
+
+	case $file in
+	services/redirect/*) redirect=true ;;
+	esac
+
+	case $file in
+	pnpm-lock.yaml) cache=true ;;
+	esac
+
+	case $file in
+	*.md | docs/* | .vscode/* | .github/* | services/redirect/* | \
+		.gitignore | .dockerignore | env.example | Dockerfile | docker-compose.yml) ;;
+	*) app_checks=true ;;
+	esac
+
+	case $file in
+	*.md | *.test.ts | *.test.tsx | docs/* | tests/* | scripts/* | .vscode/* | .github/* | services/redirect/* | \
+		.gitignore | env.example | docker-compose.yml | biome.json | playwright.config.ts | vitest.config.ts) ;;
+	*) app_deploy=true ;;
+	esac
+done
+
+if [[ $all == true ]]; then
+	app_checks=true app_deploy=true redirect=true cache=true
+fi
+
+echo "app_checks=$app_checks"
+echo "app_deploy=$app_deploy"
+echo "redirect=$redirect"
+echo "cache=$cache"

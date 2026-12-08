@@ -143,8 +143,7 @@ work.
 - **Then merge it yourself once CI passes:** after opening a PR you were
   asked for, watch it and merge it as soon as all its CI jobs pass,
   without asking again. Failed checks get fixed, not merged. The merge
-  deploys the devserver (`app-devserver.yaml`, and `redirect-devserver.yaml`
-  for `services/redirect/`); that is expected. Don't use GitHub's
+  deploys the devserver (`devserver.yaml`); that is expected. Don't use GitHub's
   auto-merge (`gh pr merge --auto`): it would merge before CI finishes
   when `main` has no required status checks.
 - Production is never part of a merge: releases are the `release` skill,

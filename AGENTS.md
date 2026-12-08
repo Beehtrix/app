@@ -40,9 +40,10 @@ The ops console for an influencer marketing agency: admins run campaigns, invoic
 
 ## Shipping
 
-- Pull requests run `app-ci.yaml`: lint, typecheck, unit tests and the Playwright suite. Changes under `services/redirect/` run `redirect-devserver.yaml` instead.
-- A merge to `main` deploys the app to the devserver on Cloud Run (`app-devserver.yaml`) and the redirect service to its devserver (`redirect-devserver.yaml`).
-- A published GitHub release deploys both to production (`app-production.yaml`, `redirect-production.yaml`). See `docs/engineering/releasing.md`.
+- `devserver.yaml` runs on pull requests and on `main`. `.github/scripts/changed-paths.sh` decides which jobs run from the changed files.
+- On a pull request it runs the app checks (lint, typecheck, unit tests, the Playwright suite) and the redirect checks.
+- A merge to `main` deploys the app and the redirect service to their devservers on Cloud Run.
+- A published GitHub release deploys both to production (`production.yaml`). See `docs/engineering/releasing.md`.
 - Agents never deploy, publish releases or touch production data by hand.
 
 <!-- BEGIN:nextjs-agent-rules -->
