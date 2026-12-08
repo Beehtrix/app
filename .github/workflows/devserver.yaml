@@ -21,6 +21,7 @@ jobs:
             actions: read
         outputs:
             app_checks: ${{ steps.paths.outputs.app_checks }}
+            app_image: ${{ steps.paths.outputs.app_image }}
             app_deploy: ${{ steps.paths.outputs.app_deploy }}
             redirect: ${{ steps.paths.outputs.redirect }}
             cache: ${{ steps.paths.outputs.cache }}
@@ -64,6 +65,15 @@ jobs:
             - run: pnpm lint
             - run: pnpm typecheck
             - run: pnpm test
+
+    app-image:
+        needs: changes
+        if: github.event_name == 'pull_request' && needs.changes.outputs.app_image == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - run: docker build -t eggflame-app .
 
     e2e:
         needs: changes
