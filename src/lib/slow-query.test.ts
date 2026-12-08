@@ -8,13 +8,20 @@ describe("slowQueryFields", () => {
     ).toBeNull();
   });
 
+  it("logs a command at exactly the threshold", () => {
+    expect(
+      slowQueryFields({ query: "db.brand.aggregate([])", duration: 500 }),
+    ).toEqual({ collection: "brand", command: "aggregate", durationMs: 500 });
+  });
+
   it("names the collection and command of a slow one, without the query text", () => {
     expect(
       slowQueryFields({
-        query: 'db.user.findOne({ email: "someone@example.com" })',
+        query:
+          'db.user.aggregate([ { $match: { $expr: { $and: [ { $eq: [ "$email", "someone@example.com", ], }, ], }, }, }, { $limit: 1, }, ])',
         duration: 3104.6,
       }),
-    ).toEqual({ collection: "user", command: "findOne", durationMs: 3105 });
+    ).toEqual({ collection: "user", command: "aggregate", durationMs: 3105 });
   });
 
   it("logs a slow command whose text it cannot parse", () => {
