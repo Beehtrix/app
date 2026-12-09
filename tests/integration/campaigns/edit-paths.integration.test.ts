@@ -7,6 +7,8 @@ import {
 } from "@/features/campaigns/actions/admin-campaign";
 import type { UpdateCampaignInput } from "@/features/campaigns/schema";
 import { BRAND_WITHOUT_STRIPE_CUSTOMER_MESSAGE } from "@/features/campaigns/stripe-customer-gate";
+import { asCents, toMajor } from "@/lib/money";
+import { major } from "@/test/helpers";
 import { prisma } from "../../helpers/db";
 import { seedBrand, seedCreatorWithVerifiedConnect } from "../../helpers/seed";
 import { fake } from "../stripe";
@@ -39,12 +41,12 @@ async function unchangedForm(draft: Draft): Promise<UpdateCampaignInput> {
     name: rows.name,
     brief: rows.brief,
     referenceId: rows.referenceId ?? "",
-    platformFeeAmount: rows.platformFeeAmount / 100,
+    platformFeeAmount: toMajor(asCents(rows.platformFeeAmount)),
     paymentTermsDays: rows.paymentTermsDays,
     lineItems: rows.lineItems.map((item) => ({
       id: item.id,
       description: item.description,
-      amount: item.amount / 100,
+      amount: toMajor(asCents(item.amount)),
       creatorId: item.creatorId,
     })),
   };
@@ -72,14 +74,17 @@ describe("which draft edits go through the Stripe draft sync", () => {
     [
       ["a new name", (form) => ({ ...form, name: "Summer launch" })],
       ["a new reference", (form) => ({ ...form, referenceId: "PO-77" })],
-      ["a new platform fee", (form) => ({ ...form, platformFeeAmount: 25 })],
+      [
+        "a new platform fee",
+        (form) => ({ ...form, platformFeeAmount: major(25) }),
+      ],
       ["new payment terms", (form) => ({ ...form, paymentTermsDays: 45 })],
       [
         "a new line amount",
         (form) => ({
           ...form,
           lineItems: form.lineItems?.map((item, index) =>
-            index === 0 ? { ...item, amount: 350 } : item,
+            index === 0 ? { ...item, amount: major(350) } : item,
           ),
         }),
       ],
@@ -149,7 +154,7 @@ describe("editing a draft", () => {
         brandId: brand.brandId,
         name: "Percent fee",
         platformFeePercent: 10,
-        lineItems: [{ amount: 300, creatorId: creator.creatorId }],
+        lineItems: [{ amount: major(300), creatorId: creator.creatorId }],
       }),
     );
     const [lineItem] = (await campaignRows(campaignId)).lineItems;
@@ -159,7 +164,7 @@ describe("editing a draft", () => {
       brandId: brand.brandId,
       data: {
         lineItems: [
-          { id: lineItem.id, amount: 500, creatorId: creator.creatorId },
+          { id: lineItem.id, amount: major(500), creatorId: creator.creatorId },
         ],
       },
     });
@@ -178,7 +183,7 @@ describe("editing a draft", () => {
     const draft = await draftCampaign();
 
     const result = await save(draft, {
-      lineItems: [{ amount: 100, creatorId: UNKNOWN_ID }],
+      lineItems: [{ amount: major(100), creatorId: UNKNOWN_ID }],
     });
 
     expect(result).toEqual({
@@ -194,7 +199,7 @@ describe("editing a draft", () => {
     const before = await campaignRows(draft.campaignId);
     fake.services.clearTraffic();
 
-    const result = await save(draft, { platformFeeAmount: 900_000 });
+    const result = await save(draft, { platformFeeAmount: major(900_000) });
 
     expect(result).toEqual({
       serverError: "Invoice total can be at most 999,999.99",
@@ -227,7 +232,7 @@ describe("creating a campaign is refused", () => {
     const result = await adminCreateCampaignAction({
       brandId: UNKNOWN_ID,
       name: "Nowhere",
-      lineItems: [{ amount: 100, creatorId: creator.creatorId }],
+      lineItems: [{ amount: major(100), creatorId: creator.creatorId }],
     });
 
     expect(result).toEqual({
@@ -247,7 +252,7 @@ describe("creating a campaign is refused", () => {
     const result = await adminCreateCampaignAction({
       brandId: brand.brandId,
       name: "Too big",
-      lineItems: [{ amount: 900_000, creatorId: creator.creatorId }],
+      lineItems: [{ amount: major(900_000), creatorId: creator.creatorId }],
     });
 
     expect(result).toEqual({
