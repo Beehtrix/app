@@ -8,7 +8,7 @@ import {
   isVatTreatment,
   type VatTreatment,
 } from "@/features/self-billed-invoices/vat-treatment";
-import { asCents, type Cents } from "@/lib/money";
+import { asCents, type Cents, sumCents } from "@/lib/money";
 import { db } from "@/lib/prisma";
 
 export type EnrichedPayout = {
@@ -504,20 +504,22 @@ export async function getPendingPayoutsSummary() {
       }).length === 0,
   );
 
-  const totalsByCurrency = new Map<string, number>();
+  const totalsByCurrency = new Map<string, Cents>();
   for (const p of pending) {
     const c = (p.currency || "EUR").toUpperCase();
     totalsByCurrency.set(
       c,
-      (totalsByCurrency.get(c) ?? 0) +
+      sumCents(
+        totalsByCurrency.get(c) ?? sumCents(),
         grossCents(
-          p.lineItem?.amount ?? 0,
+          p.lineItem ? asCents(p.lineItem.amount) : sumCents(),
           deriveVatTreatment(p.lineItem?.creator ?? {}),
         ),
+      ),
     );
   }
   let primaryCurrency = "EUR";
-  let primaryTotal = 0;
+  let primaryTotal = sumCents();
   for (const [c, t] of totalsByCurrency) {
     if (t > primaryTotal) {
       primaryTotal = t;

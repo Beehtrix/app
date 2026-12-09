@@ -256,7 +256,7 @@ export function toEnrichedInvoice(
 ): EnrichedInvoice {
   const totals = campaignInvoiceTotals({
     lines: invoice.campaign.lineItems.map(invoiceLineFromLineItem),
-    platformFeeAmount: invoice.campaign.platformFeeAmount,
+    platformFeeAmount: asCents(invoice.campaign.platformFeeAmount),
   });
   return {
     id: invoice.id,

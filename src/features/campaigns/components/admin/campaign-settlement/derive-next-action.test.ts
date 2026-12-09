@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { asCents } from "@/lib/money";
 import { deriveNextAction } from "./derive-next-action";
 import { basePayout, makeInvoice, makeSettlementRow } from "./fixtures";
 
@@ -23,7 +24,7 @@ describe("deriveNextAction", () => {
         locked: false,
         invoice: null,
         rows: [],
-        invoiceTotal: 0,
+        invoiceTotal: asCents(0),
       }),
     ).toEqual({ kind: "activate-draft", disabled: true });
   });
@@ -47,7 +48,7 @@ describe("deriveNextAction", () => {
         locked: false,
         invoice: null,
         rows: [],
-        invoiceTotal: 5_000,
+        invoiceTotal: asCents(5_000),
       }),
     ).toEqual({ kind: "activate-draft", disabled: false });
   });
@@ -107,8 +108,8 @@ describe("deriveNextAction", () => {
               payout: {
                 ...basePayout,
                 transferId: "tr_1",
-                transferAmount: 5000,
-                transferAmountReversed: 5000,
+                transferAmount: asCents(5000),
+                transferAmountReversed: asCents(5000),
               },
             }),
           ],
@@ -149,7 +150,7 @@ describe("deriveNextAction", () => {
         lineItemId: "li_2",
         creatorName: "Creator Three",
         eligible: true,
-        amountCents: 5_000,
+        amountCents: asCents(5_000),
       }),
     ];
     expect(
@@ -168,7 +169,7 @@ describe("deriveNextAction", () => {
 
   it("prioritizes approving pending deliverables over releasing eligible payouts", () => {
     const rows = [
-      makeRow({ eligible: true, amountCents: 5_000 }),
+      makeRow({ eligible: true, amountCents: asCents(5_000) }),
       makeRow({
         lineItemId: "li_2",
         creatorName: "Creator Two",

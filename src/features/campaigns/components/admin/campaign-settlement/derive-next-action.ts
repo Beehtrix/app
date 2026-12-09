@@ -2,6 +2,7 @@ import { canIssueReplacementInvoice } from "@/features/campaigns/replacement-gat
 import type { CampaignStatus } from "@/features/campaigns/status";
 import { isUnresolvableInvoiceStatus } from "@/features/campaigns/waiting-on";
 import { isInvoiceRefundedOrCredited } from "@/features/payouts/eligibility";
+import { type Cents, sumCents } from "@/lib/money";
 import { willAutoRelease } from "./derive-row-action";
 import { isRowPayoutReleased } from "./row-status";
 import type { InvoiceSummary, SettlementRow } from "./types";
@@ -16,7 +17,7 @@ export type NextAction =
       kind: "release-payouts";
       payoutIds: string[];
       creatorNames: string[];
-      sumCents: number;
+      sumCents: Cents;
     }
   | {
       kind: "approve-deliverables";
@@ -47,14 +48,14 @@ export function deriveNextAction({
   locked,
   invoice,
   rows,
-  invoiceTotal = 0,
+  invoiceTotal = sumCents(),
 }: {
   campaignStatus: CampaignStatus;
   locked: boolean;
   invoice: InvoiceSummary | null;
   rows: SettlementRow[];
   /** Subtotal plus platform fee. Only consulted for a draft campaign, to gate activation on a positive total rather than on row count. */
-  invoiceTotal?: number;
+  invoiceTotal?: Cents;
 }): NextAction {
   const invoiceStatus = invoice?.stripeInvoiceStatus ?? null;
 
@@ -120,7 +121,7 @@ export function deriveNextAction({
       kind: "release-payouts",
       payoutIds: eligibleRows.map((r) => r.payout.id),
       creatorNames: eligibleRows.map((r) => r.creatorName),
-      sumCents: eligibleRows.reduce((acc, r) => acc + r.amountCents, 0),
+      sumCents: sumCents(...eligibleRows.map((r) => r.amountCents)),
     };
   }
 
