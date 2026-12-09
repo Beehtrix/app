@@ -51,7 +51,8 @@
     "rules": {
       "preset": "recommended",
       "suspicious": {
-        "noUnknownAtRules": "off"
+        "noUnknownAtRules": "off",
+        "noSkippedTests": "error"
       },
       "correctness": {
         "noUnusedImports": {
