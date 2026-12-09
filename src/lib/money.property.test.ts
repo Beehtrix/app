@@ -7,15 +7,23 @@ import {
 } from "@/features/campaigns/invoice-totals";
 import { platformFeeFromPercent } from "@/features/campaigns/platform-fee";
 import {
+  buildBalanceRows,
+  computeCurrencySegments,
+} from "@/features/payouts/balance-segments";
+import { computeBalanceShortfall } from "@/features/payouts/balance-shortfall";
+import {
   netReceivedCents,
   proportionalSplit,
 } from "@/features/payouts/settlement-math";
+import { distributePlatformFeeAcrossPayouts } from "@/features/payouts/transfer-math";
 import type { VatTreatment } from "@/features/self-billed-invoices/vat-treatment";
 import { estimateInCreatorCurrency } from "@/lib/fx-estimate";
 import {
   asCents,
+  convertCents,
   MAX_AMOUNT_CENTS,
   parseMajor,
+  ratioShareCents,
   roundedShareCents,
   splitCents,
   subtractCents,
@@ -29,6 +37,9 @@ const RUNS = { numRuns: 200 };
 const cents = fc
   .integer({ min: 0, max: 10_000_000_000 })
   .map((n) => asCents(n));
+const balance = fc
+  .integer({ min: -10_000_000_000, max: 10_000_000_000 })
+  .map((n) => asCents(n));
 const treatment = fc.constantFrom<VatTreatment>(
   "nl_vat",
   "nl_vat_inclusive",
@@ -41,7 +52,7 @@ it("toCents and toMajor round-trip every amount up to the amount limit", () => {
     fc.property(
       fc.integer({ min: -MAX_AMOUNT_CENTS, max: MAX_AMOUNT_CENTS }),
       (value) => {
-        expect(toCents(toMajor(value))).toBe(value);
+        expect(toCents(toMajor(asCents(value)))).toBe(value);
         const typed = Number(
           `${value < 0 ? "-" : ""}${Math.trunc(Math.abs(value) / 100)}.${String(Math.abs(value) % 100).padStart(2, "0")}`,
         );
@@ -56,7 +67,7 @@ it("the migration changes no runtime value", () => {
   fc.assert(
     fc.property(fc.double(), (value) => {
       expect(Object.is(toCents(value), Math.round(value * 100))).toBe(true);
-      expect(Object.is(toMajor(value), value / 100)).toBe(true);
+      expect(Object.is(toMajor(asCents(value)), value / 100)).toBe(true);
     }),
     RUNS,
   );
@@ -101,6 +112,126 @@ it("the migration changes no runtime value", () => {
         ).toBe(true);
       },
     ),
+    RUNS,
+  );
+  fc.assert(
+    fc.property(
+      cents,
+      cents,
+      cents.filter((n) => n > 0),
+      fc.double({ min: 0, max: 1_000, noNaN: true }),
+      (amount, part, whole, rate) => {
+        expect(
+          Object.is(
+            ratioShareCents(amount, part, whole),
+            Math.round((part / whole) * amount),
+          ),
+        ).toBe(true);
+        expect(
+          Object.is(convertCents(amount, rate), Math.round(amount * rate)),
+        ).toBe(true);
+        expect(
+          Object.is(
+            estimateInCreatorCurrency(amount, "EUR", "USD", rate),
+            Math.round(amount * rate),
+          ),
+        ).toBe(true);
+      },
+    ),
+    RUNS,
+  );
+  fc.assert(
+    fc.property(fc.array(cents, { maxLength: 8 }), cents, (amounts, fee) => {
+      const total = amounts.reduce((s, n) => s + n, 0);
+      const before =
+        fee <= 0 || amounts.length === 0 || total <= 0
+          ? amounts.map(() => 0)
+          : amounts.map((amount) => Math.round((amount / total) * fee));
+      const drift = fee - before.reduce((s, n) => s + n, 0);
+      if (before.length > 0 && fee > 0 && total > 0 && drift !== 0) {
+        before[before.length - 1] += drift;
+      }
+      const after = distributePlatformFeeAcrossPayouts({
+        payoutLineItemAmounts: amounts,
+        campaignPlatformFeeAmount: fee,
+      });
+      expect(after.length).toBe(before.length);
+      after.forEach((share, i) => {
+        expect(Object.is(share, before[i])).toBe(true);
+      });
+    }),
+    RUNS,
+  );
+  fc.assert(
+    fc.property(cents, cents, cents, (available, pending, ready) => {
+      const segments = computeCurrencySegments({
+        currency: "EUR",
+        availableCents: available,
+        pendingCents: pending,
+        readyCents: ready,
+      });
+      expect(
+        Object.is(segments.freeCents, Math.max(available - ready, 0)),
+      ).toBe(true);
+      expect(
+        Object.is(segments.shortfallCents, Math.max(ready - available, 0)),
+      ).toBe(true);
+      expect(segments.totalCents).toBe(available + pending);
+    }),
+    RUNS,
+  );
+  fc.assert(
+    fc.property(balance, balance, (available, needed) => {
+      const shortfall = computeBalanceShortfall({
+        availableCents: available,
+        neededCents: needed,
+        currency: "EUR",
+      });
+      if (needed <= 0 || available >= needed) {
+        expect(shortfall).toBeNull();
+      } else {
+        expect(Object.is(shortfall?.shortfallCents, needed - available)).toBe(
+          true,
+        );
+      }
+    }),
+    RUNS,
+  );
+  const held = fc.dictionary(fc.constantFrom("EUR", "USD"), balance);
+  fc.assert(
+    fc.property(held, held, held, (available, pending, ready) => {
+      const rows = buildBalanceRows({
+        availableByCurrency: available,
+        pendingByCurrency: pending,
+        readyByCurrency: ready,
+      });
+      const expected = ["EUR", "USD"]
+        .filter((c) => c in available || c in pending || c in ready)
+        .map((currency) => {
+          const a = available[currency] ?? 0;
+          const p = pending[currency] ?? 0;
+          const r = ready[currency] ?? 0;
+          const short = Math.max(r - a, 0);
+          return {
+            currency,
+            ready: (r - short) / 100,
+            short: short / 100,
+            free: Math.max(a - r, 0) / 100,
+            pending: p / 100,
+            total: a + p,
+          };
+        })
+        .filter((row) => row.total > 0 || row.short > 0);
+      expect(
+        rows.map((row) => ({
+          currency: row.currency,
+          ready: row.ready.amount,
+          short: row.short.amount,
+          free: row.free.amount,
+          pending: row.pending.amount,
+        })),
+      ).toEqual(expected.map(({ total: _total, ...row }) => row));
+    }),
     RUNS,
   );
   fc.assert(
