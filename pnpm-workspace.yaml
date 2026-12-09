@@ -7,7 +7,7 @@ trustPolicyExclude:
   - semver@6.3.1
 
 # Security fixes for transitive dependencies whose parents pin a vulnerable
-# version. Remove each once its parent moves past it (Prisma 7, a Better Auth
+# version. Remove each once its parent moves past it (Prisma 8 GA, a Better Auth
 # release that drops the mysql2 peer).
 overrides:
   '@prisma/config>effect': ^3.22.1
