@@ -3,8 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.26.0",
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.2.6"
+    }
+  },
   "scripts": {
-    "dev": "next dev --turbo",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "biome check --error-on-warnings && knip --treat-config-hints-as-errors",
@@ -33,12 +38,6 @@
     "auth:generate": "pnpm dlx auth@1.7.29 generate",
     "script:create-admin": "tsx src/scripts/create-admin-user.ts",
     "script:seed-workspace": "tsx src/scripts/seed-eggflame-workspace.ts",
-    "script:backfill-brands-creators": "tsx src/scripts/backfill-brands-creators.ts",
-    "script:backfill-live-brands": "tsx src/scripts/backfill-live-brands.ts",
-    "script:backfill-deliverables": "tsx src/scripts/backfill-deliverables.ts",
-    "script:migrate-admin-org-to-platform": "tsx src/scripts/migrate-admin-org-to-platform.ts",
-    "script:rename-creator-invoice-collection": "tsx src/scripts/rename-creator-invoice-collection.ts",
-    "script:clear-verifications": "tsx src/scripts/clear-verifications.ts",
     "script:link-transfer": "tsx src/scripts/link-transfer.ts",
     "script:finalize-self-billed": "tsx src/scripts/finalize-self-billed-invoice.ts",
     "script:resync-creators": "tsx src/scripts/resync-creators.ts",
