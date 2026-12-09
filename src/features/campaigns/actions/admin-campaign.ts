@@ -25,6 +25,7 @@ import {
   isStripeDraftInvoiceError,
 } from "@/features/campaigns/draft-invoice";
 import {
+  invoiceLineFromLineItem,
   invoiceTotalLimitMessage,
   lineItemsSubtotalCents,
 } from "@/features/campaigns/invoice-totals";
@@ -60,7 +61,7 @@ import {
 } from "@/features/invoices/stripe";
 import { countPayoutsByCampaignId } from "@/features/payouts/db";
 import { logger } from "@/lib/logger";
-import { asCents, toCents } from "@/lib/money";
+import { asCents, type Cents, toCents } from "@/lib/money";
 import { ActionError, adminActionClient } from "@/lib/safe-action";
 import { stripeIdempotencyKey } from "@/lib/stripe-idempotency";
 
@@ -163,9 +164,19 @@ export const adminCreateCampaignAction = adminActionClient
  * so the draft invoice's VAT treatment stays correct without an extra round
  * trip per line item.
  */
+type DraftInvoiceSnapshot = Omit<
+  DraftInvoiceCampaign,
+  "platformFeeAmount" | "lineItems"
+> & {
+  platformFeeAmount: Cents;
+  lineItems: (Omit<DraftInvoiceCampaign["lineItems"][number], "amount"> & {
+    amount: Cents;
+  })[];
+};
+
 async function buildLineItemsForSnapshot(
   incoming: NonNullable<UpdateCampaignInput["lineItems"]>,
-): Promise<DraftInvoiceCampaign["lineItems"]> {
+): Promise<DraftInvoiceSnapshot["lineItems"]> {
   const creators = await getCreatorsVatByIds(
     incoming.map((item) => item.creatorId),
   );
@@ -196,10 +207,13 @@ async function buildDraftInvoiceSnapshot(
   newBrand: NonNullable<
     Awaited<ReturnType<typeof getBrandForDraftInvoice>>
   > | null,
-): Promise<DraftInvoiceCampaign> {
+): Promise<DraftInvoiceSnapshot> {
   const lineItems =
     data.lineItems === undefined
-      ? existing.lineItems
+      ? existing.lineItems.map((item) => ({
+          ...item,
+          amount: asCents(item.amount),
+        }))
       : await buildLineItemsForSnapshot(data.lineItems);
 
   return {
@@ -210,7 +224,7 @@ async function buildDraftInvoiceSnapshot(
     platformFeeAmount:
       typeof data.platformFeeAmount === "number"
         ? toCents(data.platformFeeAmount)
-        : existing.platformFeeAmount,
+        : asCents(existing.platformFeeAmount),
     paymentTermsDays:
       data.paymentTermsDays === undefined
         ? existing.paymentTermsDays
@@ -316,7 +330,11 @@ async function syncDraftInvoiceForUpdate(
     parsedInput.data,
     newBrand,
   );
-  const overLimit = invoiceTotalLimitMessage(snapshot);
+  const overLimit = invoiceTotalLimitMessage({
+    brand: snapshot.brand,
+    lines: snapshot.lineItems.map(invoiceLineFromLineItem),
+    platformFeeAmount: snapshot.platformFeeAmount,
+  });
   if (overLimit) throw new ActionError(overLimit);
 
   try {
