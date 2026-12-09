@@ -8,7 +8,7 @@ const FORK_GUARD = [
   "github.event.pull_request.user.login != 'dependabot[bot]'",
 ];
 const NON_PR_EVENT =
-  /^github\.event_name == '(push|schedule|workflow_dispatch)'$/;
+  /^github\.event_name == '(push|schedule|workflow_dispatch|merge_group)'$/;
 
 type Job = {
   if?: string;
@@ -103,6 +103,9 @@ describe("blocksForks", () => {
       true,
     );
     expect(
+      blocksForks("github.event_name == 'merge_group' && x == 'true'"),
+    ).toBe(true);
+    expect(
       blocksForks(
         `github.event_name == 'workflow_dispatch' || (${FORK_GUARD.join(" && ")})`,
       ),
@@ -177,6 +180,21 @@ describe("workflows", () => {
     },
   );
 
+  it("gives credentials in the merge queue only to the devserver revision without traffic", () => {
+    const queueJobs = workflows.flatMap(({ name, workflow }) =>
+      triggers(workflow.on).includes("merge_group")
+        ? Object.entries(workflow.jobs)
+            .filter(
+              ([, job]) =>
+                isPrivileged(job, workflow) &&
+                !blocksForks(job.if?.replace(/merge_group/g, "pull_request")),
+            )
+            .map(([id]) => `${name} ${id}`)
+        : [],
+    );
+    expect(queueJobs).toEqual(["devserver.yaml queue-revision"]);
+  });
+
   it("checks the redirect service before a merge and deploys it on a merge that changes it", () => {
     const jobs = workflows.find(({ name }) => name === "devserver.yaml")
       ?.workflow.jobs as Record<string, Job & { needs?: string | string[] }>;
@@ -230,14 +248,21 @@ describe("workflows", () => {
 
     it("run in full on every deploy to the devserver and roll it back when they fail", () => {
       const after = jobs["e2e-after-deploy"];
-      expect(after.if).toBe(
-        "github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
+      expect(after.if).toContain(
+        "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
       );
+      expect(after.if).toContain("needs.app-deploy-check.result == 'success'");
       expect(after.needs).toContain("app-deploy-check");
       const [step] = shardSteps("e2e-after-deploy");
       expect(runsE2e("e2e-after-deploy")).toBe(true);
       expect(step.with).not.toHaveProperty("critical");
       expect(step.with).not.toHaveProperty("specs");
+      const shifted = "needs.app-shift.outputs.revision != ''";
+      expect(jobs["app-deploy"].if).toContain(
+        "needs.app-shift.outputs.revision == ''",
+      );
+      expect(jobs["app-deploy-check"].if).toContain(shifted);
+      expect(jobs["app-rollback"].if).toContain(shifted);
       expect(jobs["app-rollback"].needs).toContain("e2e-after-deploy");
       expect(jobs["app-rollback"].if).toContain(
         "needs.e2e-after-deploy.result != 'success'",
