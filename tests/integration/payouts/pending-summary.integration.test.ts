@@ -61,8 +61,8 @@ const campaign = campaignStatus.chain((status) =>
   fc.record({
     status: fc.constant(status),
     archived: fc.oneof(
-      { arbitrary: fc.constant(false), weight: 3 },
-      { arbitrary: fc.constant(true), weight: 1 },
+      { arbitrary: fc.constantFrom("absent", "null"), weight: 3 },
+      { arbitrary: fc.constant("set"), weight: 1 },
     ),
     currency: fc.constantFrom("EUR", "USD", "usd", "GBP"),
     invoices:
@@ -85,7 +85,7 @@ function expectedTotals(campaigns: Campaign[]) {
   const totals: Record<string, number> = {};
   let count = 0;
   for (const c of campaigns) {
-    if (c.status === "cancelled" || c.archived) continue;
+    if (c.status === "cancelled" || c.archived === "set") continue;
     const latestPaid = c.invoices.findLast((i) => i.status === "paid");
     if (!latestPaid) continue;
     if ((latestPaid.amountRefunded ?? 0) > 0) continue;
@@ -125,7 +125,8 @@ async function seed(campaigns: Campaign[]) {
       where: { id: seeded.campaignId },
       data: {
         status: c.status,
-        ...(c.archived && { archivedAt: new Date() }),
+        ...(c.archived === "null" && { archivedAt: null }),
+        ...(c.archived === "set" && { archivedAt: new Date() }),
       },
     });
     for (const [index, i] of c.invoices.entries()) {
