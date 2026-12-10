@@ -20,46 +20,58 @@ const adjustment = fc.oneof(
   { arbitrary: fc.constantFrom(1, 2_500), weight: 1 },
 );
 
-const invoice = (statuses: string[]) =>
+const invoice = (status: fc.Arbitrary<string>) =>
   fc.record({
-    status: fc.constantFrom(...statuses),
+    status,
     amountRefunded: adjustment,
     amountCredited: adjustment,
   });
 
+const sentInvoiceStatus = fc.oneof(
+  { arbitrary: fc.constant("paid"), weight: 3 },
+  {
+    arbitrary: fc.constantFrom("draft", "open", "void", "uncollectible"),
+    weight: 2,
+  },
+);
+
 const line = fc.record({
   amount: fc.integer({ min: 0, max: 2_000_000 }),
-  approved: fc.constantFrom(true, true, true, false),
+  approved: fc.oneof(
+    { arbitrary: fc.constant(true), weight: 3 },
+    { arbitrary: fc.constant(false), weight: 1 },
+  ),
   creator: fc.constantFrom<CreatorKind>("none", "nl_vat", "reverse_charge"),
   transfer: fc.constantFrom("absent", "null", "set"),
 });
 
-const campaign = fc
-  .constantFrom<CampaignStatus>("draft", "active", "completed", "cancelled")
-  .chain((status) =>
-    fc.record({
-      status: fc.constant(status),
-      archived: fc.boolean(),
-      currency: fc.constantFrom("EUR", "USD", "usd", "GBP"),
-      invoices: fc.array(
-        invoice(
-          status === "draft"
-            ? ["draft", "void"]
-            : [
-                "paid",
-                "paid",
-                "paid",
-                "draft",
-                "open",
-                "void",
-                "uncollectible",
-              ],
-        ),
-        { maxLength: 3 },
-      ),
-      lines: fc.array(line, { minLength: 1, maxLength: 3 }),
-    }),
-  );
+const campaignStatus = fc.oneof(
+  { arbitrary: fc.constant<CampaignStatus>("active"), weight: 3 },
+  {
+    arbitrary: fc.constantFrom<CampaignStatus>(
+      "completed",
+      "cancelled",
+      "draft",
+    ),
+    weight: 3,
+  },
+);
+
+const campaign = campaignStatus.chain((status) =>
+  fc.record({
+    status: fc.constant(status),
+    archived: fc.oneof(
+      { arbitrary: fc.constant(false), weight: 3 },
+      { arbitrary: fc.constant(true), weight: 1 },
+    ),
+    currency: fc.constantFrom("EUR", "USD", "usd", "GBP"),
+    invoices:
+      status === "draft"
+        ? fc.array(invoice(fc.constantFrom("draft", "void")), { maxLength: 2 })
+        : fc.array(invoice(sentInvoiceStatus), { minLength: 1, maxLength: 3 }),
+    lines: fc.array(line, { minLength: 1, maxLength: 4 }),
+  }),
+);
 
 type Campaign = typeof campaign extends fc.Arbitrary<infer T> ? T : never;
 
@@ -165,7 +177,7 @@ describe("pending payouts summary", () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(
-          fc.array(campaign, { minLength: 1, maxLength: 4 }),
+          fc.array(campaign, { minLength: 1, maxLength: 5 }),
           async (campaigns) => {
             await wipeDatabase();
             await seed(campaigns);
