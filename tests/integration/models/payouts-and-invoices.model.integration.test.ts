@@ -583,13 +583,15 @@ class OverlappingRelease implements Command {
   constructor(
     readonly index: number,
     readonly allowUnpaid: boolean,
+    readonly adoptingToo = false,
   ) {}
   check(model: Readonly<Model>) {
+    const line = model.lines[this.index];
     return (
       live(model) &&
       !model.outage &&
-      this.index < model.lines.length &&
-      model.lines[this.index].payout
+      line?.payout === true &&
+      (this.adoptingToo || !line.unrecorded)
     );
   }
   async run(model: Model, real: Real) {
@@ -1318,7 +1320,10 @@ const families = (lines: number) => {
     ...weighted(2, fc.constant(new Activate())),
     fc.constant(new StripeOutage()),
     ...weighted(3, balance),
-    fc.nat().map((pick) => new Redeliver(pick)),
+    ...weighted(
+      3,
+      fc.nat().map((pick) => new Redeliver(pick)),
+    ),
   ];
   return {
     core,
@@ -1346,8 +1351,8 @@ const families = (lines: number) => {
       ...weighted(2, edit),
       ...weighted(2, editWhileActivating),
       fc.constant(new FinalizeInStripe()),
-      fc.constant(new Delete()),
-      lost,
+      ...weighted(3, fc.constant(new Delete())),
+      ...weighted(3, lost),
       ...weighted(2, release),
       fc.constant(new PayInvoice()),
       fc.constant(new Cancel()),
@@ -1406,7 +1411,7 @@ async function runModel(chosen: Scenario, cmds: Iterable<Command>) {
     lines: chosen.lineAmounts.map(freshLine),
     outage: false,
     balanceShort: false,
-    events: [],
+    events: [invoiceEvent("invoice.finalized", seeded.stripeInvoiceId)],
   };
   await fc.asyncModelRun(() => ({ model, real }), cmds);
 }
@@ -1445,6 +1450,19 @@ describe("payouts and brand invoices model", () => {
           numRuns: RUNS,
           includeErrorInReport: true,
         });
+      },
+      TIMEOUT,
+    );
+
+    it.fails(
+      "keeps both overlapping releases successful when both adopt an unrecorded transfer: lostTransferWrite(0), overlappingRelease(0)",
+      async () => {
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          await runModel({ lineAmounts: [19_192], platformFeeCents: 0 }, [
+            new LostTransferWrite(0),
+            new OverlappingRelease(0, false, true),
+          ]);
+        }
       },
       TIMEOUT,
     );
