@@ -519,7 +519,11 @@ async function deliver(model: Model, { event, effect }: Delivery) {
 
 function invoiceEvent(type: string, stripeInvoiceId: string): Delivery {
   return {
-    event: stripeEvent(type, { id: stripeInvoiceId, object: "invoice" }),
+    event: stripeEvent(type, {
+      id: stripeInvoiceId,
+      object: "invoice",
+      status: stripeInvoice(stripeInvoiceId)?.status,
+    }),
     effect: { kind: "invoice" },
   };
 }
@@ -668,7 +672,13 @@ class LostTransferWrite implements Command {
         metadata: { payout_id: payoutId, campaign_id: real.campaignId },
       });
       await prisma.payout.updateMany({
-        where: { id: payoutId, transferAttemptedAt: null },
+        where: {
+          id: payoutId,
+          OR: [
+            { transferAttemptedAt: null },
+            { transferAttemptedAt: { isSet: false } },
+          ],
+        },
         data: { transferAttemptedAt: new Date() },
       });
       Object.assign(line, {
@@ -1421,7 +1431,10 @@ describe("payouts and brand invoices model", () => {
   it(
     "agrees with the app over random command sequences",
     async () => {
-      await fc.assert(property("core"), { numRuns: RUNS });
+      await fc.assert(property("core"), {
+        numRuns: RUNS,
+        includeErrorInReport: true,
+      });
     },
     TIMEOUT,
   );
@@ -1430,7 +1443,10 @@ describe("payouts and brand invoices model", () => {
     it(
       "keeps one transfer and one self-billed invoice per payout through replays, overlaps, lost writes, voids and cancels",
       async () => {
-        await fc.assert(property("release"), { numRuns: RUNS });
+        await fc.assert(property("release"), {
+          numRuns: RUNS,
+          includeErrorInReport: true,
+        });
       },
       TIMEOUT,
     );
@@ -1440,7 +1456,10 @@ describe("payouts and brand invoices model", () => {
     it(
       "holds through double activations, edits while activating, dashboard finalizes and deletes",
       async () => {
-        await fc.assert(property("activation"), { numRuns: RUNS });
+        await fc.assert(property("activation"), {
+          numRuns: RUNS,
+          includeErrorInReport: true,
+        });
       },
       TIMEOUT,
     );
@@ -1450,7 +1469,10 @@ describe("payouts and brand invoices model", () => {
     it(
       "mirrors refunds, credit notes, reversals and invoice events whatever their order",
       async () => {
-        await fc.assert(property("webhooks"), { numRuns: RUNS });
+        await fc.assert(property("webhooks"), {
+          numRuns: RUNS,
+          includeErrorInReport: true,
+        });
       },
       TIMEOUT,
     );
