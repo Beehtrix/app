@@ -29,6 +29,8 @@ export interface ChargeRecord {
   payment_method_type: string | null;
   balance_transaction: string;
   created: number;
+  amount_refunded: number;
+  payment_intent: string | null;
 }
 
 type PaymentRoutes = RouteHandlers<
@@ -86,9 +88,28 @@ export function recordCharge(
     payment_method_type: draft.paymentMethodType,
     balance_transaction: balanceTransactionId,
     created,
+    amount_refunded: 0,
+    payment_intent: null,
   });
 
   return { chargeId, balanceTransactionId };
+}
+
+/** Refunds part of a charge, capped at what is left. Stripe keeps its invoice paid. */
+export function refundCharge(
+  store: StripeStore,
+  id: string,
+  amount: number,
+): boolean {
+  const charge = store.charges.get(id);
+  if (charge === undefined) {
+    return false;
+  }
+  charge.amount_refunded = Math.min(
+    charge.amount,
+    charge.amount_refunded + amount,
+  );
+  return true;
 }
 
 export function setBalance(
@@ -174,6 +195,9 @@ export function paymentRoutes(store: StripeStore): PaymentRoutes {
           livemode: false,
           paid: true,
           status: "succeeded",
+          amount_refunded: charge.amount_refunded,
+          refunded: charge.amount_refunded >= charge.amount,
+          payment_intent: charge.payment_intent,
           payment_method_details: charge.payment_method_type
             ? {
                 type: charge.payment_method_type,

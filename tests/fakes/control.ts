@@ -3,9 +3,11 @@ import type { RouteKey } from "./routes";
 import {
   type BalanceAmount,
   type ConnectAccountSeed,
+  createCreditNote,
   finalizeDraft,
   type PaidInvoiceRefs,
   type PayInvoiceOptions,
+  refundCharge,
   reverseTransfer,
   type StripeCustomerSeed,
   type StripeFake,
@@ -20,6 +22,7 @@ import {
   setBalancePending,
   settleInvoice,
   type TransferSeed,
+  voidCreditNote,
 } from "./stripe";
 
 /**
@@ -101,6 +104,28 @@ export function controlOperations(fake: StripeFake, traffic: TrafficControl) {
     reverseTransfer: (input: { id: string; amount: number }) => {
       if (!reverseTransfer(fake.store, input.id, input.amount)) {
         throw new ControlError(404, `No such transfer: ${input.id}.`);
+      }
+      return OK;
+    },
+
+    refundCharge: (input: { id: string; amount: number }) => {
+      if (!refundCharge(fake.store, input.id, input.amount)) {
+        throw new ControlError(404, `No such charge: ${input.id}.`);
+      }
+      return OK;
+    },
+
+    createCreditNote: (input: { invoice: string; amount: number }) => {
+      const id = createCreditNote(fake.store, input.invoice, input.amount);
+      if (id === null) {
+        throw new ControlError(400, `Invoice ${input.invoice} is not paid.`);
+      }
+      return { id };
+    },
+
+    voidCreditNote: (input: { id: string }) => {
+      if (!voidCreditNote(fake.store, input.id)) {
+        throw new ControlError(404, `No such credit note: ${input.id}.`);
       }
       return OK;
     },

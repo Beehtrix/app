@@ -892,6 +892,77 @@ describe("transfers and balance", () => {
   });
 });
 
+describe("refunds and credit notes", () => {
+  async function paidInvoice() {
+    const customer = await client.seedCustomer();
+    const invoice = await client.seedInvoice({ customer, amountCents: 1000 });
+    const refs = await client.payInvoice(invoice);
+    return { invoice, ...refs };
+  }
+
+  it("reports a partial refund through charge.amount_refunded and keeps the invoice paid", async () => {
+    const { invoice, chargeId } = await paidInvoice();
+    expect(await stripe.charges.retrieve(chargeId)).toMatchObject({
+      amount_refunded: 0,
+      refunded: false,
+    });
+
+    await client.refundCharge(chargeId, 300);
+    expect(await stripe.charges.retrieve(chargeId)).toMatchObject({
+      amount_refunded: 300,
+      refunded: false,
+    });
+    await client.refundCharge(chargeId, 900);
+    expect(await stripe.charges.retrieve(chargeId)).toMatchObject({
+      amount_refunded: 1000,
+      refunded: true,
+    });
+    expect((await stripe.invoices.retrieve(invoice)).status).toBe("paid");
+  });
+
+  it("finds the invoice of a charge through its payment intent", async () => {
+    const { invoice, chargeId, paymentIntentId } = await paidInvoice();
+    expect((await stripe.charges.retrieve(chargeId)).payment_intent).toBe(
+      paymentIntentId,
+    );
+
+    const payments = await stripe.invoicePayments.list({
+      payment: { type: "payment_intent", payment_intent: paymentIntentId },
+      limit: 1,
+    });
+    expect(payments.data.map((payment) => payment.invoice)).toEqual([invoice]);
+    const none = await stripe.invoicePayments.list({
+      payment: { type: "payment_intent", payment_intent: "pi_missing" },
+    });
+    expect(none.data).toEqual([]);
+  });
+
+  it("reports issued credit notes on a paid invoice through post_payment_credit_notes_amount", async () => {
+    const { invoice } = await paidInvoice();
+    const first = await client.createCreditNote(invoice, 200);
+    await client.createCreditNote(invoice, 100);
+    expect(await stripe.invoices.retrieve(invoice)).toMatchObject({
+      status: "paid",
+      post_payment_credit_notes_amount: 300,
+      pre_payment_credit_notes_amount: 0,
+    });
+
+    await client.voidCreditNote(first);
+    expect(
+      (await stripe.invoices.retrieve(invoice))
+        .post_payment_credit_notes_amount,
+    ).toBe(100);
+  });
+
+  it("refuses a credit note on an invoice that is not paid", async () => {
+    const customer = await client.seedCustomer();
+    const invoice = await client.seedInvoice({ customer, amountCents: 1000 });
+    await expect(client.createCreditNote(invoice, 100)).rejects.toThrow(
+      "is not paid",
+    );
+  });
+});
+
 describe("v2 core accounts", () => {
   const include = ACCOUNT_SECTIONS;
 

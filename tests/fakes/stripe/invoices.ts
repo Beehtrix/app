@@ -59,6 +59,13 @@ export interface InvoicePaymentRecord {
   isDefault: boolean;
 }
 
+export interface CreditNoteRecord {
+  id: string;
+  invoice: string;
+  amount: number;
+  status: "issued" | "void";
+}
+
 export interface InvoiceRecord {
   id: string;
   customer: string;
@@ -125,6 +132,7 @@ type InvoiceRoutes = RouteHandlers<
   | typeof STRIPE_ROUTES.createInvoiceItem
   | typeof STRIPE_ROUTES.updateInvoiceItem
   | typeof STRIPE_ROUTES.deleteInvoiceItem
+  | typeof STRIPE_ROUTES.listInvoicePayments
 >;
 
 export function itemsFor(
@@ -308,6 +316,49 @@ function serializePayment(
   };
 }
 
+function creditedAmount(store: StripeStore, invoice: InvoiceRecord): number {
+  let sum = 0;
+  for (const note of store.creditNotes.values()) {
+    if (note.invoice === invoice.id && note.status === "issued") {
+      sum += note.amount;
+    }
+  }
+  return sum;
+}
+
+/**
+ * Issues a credit note on a paid invoice, which Stripe keeps paid and reports
+ * through `post_payment_credit_notes_amount`. Null when the invoice is unknown
+ * or not paid.
+ */
+export function createCreditNote(
+  store: StripeStore,
+  invoiceId: string,
+  amount: number,
+): string | null {
+  const invoice = store.invoices.get(invoiceId);
+  if (invoice === undefined || invoice.status !== "paid") {
+    return null;
+  }
+  const id = store.nextId("cn");
+  store.creditNotes.set(id, {
+    id,
+    invoice: invoice.id,
+    amount,
+    status: "issued",
+  });
+  return id;
+}
+
+export function voidCreditNote(store: StripeStore, id: string): boolean {
+  const note = store.creditNotes.get(id);
+  if (note === undefined) {
+    return false;
+  }
+  note.status = "void";
+  return true;
+}
+
 /** Stripe finalizes a one-off draft with `auto_advance` one hour after creation. */
 const AUTO_FINALIZE_DELAY_SECONDS = 60 * 60;
 
@@ -357,6 +408,8 @@ export function serializeInvoice(
     total_excluding_tax: totals.totalExcludingTax,
     total_taxes: totals.totalTaxes.map(serializeTax),
     amount_due: totals.total,
+    post_payment_credit_notes_amount: creditedAmount(store, invoice),
+    pre_payment_credit_notes_amount: 0,
     amount_paid: invoice.amount_paid,
     amount_remaining: invoice.status === "paid" ? 0 : totals.total,
     paid_out_of_band: invoice.paid_out_of_band,
@@ -435,6 +488,10 @@ export function settleInvoice(
     });
   }
 
+  const charge = store.charges.get(chargeId);
+  if (charge !== undefined) {
+    charge.payment_intent = paymentIntentId;
+  }
   invoice.status = "paid";
   invoice.amount_paid = total;
   invoice.paid_at = nowInSeconds();
@@ -922,5 +979,19 @@ export function invoiceRoutes(store: StripeStore): InvoiceRoutes {
           return ok({ id: item.id, object: "invoiceitem", deleted: true });
         },
       ),
+
+    [STRIPE_ROUTES.listInvoicePayments]: (request) => {
+      const paymentIntent = asString(
+        asRecord(request.input.payment).payment_intent,
+      );
+      const data = [...store.invoices.values()].flatMap((invoice) =>
+        invoice.payments
+          .filter((payment) => payment.paymentIntent === paymentIntent)
+          .map((payment) =>
+            serializePayment(invoice, payment, { expandPaymentIntent: false }),
+          ),
+      );
+      return ok(list(data, "/v1/invoice_payments"));
+    },
   };
 }
