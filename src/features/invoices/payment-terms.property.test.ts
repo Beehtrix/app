@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe("invoice due date", () => {
-  it("is the payment-terms number of days after the moment it is computed, exact to the millisecond in UTC", () => {
+  it("is the payment-terms number of calendar days after the moment it is computed, exactly that many 24-hour days in UTC", () => {
     fc.assert(
       fc.property(now, campaign, brand, (at, campaignTerms, brandTerms) => {
         const days = termsDaysOf(campaignTerms, brandTerms);

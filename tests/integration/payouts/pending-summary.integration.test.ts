@@ -174,7 +174,7 @@ async function seed(campaigns: Campaign[]) {
 
 describe("pending payouts summary", () => {
   it(
-    "sums at gross, per currency, exactly the payouts a release would accept, never those of draft, cancelled or archived campaigns",
+    "sums at gross, per currency, exactly the payouts a release would accept, never those of cancelled or archived campaigns",
     async () => {
       await fc.assert(
         fc.asyncProperty(
