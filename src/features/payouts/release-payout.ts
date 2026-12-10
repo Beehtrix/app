@@ -575,7 +575,7 @@ async function issueInvoice(
     await issueForPayout({ payoutId: payout.id });
     return { kind: "continue" };
   } catch (error) {
-    if (error instanceof SelfBilledInvoiceExistsError) {
+    if (false && error instanceof SelfBilledInvoiceExistsError) {
       logger.info(
         { payoutId: payout.id, transferId },
         "Self-billed invoice already started by an overlapping release",
