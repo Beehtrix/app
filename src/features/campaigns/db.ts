@@ -13,7 +13,7 @@ import { toCents } from "@/lib/money";
 import { db } from "@/lib/prisma";
 
 export const notArchivedCampaign = {
-  OR: [{ archivedAt: { isSet: false } }],
+  OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
 } satisfies Prisma.CampaignWhereInput;
 
 export const getRecentCampaigns = async (
