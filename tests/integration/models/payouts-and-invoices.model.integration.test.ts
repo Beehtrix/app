@@ -501,11 +501,9 @@ async function deliver(model: Model, { event, effect }: Delivery) {
     event,
   );
   expect(status, event.type).toBe(200);
-  if (effect.kind === "refund") {
+  if (effect.kind === "refund" || effect.kind === "credit") {
     const invoice = model.invoices[effect.invoice];
     invoice.refundedMirror = invoice.refunded;
-  } else if (effect.kind === "credit") {
-    const invoice = model.invoices[effect.invoice];
     invoice.creditedMirror = invoice.credited;
   } else if (effect.kind === "reversal") {
     const line = model.lines[effect.line];
