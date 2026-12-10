@@ -32,7 +32,14 @@ import {
  */
 export async function POST(req: Request) {
   const syncInvoice = async (event: Stripe.Event) => {
-    await syncInvoiceFromStripe((event.data.object as Stripe.Invoice).id);
+    const payload = event.data.object as Stripe.Invoice;
+    const db = await import("@/features/invoices/db");
+    const row = await db.getInvoiceByStripeId(payload.id);
+    if (row) {
+      await db.updateInvoiceStripeFields(row.id, {
+        stripeInvoiceStatus: payload.status,
+      } as never);
+    }
   };
 
   return handleStripeWebhook(req, {
