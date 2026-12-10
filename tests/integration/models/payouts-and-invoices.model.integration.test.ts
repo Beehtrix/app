@@ -583,7 +583,7 @@ class OverlappingRelease implements Command {
   constructor(
     readonly index: number,
     readonly allowUnpaid: boolean,
-    readonly adoptingToo = false,
+    readonly atOnce = false,
   ) {}
   check(model: Readonly<Model>) {
     const line = model.lines[this.index];
@@ -591,15 +591,16 @@ class OverlappingRelease implements Command {
       live(model) &&
       !model.outage &&
       line?.payout === true &&
-      (this.adoptingToo || !line.unrecorded)
+      (this.atOnce || !(line.unrecorded || (line.released && !line.issued)))
     );
   }
   async run(model: Model, real: Real) {
     await step(model, real, async () => {
       const once = () => release(real, this.index, this.allowUnpaid);
-      const results = reachesTransfer(model, this.index, this.allowUnpaid)
-        ? await interleave(STRIPE_ROUTES.createTransfer, once, once)
-        : await Promise.all([once(), once()]);
+      const results =
+        !this.atOnce && reachesTransfer(model, this.index, this.allowUnpaid)
+          ? await interleave(STRIPE_ROUTES.createTransfer, once, once)
+          : await Promise.all([once(), once()]);
       const outcome = modelRelease(model, this.index, this.allowUnpaid);
       const amount = model.lines[this.index].amount;
       for (const result of results) {
@@ -1455,11 +1456,10 @@ describe("payouts and brand invoices model", () => {
     );
 
     it.fails(
-      "keeps both overlapping releases successful when both adopt an unrecorded transfer: lostTransferWrite(0), overlappingRelease(0)",
+      "keeps both releases successful when two releases of one payout run at once (#1048): overlappingRelease(0) at once, 40 times",
       async () => {
-        for (let attempt = 0; attempt < 10; attempt += 1) {
+        for (let attempt = 0; attempt < 40; attempt += 1) {
           await runModel({ lineAmounts: [19_192], platformFeeCents: 0 }, [
-            new LostTransferWrite(0),
             new OverlappingRelease(0, false, true),
           ]);
         }
