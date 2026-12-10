@@ -1358,6 +1358,16 @@ const families = (lines: number) => {
       fc.constant(new PayInvoice()),
       fc.constant(new Cancel()),
     ],
+    deletion: [
+      ...weighted(3, lost),
+      ...weighted(2, release),
+      fc.constant(new StripeOutage()),
+      ...weighted(2, fc.constant(new VoidInStripe())),
+      fc.constant(new VoidInApp()),
+      fc.constant(new Activate()),
+      ...weighted(3, fc.constant(new Delete())),
+      edit,
+    ],
     webhooks: [
       ...weighted(3, release),
       ...weighted(2, fc.constant(new PayInvoice())),
@@ -1473,6 +1483,19 @@ describe("payouts and brand invoices model", () => {
       "holds through double activations, edits while activating, dashboard finalizes and deletes",
       async () => {
         await fc.assert(property("activation"), {
+          numRuns: RUNS,
+          includeErrorInReport: true,
+        });
+      },
+      TIMEOUT,
+    );
+  });
+
+  describe("invariant: only a draft without payouts is deleted", () => {
+    it(
+      "refuses to delete a campaign that kept a payout through a void, and deletes a bare draft with its invoices",
+      async () => {
+        await fc.assert(property("deletion"), {
           numRuns: RUNS,
           includeErrorInReport: true,
         });
