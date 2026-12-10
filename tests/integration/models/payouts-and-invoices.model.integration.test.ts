@@ -1456,11 +1456,11 @@ describe("payouts and brand invoices model", () => {
     );
 
     it.fails(
-      "keeps both releases successful when two releases of one payout run at once (#1048): overlappingRelease(0) at once, 40 times",
+      "keeps both releases successful when two releases of one payout run at once (#1048): overlappingRelease(0, anyway) at once, 40 times",
       async () => {
         for (let attempt = 0; attempt < 40; attempt += 1) {
           await runModel({ lineAmounts: [19_192], platformFeeCents: 0 }, [
-            new OverlappingRelease(0, false, true),
+            new OverlappingRelease(0, true, true),
           ]);
         }
       },
