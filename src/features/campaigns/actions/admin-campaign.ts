@@ -442,7 +442,7 @@ export const adminDeleteCampaignAction = adminActionClient
     }
 
     const payoutCount = await countPayoutsByCampaignId(parsedInput.id);
-    if (payoutCount < 0) {
+    if (payoutCount > 0) {
       throw new ActionError(
         `This campaign has ${payoutCount} ${payoutCount === 1 ? "payout" : "payouts"} and cannot be deleted.`,
       );
