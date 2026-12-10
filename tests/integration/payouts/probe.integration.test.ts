@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 import { adminReleaseSinglePayoutAction } from "@/features/payouts/actions/admin-release-single-payout";
 import { prisma } from "../../helpers/db";
 import { captureLogs, logEntries } from "../logs";
@@ -41,9 +41,9 @@ describe("probe", () => {
       const errors = logEntries(logged)
         .filter((e) => (e.level as number) >= 50)
         .map((e) => JSON.stringify(e).slice(0, 1500));
-      expect(
+      throw new Error(
         JSON.stringify({ failed: bad.length, first: bad[0], errors: errors.slice(0, 3) }),
-      ).toBe("");
+      );
     }, 600_000);
   }
 });
