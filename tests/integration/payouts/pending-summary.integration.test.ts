@@ -15,12 +15,9 @@ const CREATORS = {
 } as const;
 type CreatorKind = keyof typeof CREATORS;
 
-const adjustment = fc.constantFrom<number | null | undefined>(
-  undefined,
-  null,
-  0,
-  1,
-  2_500,
+const adjustment = fc.oneof(
+  { arbitrary: fc.constantFrom(undefined, null, 0), weight: 4 },
+  { arbitrary: fc.constantFrom(1, 2_500), weight: 1 },
 );
 
 const invoice = (statuses: string[]) =>
@@ -32,7 +29,7 @@ const invoice = (statuses: string[]) =>
 
 const line = fc.record({
   amount: fc.integer({ min: 0, max: 2_000_000 }),
-  approved: fc.boolean(),
+  approved: fc.constantFrom(true, true, true, false),
   creator: fc.constantFrom<CreatorKind>("none", "nl_vat", "reverse_charge"),
   transfer: fc.constantFrom("absent", "null", "set"),
 });
@@ -48,7 +45,15 @@ const campaign = fc
         invoice(
           status === "draft"
             ? ["draft", "void"]
-            : ["draft", "open", "paid", "void", "uncollectible"],
+            : [
+                "paid",
+                "paid",
+                "paid",
+                "draft",
+                "open",
+                "void",
+                "uncollectible",
+              ],
         ),
         { maxLength: 3 },
       ),
